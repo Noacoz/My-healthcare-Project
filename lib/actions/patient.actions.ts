@@ -18,29 +18,48 @@ import { parseStringify } from "../utils";
 // CREATE APPWRITE USER
 export const createUser = async (user: CreateUserParams) => {
   try {
-    // Create new user -> https://appwrite.io/docs/references/1.5.x/server-nodejs/users#create
-    const newuser = await users.create(
+    const newUser = await users.create(
       ID.unique(),
-      user.email,
+      user.email.trim().toLowerCase(),
       user.phone,
       undefined,
-      user.name
+      user.name.trim()
     );
 
-    return parseStringify(newuser);
-  } catch (error: any) {
-    // Check existing user
-    if (error && error?.code === 409) {
-      const existingUser = await users.list([
-        Query.equal("email", [user.email]),
-      ]);
+    return {
+      success: true as const,
+      user: {
+        $id: newUser.$id,
+        name: newUser.name,
+        email: newUser.email,
+        phone: newUser.phone,
+      },
+    };
+  } catch (error: unknown) {
+    const appwriteError = error as {
+      code?: number;
+      type?: string;
+    };
 
-      return parseStringify(existingUser.users[0]);
+    if (appwriteError?.code === 409) {
+      return {
+        success: false as const,
+        error:
+          "An account using this email address or phone number already exists. Registration cannot continue with these details. Please contact the site administrator for account assistance.",
+      };
     }
-    console.error("An error occurred while creating a new user:", error);
+
+    console.error("Appwrite user creation failed:", {
+      code: appwriteError?.code,
+      type: appwriteError?.type,
+    });
+
+    return {
+      success: false as const,
+      error: "We could not create your account. Please try again later.",
+    };
   }
 };
-
 // GET USER
 export const getUser = async (userId: string) => {
   try {
