@@ -27,7 +27,7 @@ export const PasskeyModal = () => {
     const res = await adminLogin(email, password);
     setLoading(false);
     if (res.ok) {
-      router.refresh();
+      router.push("/admin");
     } else {
       setError("Invalid credentials.");
     }

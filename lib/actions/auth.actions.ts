@@ -25,7 +25,10 @@ export async function adminLogin(email: string, password: string) {
         .setSession(session.secret)
     ).get();
 
-    if (!me.labels.includes("admin")) return { ok: false };
+    if (!me.labels.includes("admin")) {
+      console.error('adminLogin failed: user has no admin label');
+      return { ok: false };
+    }
 
     cookies().set(SESSION_COOKIE, session.secret, {
       httpOnly: true,
@@ -36,7 +39,8 @@ export async function adminLogin(email: string, password: string) {
     });
 
     return { ok: true };
-  } catch {
+  } catch (err: any) {
+    console.error('adminLogin failed:', err?.code, err?.type, err?.message);
     return { ok: false };
   }
 }
