@@ -42,15 +42,15 @@ export const getRecentAppointmentList = async () => {
     );
 
     // const scheduledAppointments = (
-    //   appointments.documents as Appointment[]
+    //   appointments.documents as unknown as Appointment[]
     // ).filter((appointment) => appointment.status === "scheduled");
 
     // const pendingAppointments = (
-    //   appointments.documents as Appointment[]
+    //   appointments.documents as unknown as Appointment[]
     // ).filter((appointment) => appointment.status === "pending");
 
     // const cancelledAppointments = (
-    //   appointments.documents as Appointment[]
+    //   appointments.documents as unknown as Appointment[]
     // ).filter((appointment) => appointment.status === "cancelled");
 
     // const data = {
@@ -67,7 +67,7 @@ export const getRecentAppointmentList = async () => {
       cancelledCount: 0,
     };
 
-    const counts = (appointments.documents as Appointment[]).reduce(
+    const counts = (appointments.documents as unknown as Appointment[]).reduce(
       (acc, appointment) => {
         switch (appointment.status) {
           case "scheduled":
