@@ -363,5 +363,24 @@
             ],
             "indexes": []
         }
+    ],
+    "buckets": [
+        {
+            "$id": "patient-documents",
+            "$permissions": [],
+            "fileSecurity": true,
+            "name": "Patient Documents",
+            "enabled": true,
+            "maximumFileSize": 10485760,
+            "allowedFileExtensions": [
+                "pdf",
+                "jpg",
+                "jpeg",
+                "png"
+            ],
+            "compression": "none",
+            "encryption": true,
+            "antivirus": true
+        }
     ]
 }
