@@ -16,6 +16,8 @@ import {
 } from "../appwrite.config";
 import { parseStringify } from "../utils";
 
+const SMS_NOTIFICATIONS_ENABLED: boolean = false;
+
 function tableConfig(tableId: string | undefined) {
   if (!DATABASE_ID || !tableId) {
     throw new Error("Appointment storage is not configured.");
@@ -230,7 +232,7 @@ export const updateAppointment = async (input: UpdateAppointmentParams) => {
     const recipient =
       typeof existing.userId === "string" ? existing.userId : "";
 
-    if (recipient) {
+    if (recipient && SMS_NOTIFICATIONS_ENABLED) {
       await sendAppointmentSms(recipient, smsMessage);
     }
 
