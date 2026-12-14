@@ -8,6 +8,8 @@ import {
   ENDPOINT,
   PROJECT_ID,
   users,
+  DATABASE_ID,
+  tablesDB,
 } from "@/lib/appwrite.config";
 import { PATIENT_SESSION_COOKIE } from "@/lib/auth";
 
@@ -111,7 +113,65 @@ export async function verifyPatientOtp({
 
 
     // Exchange the OTP for an Appwrite session.
-    const session = await new Account(createKeyClient()).createSession(tokenId, normalizedCode);
+    const attemptsTable = {
+      databaseId: DATABASE_ID!,
+      tableId: "otp_attempts",
+    };
+    let failures = 0;
+    let attemptsRowExists = false;
+
+    try {
+      const attemptsRow = await tablesDB.getRow({
+        ...attemptsTable,
+        rowId: tokenId,
+      });
+      attemptsRowExists = true;
+      failures = Number(attemptsRow.failures) || 0;
+
+      if (
+        attemptsRow.lockedUntil &&
+        new Date(String(attemptsRow.lockedUntil)).getTime() > Date.now()
+      ) {
+        return {
+          success: false as const,
+          error: "Too many incorrect attempts. Request a new code and try again.",
+        };
+      }
+    } catch (readError: unknown) {
+      if ((readError as { code?: number })?.code !== 404) {
+        console.error("OTP attempt lookup failed:", (readError as { type?: string })?.type);
+      }
+    }
+
+    const session = await new Account(createKeyClient())
+      .createSession(tokenId, normalizedCode)
+      .catch(async (exchangeError: unknown) => {
+        failures += 1;
+        const data = {
+          failures,
+          ...(failures >= 5
+            ? { lockedUntil: new Date(Date.now() + 15 * 60 * 1000).toISOString() }
+            : {}),
+        };
+
+        try {
+          if (attemptsRowExists) {
+            await tablesDB.updateRow({ ...attemptsTable, rowId: tokenId, data });
+          } else {
+            await tablesDB.createRow({ ...attemptsTable, rowId: tokenId, data });
+          }
+        } catch (recordError: unknown) {
+          console.error("OTP attempt record failed:", (recordError as { type?: string })?.type);
+        }
+
+        throw exchangeError;
+      });
+
+    if (attemptsRowExists) {
+      await tablesDB
+        .deleteRow({ ...attemptsTable, rowId: tokenId })
+        .catch(() => undefined);
+    }
 
     if (!session.secret || !session.expire) {
       throw new Error("Appwrite did not return a valid session.");
