@@ -116,3 +116,14 @@ export function getAppointmentSchema(type: string) {
       return ScheduleAppointmentSchema;
   }
 }
+
+
+// Server-side registration schema. Identity fields and the uploaded
+// document are deliberately excluded; the server derives identity
+// from the authenticated session and validates the document separately.
+export const PatientRegistrationValidation = PatientFormValidation.omit({
+  name: true,
+  email: true,
+  phone: true,
+  identificationDocument: true,
+});

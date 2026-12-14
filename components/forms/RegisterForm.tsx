@@ -43,27 +43,19 @@ const RegisterForm = ({ user }: { user: User }) => {
   const onSubmit = async (values: z.infer<typeof PatientFormValidation>) => {
     setIsLoading(true);
 
-    // Store file info in form data as
-    let formData;
-    if (
-      values.identificationDocument &&
-      values.identificationDocument?.length > 0
-    ) {
-      const blobFile = new Blob([values.identificationDocument[0]], {
-        type: values.identificationDocument[0].type,
-      });
-
-      formData = new FormData();
-      formData.append("blobFile", blobFile);
-      formData.append("fileName", values.identificationDocument[0].name);
-    }
-
     try {
-      const patient = {
-        userId: user.$id,
-        name: values.name,
-        email: values.email,
-        phone: values.phone,
+      let formData: FormData | undefined;
+
+      if (values.identificationDocument?.length) {
+        formData = new FormData();
+        formData.append("blobFile", values.identificationDocument[0]);
+        formData.append(
+          "fileName",
+          values.identificationDocument[0].name
+        );
+      }
+
+      const patient: RegisterUserParams = {
         birthDate: new Date(values.birthDate),
         gender: values.gender,
         address: values.address,
@@ -79,22 +71,26 @@ const RegisterForm = ({ user }: { user: User }) => {
         pastMedicalHistory: values.pastMedicalHistory,
         identificationType: values.identificationType,
         identificationNumber: values.identificationNumber,
-        identificationDocument: values.identificationDocument
-          ? formData
-          : undefined,
+        identificationDocument: formData,
+        treatmentConsent: values.treatmentConsent,
+        disclosureConsent: values.disclosureConsent,
         privacyConsent: values.privacyConsent,
       };
 
-      const newPatient = await registerPatient(patient);
+      const result = await registerPatient(patient);
 
-      if (newPatient) {
-        router.push(`/patients/${user.$id}/new-appointment`);
+      if (!result.success) {
+        window.alert(result.error);
+        return;
       }
-    } catch (error) {
-      console.log(error);
-    }
 
-    setIsLoading(false);
+      router.push(`/patients/${user.$id}/new-appointment`);
+    } catch (error) {
+      console.error("Registration submission failed:", error);
+      window.alert("Registration could not be completed. Please try again.");
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -104,7 +100,7 @@ const RegisterForm = ({ user }: { user: User }) => {
         className="flex-1 space-y-12"
       >
         <section className="space-y-4">
-          <h1 className="header">Welcome 👋</h1>
+          <h1 className="header">Welcome ðŸ‘‹</h1>
           <p className="text-dark-700">Let us know more about yourself.</p>
         </section>
 
@@ -382,3 +378,4 @@ const RegisterForm = ({ user }: { user: User }) => {
 };
 
 export default RegisterForm;
+

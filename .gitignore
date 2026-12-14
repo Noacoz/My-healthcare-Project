@@ -42,3 +42,5 @@ next-env.d.ts
 FORENSIC_PRODUCTION_AUDIT.txt
 
 build.log
+
+.appwrite-fix-backup/
