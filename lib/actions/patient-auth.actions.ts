@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { Account, Client, ID } from "node-appwrite";
 
 import {
+  API_KEY,
   ENDPOINT,
   PROJECT_ID,
   users,
@@ -14,6 +15,9 @@ const createPublicClient = () =>
   new Client()
     .setEndpoint(ENDPOINT!)
     .setProject(PROJECT_ID!);
+
+const createKeyClient = () =>
+  new Client().setEndpoint(ENDPOINT!).setProject(PROJECT_ID!).setKey(API_KEY!);
 
 type RequestOtpParams = {
   name: string;
@@ -59,7 +63,7 @@ export async function requestPatientOtp({
 
     return {
       success: true as const,
-      tokenId: token.$id,
+      tokenId: token.userId,
       email: normalizedEmail,
     };
   } catch (error: unknown) {
@@ -108,7 +112,7 @@ export async function verifyPatientOtp({
     const account = new Account(createPublicClient());
 
     // Exchange the OTP for an Appwrite session.
-    const session = await account.createSession(tokenId, normalizedCode);
+    const session = await new Account(createKeyClient()).createSession(tokenId, normalizedCode);
 
     if (!session.secret || !session.expire) {
       throw new Error("Appwrite did not return a valid session.");
@@ -122,6 +126,14 @@ export async function verifyPatientOtp({
 
     const authenticatedAccount = new Account(sessionClient);
     const currentUser = await authenticatedAccount.get();
+
+    if (currentUser.labels.includes("admin")) {
+      await authenticatedAccount.deleteSession("current");
+      return {
+        success: false as const,
+        error: "This email belongs to an administrator. Use a patient email address.",
+      };
+    }
 
     // Set the name only when the account does not already have one.
     if (!currentUser.name?.trim()) {
@@ -165,7 +177,7 @@ export async function verifyPatientOtp({
       type?: string;
     };
 
-    console.error("Patient OTP verification failed:", {
+    console.error("Patient OTP verification failed:", error instanceof Error ? error.message : "", {
       code: appwriteError?.code,
       type: appwriteError?.type,
     });
