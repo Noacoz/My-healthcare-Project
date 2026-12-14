@@ -1,4 +1,4 @@
-﻿"use server";
+"use server";
 
 import { cookies } from "next/headers";
 import { Account, Client, ID } from "node-appwrite";
@@ -109,7 +109,6 @@ export async function verifyPatientOtp({
       };
     }
 
-    const account = new Account(createPublicClient());
 
     // Exchange the OTP for an Appwrite session.
     const session = await new Account(createKeyClient()).createSession(tokenId, normalizedCode);
