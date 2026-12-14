@@ -40,20 +40,25 @@ declare interface RegisterUserParams {
 }
 
 declare type CreateAppointmentParams = {
-  userId: string;
-  patient: string;
   primaryPhysician: string;
   reason: string;
   schedule: Date;
-  status: Status;
-  note: string | undefined;
+  note?: string;
 };
 
-declare type UpdateAppointmentParams = {
-  appointmentId: string;
-  userId: string;
-  timeZone: string;
-  appointment: Appointment;
-  type: string;
-};
-
+declare type UpdateAppointmentParams =
+  | {
+      appointmentId: string;
+      type: "schedule";
+      appointment: {
+        primaryPhysician: string;
+        schedule: Date;
+      };
+    }
+  | {
+      appointmentId: string;
+      type: "cancel";
+      appointment: {
+        cancellationReason: string;
+      };
+    };

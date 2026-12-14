@@ -26,13 +26,16 @@ export interface Patient extends Models.Document {
   disclosureConsent: boolean;
 }
 
-export interface Appointment extends Models.Document {
-  patient: Patient;
-  schedule: Date;
+export interface Appointment extends Models.Row {
+  patient?: {
+    $id: string;
+    name: string;
+  } | string | null;
+  schedule: Date | string;
   status: Status;
   primaryPhysician: string;
   reason: string;
-  note: string;
+  note?: string;
   userId: string;
-  cancellationReason: string | null;
+  cancellationReason?: string | null;
 }

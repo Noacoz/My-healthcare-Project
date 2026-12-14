@@ -24,30 +24,29 @@ import { Form } from "../ui/form";
 
 export const AppointmentForm = ({
   userId,
-  patientId,
   type = "create",
   appointment,
   setOpen,
 }: {
-  userId: string;
-  patientId: string;
+  userId?: string;
   type: "create" | "schedule" | "cancel";
   appointment?: Appointment;
   setOpen?: Dispatch<SetStateAction<boolean>>;
 }) => {
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const AppointmentFormValidation = getAppointmentSchema(type);
 
   const form = useForm<z.infer<typeof AppointmentFormValidation>>({
     resolver: zodResolver(AppointmentFormValidation),
     defaultValues: {
-      primaryPhysician: appointment ? appointment?.primaryPhysician : "",
-      schedule: appointment
-        ? new Date(appointment?.schedule!)
+      primaryPhysician: appointment?.primaryPhysician || "",
+      schedule: appointment?.schedule
+        ? new Date(appointment.schedule)
         : new Date(Date.now()),
-      reason: appointment ? appointment.reason : "",
+      reason: appointment?.reason || "",
       note: appointment?.note || "",
       cancellationReason: appointment?.cancellationReason || "",
     },
@@ -57,66 +56,78 @@ export const AppointmentForm = ({
     values: z.infer<typeof AppointmentFormValidation>
   ) => {
     setIsLoading(true);
-
-    let status;
-    switch (type) {
-      case "schedule":
-        status = "scheduled";
-        break;
-      case "cancel":
-        status = "cancelled";
-        break;
-      default:
-        status = "pending";
-    }
+    setSubmitError(null);
 
     try {
-      if (type === "create" && patientId) {
-        const appointment = {
-          userId,
-          patient: patientId,
-          primaryPhysician: values.primaryPhysician,
-          schedule: new Date(values.schedule),
-          reason: values.reason!,
-          status: status as Status,
-          note: values.note,
-        };
-
-        const newAppointment = await createAppointment(appointment);
-
-        if (newAppointment) {
-          form.reset();
-          router.push(
-            `/patients/${userId}/new-appointment/success?appointmentId=${newAppointment.$id}`
-          );
+      if (type === "create") {
+        if (!userId) {
+          throw new Error("Missing patient route context.");
         }
+
+        const schedule =
+          values.schedule instanceof Date
+            ? values.schedule
+            : new Date(values.schedule);
+
+        const created = await createAppointment({
+          primaryPhysician: values.primaryPhysician,
+          schedule,
+          reason: values.reason!,
+          note: values.note,
+        });
+
+        if (!created?.$id) {
+          throw new Error("Appointment creation returned no identifier.");
+        }
+
+        form.reset();
+
+        router.push(
+          `/patients/${encodeURIComponent(userId)}/new-appointment/success?appointmentId=${encodeURIComponent(created.$id)}`
+        );
       } else {
-        const appointmentToUpdate = {
-          userId,
-          appointmentId: appointment?.$id!,
-          appointment: {
-            primaryPhysician: values.primaryPhysician,
-            schedule: new Date(values.schedule),
-            status: status as Status,
-            cancellationReason: values.cancellationReason,
-          },
-          type,
-        };
+        if (!appointment?.$id) {
+          throw new Error("Missing appointment identifier.");
+        }
 
-        const updatedAppointment = await updateAppointment({ ...appointmentToUpdate, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+        const updated =
+          type === "schedule"
+            ? await updateAppointment({
+                appointmentId: appointment.$id,
+                type: "schedule",
+                appointment: {
+                  primaryPhysician: values.primaryPhysician,
+                  schedule:
+                    values.schedule instanceof Date
+                      ? values.schedule
+                      : new Date(values.schedule),
+                },
+              })
+            : await updateAppointment({
+                appointmentId: appointment.$id,
+                type: "cancel",
+                appointment: {
+                  cancellationReason: values.cancellationReason!,
+                },
+              });
 
-        if (updatedAppointment) {
-          setOpen && setOpen(false);
+        if (updated) {
+          setOpen?.(false);
           form.reset();
         }
       }
     } catch (error) {
-      console.log(error);
+      console.error("Appointment form submission failed:", error);
+      setSubmitError(
+        "We could not complete this appointment request. Please try again."
+      );
+    } finally {
+      setIsLoading(false);
     }
-    setIsLoading(false);
   };
 
   let buttonLabel;
+
   switch (type) {
     case "cancel":
       buttonLabel = "Cancel Appointment";
@@ -125,7 +136,7 @@ export const AppointmentForm = ({
       buttonLabel = "Schedule Appointment";
       break;
     default:
-      buttonLabel = "Submit Apppointment";
+      buttonLabel = "Submit Appointment";
   }
 
   return (
@@ -175,14 +186,14 @@ export const AppointmentForm = ({
             />
 
             <div
-              className={`flex flex-col gap-6  ${type === "create" && "xl:flex-row"}`}
+              className={`flex flex-col gap-6 ${type === "create" && "xl:flex-row"}`}
             >
               <CustomFormField
                 fieldType={FormFieldType.TEXTAREA}
                 control={form.control}
                 name="reason"
                 label="Appointment reason"
-                placeholder="Annual montly check-up"
+                placeholder="Annual monthly check-up"
                 disabled={type === "schedule"}
               />
 
@@ -206,6 +217,12 @@ export const AppointmentForm = ({
             label="Reason for cancellation"
             placeholder="Urgent meeting came up"
           />
+        )}
+
+        {submitError && (
+          <p role="alert" className="text-sm text-red-500">
+            {submitError}
+          </p>
         )}
 
         <SubmitButton
