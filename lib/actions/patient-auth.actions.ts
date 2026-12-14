@@ -8,7 +8,7 @@ import {
   PROJECT_ID,
   users,
 } from "@/lib/appwrite.config";
-import { SESSION_COOKIE } from "@/lib/auth";
+import { PATIENT_SESSION_COOKIE } from "@/lib/auth";
 
 const createPublicClient = () =>
   new Client()
@@ -147,7 +147,7 @@ export async function verifyPatientOtp({
       }
     }
 
-    cookies().set(SESSION_COOKIE, session.secret, {
+    cookies().set(PATIENT_SESSION_COOKIE, session.secret, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       sameSite: "strict",

@@ -1,0 +1,178 @@
+"use server";
+
+import { cookies } from "next/headers";
+import { Account, Client, ID } from "node-appwrite";
+
+import {
+  ENDPOINT,
+  PROJECT_ID,
+  users,
+} from "@/lib/appwrite.config";
+import { SESSION_COOKIE } from "@/lib/auth";
+
+const createPublicClient = () =>
+  new Client()
+    .setEndpoint(ENDPOINT!)
+    .setProject(PROJECT_ID!);
+
+type RequestOtpParams = {
+  name: string;
+  email: string;
+  phone: string;
+};
+
+type VerifyOtpParams = {
+  tokenId: string;
+  code: string;
+  name: string;
+  phone: string;
+};
+
+export async function requestPatientOtp({
+  name,
+  email,
+  phone,
+}: RequestOtpParams) {
+  try {
+    const normalizedName = name.trim();
+    const normalizedEmail = email.trim().toLowerCase();
+    const normalizedPhone = phone.trim();
+
+    if (
+      normalizedName.length < 2 ||
+      normalizedName.length > 100 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail) ||
+      !/^\+[1-9]\d{6,14}$/.test(normalizedPhone)
+    ) {
+      return {
+        success: false as const,
+        error: "Please provide a valid name, email address, and phone number.",
+      };
+    }
+
+    const account = new Account(createPublicClient());
+
+    const token = await account.createEmailToken(
+      ID.unique(),
+      normalizedEmail
+    );
+
+    return {
+      success: true as const,
+      tokenId: token.$id,
+      email: normalizedEmail,
+    };
+  } catch (error: unknown) {
+    const appwriteError = error as {
+      code?: number;
+      type?: string;
+    };
+
+    console.error("Patient OTP request failed:", {
+      code: appwriteError?.code,
+      type: appwriteError?.type,
+    });
+
+    return {
+      success: false as const,
+      error: "We could not send your verification code. Please try again.",
+    };
+  }
+}
+
+export async function verifyPatientOtp({
+  tokenId,
+  code,
+  name,
+  phone,
+}: VerifyOtpParams) {
+  try {
+    const normalizedCode = code.trim();
+    const normalizedName = name.trim();
+    const normalizedPhone = phone.trim();
+
+    if (
+      !tokenId ||
+      tokenId.length > 128 ||
+      !/^\d{6}$/.test(normalizedCode) ||
+      normalizedName.length < 2 ||
+      normalizedName.length > 100 ||
+      !/^\+[1-9]\d{6,14}$/.test(normalizedPhone)
+    ) {
+      return {
+        success: false as const,
+        error: "Please enter the six-digit code and check your details.",
+      };
+    }
+
+    const account = new Account(createPublicClient());
+
+    // Exchange the OTP for an Appwrite session.
+    const session = await account.createSession(tokenId, normalizedCode);
+
+    if (!session.secret || !session.expire) {
+      throw new Error("Appwrite did not return a valid session.");
+    }
+
+    // Establish the authenticated identity from the new session.
+    const sessionClient = new Client()
+      .setEndpoint(ENDPOINT!)
+      .setProject(PROJECT_ID!)
+      .setSession(session.secret);
+
+    const authenticatedAccount = new Account(sessionClient);
+    const currentUser = await authenticatedAccount.get();
+
+    // Set the name only when the account does not already have one.
+    if (!currentUser.name?.trim()) {
+      await authenticatedAccount.updateName(normalizedName);
+    }
+
+    // Store a contact number only when the account has none.
+    // A phone number supplied here is contact information, not
+    // proof that the phone number itself has been verified.
+    if (!currentUser.phone?.trim()) {
+      try {
+        await users.updatePhone(currentUser.$id, normalizedPhone);
+      } catch (phoneError: unknown) {
+        const appwriteError = phoneError as {
+          code?: number;
+          type?: string;
+        };
+
+        console.error("Patient contact number update failed:", {
+          code: appwriteError?.code,
+          type: appwriteError?.type,
+        });
+      }
+    }
+
+    cookies().set(SESSION_COOKIE, session.secret, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "strict",
+      path: "/",
+      expires: new Date(session.expire),
+    });
+
+    return {
+      success: true as const,
+      userId: currentUser.$id,
+    };
+  } catch (error: unknown) {
+    const appwriteError = error as {
+      code?: number;
+      type?: string;
+    };
+
+    console.error("Patient OTP verification failed:", {
+      code: appwriteError?.code,
+      type: appwriteError?.type,
+    });
+
+    return {
+      success: false as const,
+      error: "The verification code is invalid or has expired. Request a new code and try again.",
+    };
+  }
+}
