@@ -1,4 +1,4 @@
-"use server";
+﻿"use server";
 
 import { cookies } from "next/headers";
 import { Account, Client, ID } from "node-appwrite";
@@ -152,7 +152,7 @@ export async function verifyPatientOtp({
       secure: process.env.NODE_ENV === "production",
       sameSite: "strict",
       path: "/",
-      expires: new Date(session.expire),
+      expires: new Date(Math.min(new Date(session.expire).getTime(), Date.now() + 8 * 60 * 60 * 1000)),
     });
 
     return {
