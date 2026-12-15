@@ -28,7 +28,7 @@ const Appointment = async ({ params: { userId } }: SearchParamProps) => {
 
           <AppointmentForm userId={user.$id} type="create" />
 
-          <p className="copyright mt-10 py-12">Â© 2024 CarePluse</p>
+          <p className="copyright mt-10 py-12">© 2024 CarePluse</p>
         </div>
       </section>
 
