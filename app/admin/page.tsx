@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 
+import { AdminNavigation } from "@/components/admin/AdminNavigation";
 import { LogoutButton } from "@/components/LogoutButton";
 import { PasskeyModal } from "@/components/PasskeyModal";
 import { StatCard } from "@/components/StatCard";
@@ -45,23 +46,25 @@ const AdminPage = async () => {
           </p>
         </section>
 
+        <AdminNavigation />
+
         <section className="admin-stat">
           <StatCard
             type="appointments"
             count={appointments.scheduledCount}
-            label="Scheduled appointments"
+            label={appointments.countsAreRecentSample ? "Scheduled (latest 25)" : "Scheduled appointments"}
             icon={"/assets/icons/appointments.svg"}
           />
           <StatCard
             type="pending"
             count={appointments.pendingCount}
-            label="Pending appointments"
+            label={appointments.countsAreRecentSample ? "Pending (latest 25)" : "Pending appointments"}
             icon={"/assets/icons/pending.svg"}
           />
           <StatCard
             type="cancelled"
             count={appointments.cancelledCount}
-            label="Cancelled appointments"
+            label={appointments.countsAreRecentSample ? "Cancelled (latest 25)" : "Cancelled appointments"}
             icon={"/assets/icons/cancelled.svg"}
           />
         </section>

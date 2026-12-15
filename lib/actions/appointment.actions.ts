@@ -191,16 +191,44 @@ export const getRecentAppointmentList = async () => {
       return res.total;
     };
 
-    const [scheduledCount, pendingCount, cancelledCount] = await Promise.all([
-      countFor("scheduled"),
-      countFor("pending"),
-      countFor("cancelled"),
-    ]);
+    let scheduledCount: number;
+    let pendingCount: number;
+    let cancelledCount: number;
+    let countsAreRecentSample = false;
 
-    const counts = { scheduledCount, pendingCount, cancelledCount };
+    try {
+      [scheduledCount, pendingCount, cancelledCount] = await Promise.all([
+        countFor("scheduled"),
+        countFor("pending"),
+        countFor("cancelled"),
+      ]);
+    } catch (countError: unknown) {
+      const queryError = countError as { code?: number; type?: string };
+
+      if (queryError?.code !== 400) throw countError;
+
+      const sampleCounts = result.rows.reduce(
+        (counts, appointment) => {
+          if (appointment.status === "scheduled") counts.scheduled += 1;
+          if (appointment.status === "pending") counts.pending += 1;
+          if (appointment.status === "cancelled") counts.cancelled += 1;
+          return counts;
+        },
+        { scheduled: 0, pending: 0, cancelled: 0 }
+      );
+
+      scheduledCount = sampleCounts.scheduled;
+      pendingCount = sampleCounts.pending;
+      cancelledCount = sampleCounts.cancelled;
+      countsAreRecentSample = true;
+    }
+
     return parseStringify({
       totalCount: result.total,
-      ...counts,
+      scheduledCount,
+      pendingCount,
+      cancelledCount,
+      countsAreRecentSample,
       documents: result.rows,
     });
   } catch (error: unknown) {
