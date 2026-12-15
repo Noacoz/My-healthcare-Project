@@ -12,7 +12,7 @@ const Register = async ({ params: { userId } }: SearchParamProps) => {
 
   const patient = await getPatient();
 
-  if (patient) redirect(`/patients/${user.$id}/new-appointment`);
+  if (patient) redirect("/patients/" + user.$id + "/dashboard");
 
   return (
     <div className="flex h-screen max-h-screen">
@@ -22,7 +22,7 @@ const Register = async ({ params: { userId } }: SearchParamProps) => {
             src="/assets/icons/logo-full.svg"
             height={1000}
             width={1000}
-            alt="patient"
+            alt="CarePulse"
             className="mb-12 h-10 w-fit"
           />
 
@@ -35,7 +35,7 @@ const Register = async ({ params: { userId } }: SearchParamProps) => {
             }}
           />
 
-          <p className="copyright py-12">© 2024 CarePluse</p>
+          <p className="copyright py-12">© {new Date().getFullYear()} CarePulse</p>
         </div>
       </section>
 
@@ -43,7 +43,7 @@ const Register = async ({ params: { userId } }: SearchParamProps) => {
         src="/assets/images/register-img.png"
         height={1000}
         width={1000}
-        alt="patient"
+        alt="Patient registration"
         className="side-img max-w-[390px]"
       />
     </div>

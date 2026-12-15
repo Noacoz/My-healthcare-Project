@@ -5,9 +5,10 @@ import { ENDPOINT, PROJECT_ID } from "@/lib/appwrite.config";
 
 export const SESSION_COOKIE = "cp-session";
 export const PATIENT_SESSION_COOKIE = "cp-patient-session";
+export const DOCTOR_SESSION_COOKIE = "cp-doctor-session";
 
-export async function requireUser() {
-  const secret = cookies().get(SESSION_COOKIE)?.value;
+async function getAccountFromCookie(cookieName: string) {
+  const secret = cookies().get(cookieName)?.value;
   if (!secret) throw new Error("UNAUTHORIZED");
 
   const client = new Client()
@@ -22,31 +23,36 @@ export async function requireUser() {
   }
 }
 
+export async function requireUser() {
+  return getAccountFromCookie(SESSION_COOKIE);
+}
+
 export async function requirePatient() {
-  const secret = cookies().get(PATIENT_SESSION_COOKIE)?.value;
-  if (!secret) throw new Error("UNAUTHORIZED");
+  const user = await getAccountFromCookie(PATIENT_SESSION_COOKIE);
 
-  const client = new Client()
-    .setEndpoint(ENDPOINT!)
-    .setProject(PROJECT_ID!)
-    .setSession(secret);
-
-  let user;
-
-  try {
-    user = await new Account(client).get();
-  } catch {
-    throw new Error("UNAUTHORIZED");
-  }
-
-  if (user.labels.includes("admin")) {
+  if (user.labels.includes("admin") || user.labels.includes("doctor")) {
     throw new Error("FORBIDDEN");
   }
 
   return user;
 }
+
+export async function requireDoctor() {
+  const user = await getAccountFromCookie(DOCTOR_SESSION_COOKIE);
+
+  if (!user.labels.includes("doctor") || user.labels.includes("admin")) {
+    throw new Error("FORBIDDEN");
+  }
+
+  return user;
+}
+
 export async function requireAdmin() {
   const user = await requireUser();
-  if (!user.labels.includes("admin")) throw new Error("FORBIDDEN");
+
+  if (!user.labels.includes("admin")) {
+    throw new Error("FORBIDDEN");
+  }
+
   return user;
 }

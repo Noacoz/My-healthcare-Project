@@ -9,7 +9,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "appwrite:provision-doctors": "node --env-file=.env.local scripts/provision-doctor-registry.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.3.4",

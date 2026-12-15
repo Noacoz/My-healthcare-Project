@@ -34,6 +34,7 @@ export interface Appointment extends Models.Row {
   schedule: Date | string;
   status: Status;
   primaryPhysician: string;
+  doctorId?: string;
   reason: string;
   note?: string;
   userId: string;

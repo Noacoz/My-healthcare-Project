@@ -17,19 +17,22 @@ const Home = ({ searchParams }: SearchParamProps) => {
             src="/assets/icons/logo-full.svg"
             height={1000}
             width={1000}
-            alt="patient"
+            alt="CarePulse"
             className="mb-12 h-10 w-fit"
           />
 
           <PatientForm />
 
-          <div className="text-14-regular mt-20 flex justify-between">
-            <p className="justify-items-end text-dark-600 xl:text-left">
-              © 2024 CarePluse
-            </p>
-            <Link href="/?admin=true" className="text-green-500">
-              Admin
-            </Link>
+          <div className="mt-20 flex flex-wrap items-center justify-between gap-4 text-14-regular">
+            <p className="text-dark-600">© {new Date().getFullYear()} CarePulse</p>
+            <div className="flex items-center gap-5">
+              <Link href="/doctor/login" className="text-green-500 hover:text-green-400">
+                Doctor
+              </Link>
+              <Link href="/?admin=true" className="text-green-500 hover:text-green-400">
+                Admin
+              </Link>
+            </div>
           </div>
         </div>
       </section>
@@ -38,7 +41,7 @@ const Home = ({ searchParams }: SearchParamProps) => {
         src="/assets/images/onboarding-img.png"
         height={1000}
         width={1000}
-        alt="patient"
+        alt="Patient receiving care"
         className="side-img max-w-[50%]"
       />
     </div>

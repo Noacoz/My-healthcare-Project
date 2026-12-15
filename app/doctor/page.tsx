@@ -1,0 +1,136 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+
+import { LogoutButton } from "@/components/LogoutButton";
+import { StatusBadge } from "@/components/StatusBadge";
+import { getDoctorPortalData } from "@/lib/actions/portal.actions";
+import { requireDoctor } from "@/lib/auth";
+import { formatDateTime } from "@/lib/utils";
+
+export const dynamic = "force-dynamic";
+
+export default async function DoctorDashboard() {
+  await requireDoctor().catch(() => redirect("/doctor/login"));
+  const data = await getDoctorPortalData();
+
+  if (!data.ready) {
+    return (
+      <main className="flex min-h-screen flex-col bg-dark-300 text-white">
+        <header className="border-b border-dark-400 px-5 py-4 md:px-10">
+          <div className="mx-auto flex max-w-7xl items-center justify-between gap-4">
+            <Link href="/" className="text-xl font-bold tracking-tight">
+              Care<span className="text-green-500">Pulse</span>
+              <span className="ml-3 hidden text-sm font-normal text-dark-700 sm:inline">Clinical workspace</span>
+            </Link>
+            <LogoutButton />
+          </div>
+        </header>
+        <section className="mx-auto my-auto w-full max-w-xl px-5 py-12 text-center">
+          <p className="text-sm font-medium uppercase tracking-[0.18em] text-green-400">
+            Doctor portal
+          </p>
+          <h1 className="mt-3 text-3xl font-bold">Profile setup required</h1>
+          <p className="mt-4 text-sm leading-6 text-dark-700">{data.reason}</p>
+          <p className="mt-6 text-xs leading-5 text-dark-600">
+            Your sign-in is verified, but appointment access remains disabled until an administrator links your account to a doctor profile and assigned appointment records.
+          </p>
+        </section>
+      </main>
+    );
+  }
+
+  const appointments = data.appointments as Array<{
+    $id: string;
+    schedule: string | Date;
+    status: Status;
+    reason: string;
+    patient?: { $id: string; name: string } | string | null;
+  }>;
+
+  return (
+    <main className="min-h-screen bg-dark-300 text-white">
+      <header className="sticky top-0 z-20 border-b border-dark-400 bg-dark-300/95 px-5 py-4 backdrop-blur md:px-10">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4">
+          <Link href="/" className="text-xl font-bold tracking-tight">
+            Care<span className="text-green-500">Pulse</span>
+            <span className="ml-3 hidden text-sm font-normal text-dark-700 sm:inline">Clinical workspace</span>
+          </Link>
+          <LogoutButton />
+        </div>
+      </header>
+
+      <div className="mx-auto max-w-7xl space-y-8 px-5 py-8 md:px-10 md:py-10">
+        <section>
+          <p className="mb-2 text-sm font-medium uppercase tracking-[0.18em] text-green-400">
+            Doctor portal
+          </p>
+          <h1 className="text-3xl font-bold tracking-tight md:text-4xl">
+            Good day, Dr. {data.profile.name}
+          </h1>
+          <p className="mt-2 text-sm leading-6 text-dark-700">
+            Review the appointments assigned to your verified clinical profile.
+          </p>
+        </section>
+
+        <section className="grid gap-4 sm:grid-cols-3">
+          <article className="rounded-2xl border border-dark-400 bg-dark-200 p-5">
+            <p className="text-sm text-dark-700">Assigned appointments</p>
+            <p className="mt-3 text-3xl font-bold tabular-nums">{data.totalAppointments}</p>
+          </article>
+          <article className="rounded-2xl border border-dark-400 bg-dark-200 p-5">
+            <p className="text-sm text-dark-700">Today</p>
+            <p className="mt-3 text-3xl font-bold tabular-nums">{data.todaysCount}</p>
+          </article>
+          <article className="rounded-2xl border border-dark-400 bg-dark-200 p-5">
+            <p className="text-sm text-dark-700">Upcoming</p>
+            <p className="mt-3 text-3xl font-bold tabular-nums">{data.upcomingCount}</p>
+          </article>
+        </section>
+
+        <section className="rounded-2xl border border-dark-400 bg-dark-200 p-5 md:p-6">
+          <div className="mb-6">
+            <h2 className="text-xl font-semibold">Appointment schedule</h2>
+            <p className="mt-1 text-sm text-dark-700">
+              Patients and appointments are resolved through the verified doctor profile ID.
+            </p>
+          </div>
+
+          {appointments.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-dark-500 px-5 py-10 text-center">
+              <h3 className="font-semibold">No assigned appointments</h3>
+              <p className="mt-2 text-sm text-dark-700">
+                New bookings assigned to your profile will appear here.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {appointments.map((appointment) => {
+                const patientName =
+                  appointment.patient && typeof appointment.patient === "object"
+                    ? appointment.patient.name
+                    : "Patient details unavailable";
+
+                return (
+                  <article key={appointment.$id} className="flex flex-col justify-between gap-4 rounded-xl border border-dark-400 bg-dark-300 p-4 md:flex-row md:items-center">
+                    <div className="space-y-2">
+                      <p className="font-semibold">{patientName}</p>
+                      <p className="text-sm text-dark-700">
+                        {formatDateTime(appointment.schedule).dateTime}
+                      </p>
+                      <p className="text-sm text-white">{appointment.reason}</p>
+                    </div>
+                    <StatusBadge status={appointment.status} />
+                  </article>
+                );
+              })}
+            </div>
+          )}
+
+          <p className="mt-6 border-t border-dark-400 pt-4 text-xs leading-5 text-dark-600">
+            Clinical notes, encounter completion, prescriptions and record uploads remain disabled until their protected tables and write workflows are installed and reviewed.
+          </p>
+        </section>
+      </div>
+    </main>
+  );
+}

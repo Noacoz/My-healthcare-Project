@@ -10,6 +10,7 @@ import { requireAdmin, requirePatient } from "@/lib/auth";
 import {
   APPOINTMENT_COLLECTION_ID,
   DATABASE_ID,
+  DOCTOR_COLLECTION_ID,
   PATIENT_COLLECTION_ID,
   messaging,
   tablesDB,
@@ -27,6 +28,39 @@ function tableConfig(tableId: string | undefined) {
     databaseId: DATABASE_ID,
     tableId,
   };
+}
+
+async function resolveDoctorAssignment(name: string) {
+  if (!DATABASE_ID || !DOCTOR_COLLECTION_ID) {
+    return { registryAvailable: false as const };
+  }
+
+  try {
+    const result = await tablesDB.listRows({
+      databaseId: DATABASE_ID,
+      tableId: DOCTOR_COLLECTION_ID,
+      queries: [
+        Query.equal("name", [name]),
+        Query.equal("isActive", [true]),
+        Query.limit(2),
+      ],
+    });
+
+    if (result.rows.length > 1) {
+      throw new Error("AMBIGUOUS_DOCTOR_PROFILE");
+    }
+
+    return {
+      registryAvailable: true as const,
+      doctorId: result.rows[0]?.$id,
+    };
+  } catch (error: unknown) {
+    if ((error as { code?: number })?.code === 404) {
+      return { registryAvailable: false as const };
+    }
+
+    throw error;
+  }
 }
 
 const createSchema = z.object({
@@ -89,6 +123,17 @@ export const createAppointment = async (input: CreateAppointmentParams) => {
       throw new Error("PATIENT_PROFILE_REQUIRED");
     }
 
+    const doctorAssignment = await resolveDoctorAssignment(
+      values.primaryPhysician
+    );
+
+    if (
+      doctorAssignment.registryAvailable &&
+      !doctorAssignment.doctorId
+    ) {
+      throw new Error("DOCTOR_PROFILE_NOT_FOUND");
+    }
+
     const data = {
       userId: account.$id,
       patient: patient.$id,
@@ -96,6 +141,9 @@ export const createAppointment = async (input: CreateAppointmentParams) => {
       schedule: values.schedule.toISOString(),
       reason: values.reason,
       status: "pending",
+      ...(doctorAssignment.registryAvailable && doctorAssignment.doctorId
+        ? { doctorId: doctorAssignment.doctorId }
+        : {}),
       ...(values.note ? { note: values.note } : {}),
     };
 
@@ -202,10 +250,24 @@ export const updateAppointment = async (input: UpdateAppointmentParams) => {
         throw new Error("INVALID_PHYSICIAN");
       }
 
+      const doctorAssignment = await resolveDoctorAssignment(
+        values.primaryPhysician
+      );
+
+      if (
+        doctorAssignment.registryAvailable &&
+        !doctorAssignment.doctorId
+      ) {
+        throw new Error("DOCTOR_PROFILE_NOT_FOUND");
+      }
+
       data = {
         primaryPhysician: values.primaryPhysician,
         schedule: values.schedule.toISOString(),
         status: "scheduled",
+        ...(doctorAssignment.registryAvailable && doctorAssignment.doctorId
+          ? { doctorId: doctorAssignment.doctorId }
+          : {}),
       };
 
       smsMessage =

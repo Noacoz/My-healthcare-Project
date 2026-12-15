@@ -16,7 +16,7 @@ const RequestSuccess = async ({
     typeof rawAppointmentId === "string" ? rawAppointmentId : "";
 
   if (!appointmentId) {
-    redirect(`/patients/${encodeURIComponent(userId)}/new-appointment`);
+    redirect("/patients/" + encodeURIComponent(userId) + "/new-appointment");
   }
 
   const appointment = await getAppointment(appointmentId);
@@ -37,7 +37,7 @@ const RequestSuccess = async ({
             src="/assets/icons/logo-full.svg"
             height={1000}
             width={1000}
-            alt="logo"
+            alt="CarePulse"
             className="h-10 w-fit"
           />
         </Link>
@@ -47,7 +47,7 @@ const RequestSuccess = async ({
             src="/assets/gifs/success.gif"
             height={300}
             width={280}
-            alt="success"
+            alt="Success"
           />
           <h2 className="header mb-6 max-w-[600px] text-center">
             Your <span className="text-green-500">appointment request</span> has
@@ -63,7 +63,7 @@ const RequestSuccess = async ({
             <div className="flex items-center gap-3">
               <Image
                 src={doctor.image}
-                alt="doctor"
+                alt={doctor.name}
                 width={100}
                 height={100}
                 className="size-6"
@@ -77,19 +77,26 @@ const RequestSuccess = async ({
               src="/assets/icons/calendar.svg"
               height={24}
               width={24}
-              alt="calendar"
+              alt="Calendar"
             />
             <p>{formatDateTime(appointment.schedule).dateTime}</p>
           </div>
         </section>
 
-        <Button variant="outline" className="shad-primary-btn" asChild>
-          <Link href={`/patients/${encodeURIComponent(userId)}/new-appointment`}>
-            New Appointment
-          </Link>
-        </Button>
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          <Button variant="outline" className="shad-primary-btn" asChild>
+            <Link href={"/patients/" + encodeURIComponent(userId) + "/dashboard"}>
+              Go to dashboard
+            </Link>
+          </Button>
+          <Button variant="outline" className="shad-gray-btn" asChild>
+            <Link href={"/patients/" + encodeURIComponent(userId) + "/new-appointment"}>
+              Request another appointment
+            </Link>
+          </Button>
+        </div>
 
-        <p className="copyright">© 2024 CarePluse</p>
+        <p className="copyright">© {new Date().getFullYear()} CarePulse</p>
       </div>
     </div>
   );

@@ -57,7 +57,6 @@ export async function requestPatientOtp({
     }
 
     const account = new Account(createPublicClient());
-
     const token = await account.createEmailToken(
       ID.unique(),
       normalizedEmail
@@ -92,6 +91,8 @@ export async function verifyPatientOtp({
   name,
   phone,
 }: VerifyOtpParams) {
+  let createdSessionSecret: string | undefined;
+
   try {
     const normalizedCode = code.trim();
     const normalizedName = name.trim();
@@ -111,12 +112,11 @@ export async function verifyPatientOtp({
       };
     }
 
-
-    // Exchange the OTP for an Appwrite session.
     const attemptsTable = {
       databaseId: DATABASE_ID!,
       tableId: "otp_attempts",
     };
+
     let failures = 0;
     let attemptsRowExists = false;
 
@@ -139,7 +139,10 @@ export async function verifyPatientOtp({
       }
     } catch (readError: unknown) {
       if ((readError as { code?: number })?.code !== 404) {
-        console.error("OTP attempt lookup failed:", (readError as { type?: string })?.type);
+        console.error(
+          "OTP attempt lookup failed:",
+          (readError as { type?: string })?.type
+        );
       }
     }
 
@@ -156,28 +159,34 @@ export async function verifyPatientOtp({
 
         try {
           if (attemptsRowExists) {
-            await tablesDB.updateRow({ ...attemptsTable, rowId: tokenId, data });
+            await tablesDB.updateRow({
+              ...attemptsTable,
+              rowId: tokenId,
+              data,
+            });
           } else {
-            await tablesDB.createRow({ ...attemptsTable, rowId: tokenId, data });
+            await tablesDB.createRow({
+              ...attemptsTable,
+              rowId: tokenId,
+              data,
+            });
           }
         } catch (recordError: unknown) {
-          console.error("OTP attempt record failed:", (recordError as { type?: string })?.type);
+          console.error(
+            "OTP attempt record failed:",
+            (recordError as { type?: string })?.type
+          );
         }
 
         throw exchangeError;
       });
 
-    if (attemptsRowExists) {
-      await tablesDB
-        .deleteRow({ ...attemptsTable, rowId: tokenId })
-        .catch(() => undefined);
-    }
+    createdSessionSecret = session.secret;
 
     if (!session.secret || !session.expire) {
       throw new Error("Appwrite did not return a valid session.");
     }
 
-    // Establish the authenticated identity from the new session.
     const sessionClient = new Client()
       .setEndpoint(ENDPOINT!)
       .setProject(PROJECT_ID!)
@@ -186,22 +195,23 @@ export async function verifyPatientOtp({
     const authenticatedAccount = new Account(sessionClient);
     const currentUser = await authenticatedAccount.get();
 
-    if (currentUser.labels.includes("admin")) {
+    if (
+      currentUser.labels.includes("admin") ||
+      currentUser.labels.includes("doctor")
+    ) {
       await authenticatedAccount.deleteSession("current");
+      createdSessionSecret = undefined;
+
       return {
         success: false as const,
-        error: "This email belongs to an administrator. Use a patient email address.",
+        error: "This account is not registered as a patient. Use the correct sign-in page.",
       };
     }
 
-    // Set the name only when the account does not already have one.
     if (!currentUser.name?.trim()) {
       await authenticatedAccount.updateName(normalizedName);
     }
 
-    // Store a contact number only when the account has none.
-    // A phone number supplied here is contact information, not
-    // proof that the phone number itself has been verified.
     if (!currentUser.phone?.trim()) {
       try {
         await users.updatePhone(currentUser.$id, normalizedPhone);
@@ -218,28 +228,59 @@ export async function verifyPatientOtp({
       }
     }
 
+    if (attemptsRowExists) {
+      await tablesDB.deleteRow({
+        ...attemptsTable,
+        rowId: tokenId,
+      }).catch(() => undefined);
+    }
+
+    const expiresAt = new Date(
+      Math.min(
+        new Date(session.expire).getTime(),
+        Date.now() + 8 * 60 * 60 * 1000
+      )
+    );
+
     cookies().set(PATIENT_SESSION_COOKIE, session.secret, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       sameSite: "strict",
       path: "/",
-      expires: new Date(Math.min(new Date(session.expire).getTime(), Date.now() + 8 * 60 * 60 * 1000)),
+      expires: expiresAt,
     });
+
+    createdSessionSecret = undefined;
 
     return {
       success: true as const,
       userId: currentUser.$id,
     };
   } catch (error: unknown) {
+    if (createdSessionSecret) {
+      const sessionClient = new Client()
+        .setEndpoint(ENDPOINT!)
+        .setProject(PROJECT_ID!)
+        .setSession(createdSessionSecret);
+
+      await new Account(sessionClient)
+        .deleteSession("current")
+        .catch(() => undefined);
+    }
+
     const appwriteError = error as {
       code?: number;
       type?: string;
     };
 
-    console.error("Patient OTP verification failed:", error instanceof Error ? error.message : "", {
-      code: appwriteError?.code,
-      type: appwriteError?.type,
-    });
+    console.error(
+      "Patient OTP verification failed:",
+      error instanceof Error ? error.message : "",
+      {
+        code: appwriteError?.code,
+        type: appwriteError?.type,
+      }
+    );
 
     return {
       success: false as const,

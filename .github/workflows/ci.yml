@@ -1,0 +1,49 @@
+name: CarePulse quality checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEXT_PUBLIC_ENDPOINT: https://fra.cloud.appwrite.io/v1
+      PROJECT_ID: build-placeholder
+      API_KEY: build-placeholder
+      DATABASE_ID: carepulse
+      PATIENT_COLLECTION_ID: patients
+      DOCTOR_COLLECTION_ID: doctors
+      APPOINTMENT_COLLECTION_ID: appointments
+      NEXT_PUBLIC_BUCKET_ID: patient-documents
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Validate migration script syntax
+        run: node --check scripts/provision-doctor-registry.mjs
+
+      - name: Run ESLint
+        run: npm run lint
+
+      - name: Type-check
+        run: npx tsc --noEmit
+
+      - name: Build Next.js application
+        run: npm run build
