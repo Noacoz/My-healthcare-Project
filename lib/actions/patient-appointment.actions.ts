@@ -10,8 +10,8 @@ import {
   PATIENT_COLLECTION_ID,
   tablesDB,
 } from "@/lib/appwrite.config";
-import { assertDoctorAvailability } from "@/lib/doctor-availability";
 import { requirePatient } from "@/lib/auth";
+import { assertDoctorAvailability } from "@/lib/doctor-availability";
 import {
   createCarePulseAuditEvent,
   createCarePulseNotification,
