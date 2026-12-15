@@ -5,8 +5,10 @@ import { LogoutButton } from "@/components/LogoutButton";
 import { MedicalRecordUploadForm } from "@/components/MedicalRecordUploadForm";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 import { PatientAppointmentControls } from "@/components/PatientAppointmentControls";
+import { PatientProfileEditor } from "@/components/PatientProfileEditor";
 import { StatusBadge } from "@/components/StatusBadge";
 import { getPatientClinicalData } from "@/lib/actions/clinical.actions";
+import { getAvailableDoctors } from "@/lib/actions/doctor-directory.actions";
 import { getMyNotifications } from "@/lib/actions/notification.actions";
 import { getPatientPortalData } from "@/lib/actions/portal.actions";
 import { requirePatient } from "@/lib/auth";
@@ -27,9 +29,10 @@ export default async function PatientDashboard({
     redirect("/patients/" + account.$id + "/register");
   }
 
-  const [clinicalData, notifications] = await Promise.all([
+  const [clinicalData, notifications, doctorDirectory] = await Promise.all([
     getPatientClinicalData(),
     getMyNotifications(),
+    getAvailableDoctors(),
   ]);
   const records = clinicalData.records as Array<{
     $id: string;
@@ -229,32 +232,20 @@ export default async function PatientDashboard({
           </div>
 
           <aside className="space-y-6">
-            <section id="profile" className="rounded-2xl border border-dark-400 bg-dark-200 p-5 md:p-6">
-              <div className="flex items-center justify-between gap-3">
-                <h2 className="text-xl font-semibold">My profile</h2>
-                <span className="rounded-full bg-green-950 px-3 py-1 text-xs font-medium text-green-300">
-                  Registered
-                </span>
-              </div>
-              <dl className="mt-5 space-y-4 text-sm">
-                <div>
-                  <dt className="text-dark-700">Full name</dt>
-                  <dd className="mt-1 font-medium">{data.patient.name}</dd>
-                </div>
-                <div>
-                  <dt className="text-dark-700">Email address</dt>
-                  <dd className="mt-1 break-all font-medium">{data.patient.email}</dd>
-                </div>
-                <div>
-                  <dt className="text-dark-700">Phone number</dt>
-                  <dd className="mt-1 font-medium">{data.patient.phone}</dd>
-                </div>
-                <div>
-                  <dt className="text-dark-700">Primary physician</dt>
-                  <dd className="mt-1 font-medium">{data.patient.primaryPhysician}</dd>
-                </div>
-              </dl>
-            </section>
+            <PatientProfileEditor
+              patient={data.patient as {
+                name: string;
+                email: string;
+                phone: string;
+                address: string;
+                occupation: string;
+                emergencyContactName: string;
+                emergencyContactNumber: string;
+                primaryPhysician: string;
+              }}
+              doctors={doctorDirectory.doctors}
+              doctorDirectoryReady={doctorDirectory.ready}
+            />
 
             <section className="rounded-2xl border border-dark-400 bg-dark-200 p-5 md:p-6">
               <h2 className="text-lg font-semibold">Need help?</h2>

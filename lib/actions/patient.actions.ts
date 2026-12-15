@@ -1,11 +1,14 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { ID, Query } from "node-appwrite";
 import { InputFile } from "node-appwrite/file";
+import { z } from "zod";
 
 import { IdentificationTypes } from "@/constants";
 import { requirePatient } from "@/lib/auth";
 import { findActiveDoctor } from "@/lib/doctor-directory";
+import { createCarePulseAuditEvent } from "@/lib/server/operations";
 
 import {
   BUCKET_ID,
@@ -17,6 +20,14 @@ import {
 } from "../appwrite.config";
 import { parseStringify } from "../utils";
 import { PatientRegistrationValidation } from "../validation";
+
+const patientProfileUpdateSchema = z.object({
+  address: z.string().trim().min(5).max(500),
+  occupation: z.string().trim().max(100),
+  emergencyContactName: z.string().trim().min(2).max(100),
+  emergencyContactNumber: z.string().trim().min(7).max(20).regex(/^[+0-9\s().-]+$/),
+  primaryPhysician: z.string().trim().min(2).max(255),
+}).strict();
 
 // CREATE APPWRITE USER
 export const createUser = async (user: CreateUserParams) => {
@@ -324,6 +335,112 @@ export const registerPatient = async ({
     };
   }
 };
+
+export async function updatePatientProfileDetails(input: unknown) {
+  try {
+    const account = await requirePatient();
+    const parsed = patientProfileUpdateSchema.safeParse(input);
+
+    if (!parsed.success) {
+      return {
+        success: false as const,
+        error: "Check the address, occupation and emergency contact details.",
+      };
+    }
+
+    const values = parsed.data;
+
+    const existingResult = await tablesDB.listRows({
+      databaseId: DATABASE_ID!,
+      tableId: PATIENT_COLLECTION_ID!,
+      queries: [
+        Query.equal("userId", [account.$id]),
+        Query.limit(1),
+      ],
+    });
+
+    const existing = existingResult.rows[0];
+
+    if (!existing) {
+      return {
+        success: false as const,
+        error: "Complete your patient registration before editing your profile.",
+      };
+    }
+
+    const physicianChanged =
+      values.primaryPhysician !== String(existing.primaryPhysician || "");
+    let primaryDoctorId: string | undefined;
+
+    if (physicianChanged) {
+      const doctor = await findActiveDoctor(values.primaryPhysician);
+
+      if (!doctor.isValid) {
+        return {
+          success: false as const,
+          error: "Choose an active primary care physician from the clinic directory.",
+        };
+      }
+
+      primaryDoctorId = doctor.doctorId;
+    }
+
+    const updated = await tablesDB.updateRow({
+      databaseId: DATABASE_ID!,
+      tableId: PATIENT_COLLECTION_ID!,
+      rowId: String(existing.$id),
+      data: {
+        address: values.address,
+        occupation: values.occupation,
+        emergencyContactName: values.emergencyContactName,
+        emergencyContactNumber: values.emergencyContactNumber,
+        primaryPhysician: values.primaryPhysician,
+        ...(physicianChanged && primaryDoctorId
+          ? { primaryDoctorId }
+          : {}),
+      },
+    });
+
+    await createCarePulseAuditEvent({
+      actorUserId: account.$id,
+      actorRole: "patient",
+      action: "patient.profile_updated",
+      resourceType: "patient",
+      resourceId: String(existing.$id),
+      patientId: String(existing.$id),
+      summary: "Patient updated profile contact and care-preference details.",
+    });
+
+    revalidatePath("/patients/" + account.$id + "/dashboard");
+
+    return {
+      success: true as const,
+      patient: parseStringify(updated),
+    };
+  } catch (error: unknown) {
+    const appwriteError = error as { code?: number; type?: string };
+
+    if (
+      error instanceof Error &&
+      ["UNAUTHORIZED", "FORBIDDEN"].includes(error.message)
+    ) {
+      return {
+        success: false as const,
+        error: "Your patient session has expired. Sign in again to edit your profile.",
+      };
+    }
+
+    console.error("Patient profile update failed:", {
+      code: appwriteError?.code,
+      type: appwriteError?.type,
+    });
+
+    return {
+      success: false as const,
+      error: "The patient profile could not be updated. Please try again.",
+    };
+  }
+}
 
 // GET THE AUTHENTICATED PATIENT'S OWN PROFILE
 export const getPatient = async () => {
