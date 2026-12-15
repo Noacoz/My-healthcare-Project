@@ -6,19 +6,26 @@ import { z } from "zod";
 import {
   APPOINTMENT_COLLECTION_ID,
   DATABASE_ID,
+  DOCTOR_COLLECTION_ID,
+  PATIENT_COLLECTION_ID,
   tablesDB,
 } from "@/lib/appwrite.config";
+import { assertDoctorAvailability } from "@/lib/doctor-availability";
 import { requirePatient } from "@/lib/auth";
+import {
+  createCarePulseAuditEvent,
+  createCarePulseNotification,
+} from "@/lib/server/operations";
 import { parseStringify } from "@/lib/utils";
 
 const updateSchema = z.discriminatedUnion("type", [
   z.object({
-    appointmentId: z.string().min(1),
+    appointmentId: z.string().trim().min(1).max(36),
     type: z.literal("reschedule"),
     schedule: z.coerce.date(),
   }).strict(),
   z.object({
-    appointmentId: z.string().min(1),
+    appointmentId: z.string().trim().min(1).max(36),
     type: z.literal("cancel"),
     cancellationReason: z.string().trim().min(2).max(500),
   }).strict(),
@@ -36,13 +43,63 @@ export type PatientAppointmentUpdate =
       cancellationReason: string;
     };
 
+function getPatientRowId(appointment: unknown): string | undefined {
+  if (!appointment || typeof appointment !== "object") return undefined;
+
+  const relation = (appointment as { patient?: unknown }).patient;
+
+  if (typeof relation === "string") return relation;
+
+  if (
+    relation &&
+    typeof relation === "object" &&
+    "$id" in relation &&
+    typeof (relation as { $id?: unknown }).$id === "string"
+  ) {
+    return (relation as { $id: string }).$id;
+  }
+
+  return undefined;
+}
+
+async function getAssignedDoctorUserId(doctorId: unknown) {
+  if (
+    typeof doctorId !== "string" ||
+    !doctorId ||
+    !DATABASE_ID ||
+    !DOCTOR_COLLECTION_ID
+  ) {
+    return undefined;
+  }
+
+  try {
+    const doctor = await tablesDB.getRow({
+      databaseId: DATABASE_ID,
+      tableId: DOCTOR_COLLECTION_ID,
+      rowId: doctorId,
+    });
+
+    return typeof doctor.userId === "string" ? doctor.userId : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function getAppointmentDuration(appointment: Record<string, unknown>) {
+  const duration = Number(appointment.durationMinutes);
+
+  return Number.isInteger(duration) && duration >= 5 && duration <= 480
+    ? duration
+    : 30;
+}
+
 export async function updatePatientAppointment(
   input: PatientAppointmentUpdate
 ) {
   try {
     const account = await requirePatient();
 
-    if (!DATABASE_ID || !APPOINTMENT_COLLECTION_ID) {
+    if (!DATABASE_ID || !APPOINTMENT_COLLECTION_ID || !PATIENT_COLLECTION_ID) {
       throw new Error("STORAGE_NOT_CONFIGURED");
     }
 
@@ -71,7 +128,12 @@ export async function updatePatientAppointment(
       throw new Error("APPOINTMENT_ALREADY_STARTED");
     }
 
-    let data: Record<string, string>;
+    let data: Record<string, unknown>;
+    let notificationType: "appointment_scheduled" | "appointment_cancelled";
+    let notificationTitle: string;
+    let notificationMessage: string;
+    let auditAction: string;
+    let auditSummary: string;
 
     if (values.type === "reschedule") {
       if (
@@ -81,12 +143,33 @@ export async function updatePatientAppointment(
         throw new Error("INVALID_NEW_SCHEDULE");
       }
 
+      if (typeof existing.doctorId === "string" && existing.doctorId) {
+        await assertDoctorAvailability(
+          existing.doctorId,
+          values.schedule,
+          getAppointmentDuration(existing),
+          values.appointmentId
+        );
+      }
+
       data = { schedule: values.schedule.toISOString() };
+      notificationType = "appointment_scheduled";
+      notificationTitle = "Appointment time updated";
+      notificationMessage =
+        "Your appointment time has been updated. Check your patient portal for the new date and time.";
+      auditAction = "appointment.rescheduled";
+      auditSummary = "Patient rescheduled their appointment.";
     } else {
       data = {
         status: "cancelled",
         cancellationReason: values.cancellationReason,
       };
+      notificationType = "appointment_cancelled";
+      notificationTitle = "Appointment cancelled";
+      notificationMessage =
+        "Your appointment has been cancelled. Contact the clinic if you need help arranging another visit.";
+      auditAction = "appointment.cancelled";
+      auditSummary = "Patient cancelled their appointment.";
     }
 
     const updated = await tablesDB.updateRow({
@@ -95,6 +178,47 @@ export async function updatePatientAppointment(
       data,
     });
 
+    const doctorUserId = await getAssignedDoctorUserId(existing.doctorId);
+    const patientRowId = getPatientRowId(existing);
+
+    await Promise.all([
+      createCarePulseNotification({
+        recipientUserId: account.$id,
+        recipientRole: "patient",
+        type: notificationType,
+        title: notificationTitle,
+        message: notificationMessage,
+        resourceType: "appointment",
+        resourceId: String(updated.$id),
+      }),
+      ...(doctorUserId
+        ? [createCarePulseNotification({
+            recipientUserId: doctorUserId,
+            recipientRole: "doctor",
+            type: notificationType,
+            title: values.type === "reschedule"
+              ? "Patient rescheduled an appointment"
+              : "Patient cancelled an appointment",
+            message: values.type === "reschedule"
+              ? "A patient has changed the time of an appointment on your schedule."
+              : "A patient has cancelled an appointment on your schedule.",
+            resourceType: "appointment",
+            resourceId: String(updated.$id),
+          })]
+        : []),
+      createCarePulseAuditEvent({
+        actorUserId: account.$id,
+        actorRole: "patient",
+        action: auditAction,
+        resourceType: "appointment",
+        resourceId: String(updated.$id),
+        patientId: patientRowId,
+        summary: auditSummary,
+      }),
+    ]);
+
+    revalidatePath("/admin");
+    revalidatePath("/doctor");
     revalidatePath("/patients/" + account.$id + "/dashboard");
     revalidatePath("/patients/" + account.$id + "/new-appointment");
 
@@ -125,6 +249,14 @@ export async function updatePatientAppointment(
       ].includes(error.message)
     ) {
       throw new Error("This appointment can no longer be changed.");
+    }
+
+    if (error instanceof Error && error.message === "DOCTOR_NOT_AVAILABLE") {
+      throw new Error("The selected time is outside the doctor's published availability.");
+    }
+
+    if (error instanceof Error && error.message === "DOCTOR_TIME_CONFLICT") {
+      throw new Error("That time conflicts with another appointment. Choose another time.");
     }
 
     if (error instanceof z.ZodError) {
