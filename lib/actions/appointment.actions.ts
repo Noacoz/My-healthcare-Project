@@ -398,21 +398,31 @@ export const updateAppointment = async (input: UpdateAppointmentParams) => {
         throw new Error("DOCTOR_PROFILE_NOT_FOUND");
       }
 
+      if (
+        doctorAssignment.registryAvailable !== true ||
+        !doctorAssignment.doctorId ||
+        !doctorAssignment.doctorUserId
+      ) {
+        throw new Error("DOCTOR_PROFILE_NOT_LINKED");
+      }
+
       const service = await resolveAppointmentService(
         values.serviceId ||
           (typeof existing.serviceId === "string" ? existing.serviceId : undefined)
       );
 
-      if (doctorAssignment.doctorId) {
-        await assertDoctorAvailability(
-          doctorAssignment.doctorId,
-          values.schedule,
-          service.durationMinutes,
-          input.appointmentId
-        );
+      const availability = await assertDoctorAvailability(
+        doctorAssignment.doctorId,
+        values.schedule,
+        service.durationMinutes,
+        input.appointmentId
+      );
+
+      if (!availability.registryAvailable) {
+        throw new Error("DOCTOR_AVAILABILITY_NOT_CONFIGURED");
       }
 
-      doctorRecipient = doctorAssignment.doctorUserId || "";
+      doctorRecipient = doctorAssignment.doctorUserId;
       notificationType = "appointment_scheduled";
 
       data = {
@@ -519,6 +529,18 @@ export const updateAppointment = async (input: UpdateAppointmentParams) => {
 
     if (error instanceof Error && error.message === "DOCTOR_TIME_CONFLICT") {
       throw new Error("That time conflicts with another appointment. Choose another time.");
+    }
+
+    if (error instanceof Error && error.message === "DOCTOR_PROFILE_NOT_FOUND") {
+      throw new Error("The selected doctor is not active in the clinic directory.");
+    }
+
+    if (error instanceof Error && error.message === "DOCTOR_PROFILE_NOT_LINKED") {
+      throw new Error("This doctor must be linked to a verified CarePulse account before an appointment can be confirmed.");
+    }
+
+    if (error instanceof Error && error.message === "DOCTOR_AVAILABILITY_NOT_CONFIGURED") {
+      throw new Error("The doctor must publish availability before an appointment can be confirmed.");
     }
 
     if (error instanceof Error && error.message === "INVALID_SERVICE") {

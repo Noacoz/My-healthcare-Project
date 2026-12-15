@@ -141,6 +141,7 @@ export async function findActiveDoctor(name: string) {
       return {
         registryAvailable: false as const,
         doctorId: undefined,
+        doctorUserId: undefined,
         isValid: Doctors.some((doctor) => doctor.name === name),
       };
     }

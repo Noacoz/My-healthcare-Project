@@ -143,13 +143,24 @@ export async function updatePatientAppointment(
         throw new Error("INVALID_NEW_SCHEDULE");
       }
 
+      if (
+        existing.status === "scheduled" &&
+        !(typeof existing.doctorId === "string" && existing.doctorId)
+      ) {
+        throw new Error("APPOINTMENT_DOCTOR_NOT_ASSIGNED");
+      }
+
       if (typeof existing.doctorId === "string" && existing.doctorId) {
-        await assertDoctorAvailability(
+        const availability = await assertDoctorAvailability(
           existing.doctorId,
           values.schedule,
           getAppointmentDuration(existing),
           values.appointmentId
         );
+
+        if (!availability.registryAvailable) {
+          throw new Error("DOCTOR_AVAILABILITY_NOT_CONFIGURED");
+        }
       }
 
       data = { schedule: values.schedule.toISOString() };
@@ -246,6 +257,7 @@ export async function updatePatientAppointment(
         "APPOINTMENT_NOT_EDITABLE",
         "APPOINTMENT_ALREADY_STARTED",
         "INVALID_NEW_SCHEDULE",
+        "APPOINTMENT_DOCTOR_NOT_ASSIGNED",
       ].includes(error.message)
     ) {
       throw new Error("This appointment can no longer be changed.");
@@ -257,6 +269,10 @@ export async function updatePatientAppointment(
 
     if (error instanceof Error && error.message === "DOCTOR_TIME_CONFLICT") {
       throw new Error("That time conflicts with another appointment. Choose another time.");
+    }
+
+    if (error instanceof Error && error.message === "DOCTOR_AVAILABILITY_NOT_CONFIGURED") {
+      throw new Error("The clinic has not finished setting up doctor availability. Contact the clinic to change this appointment.");
     }
 
     if (error instanceof z.ZodError) {
