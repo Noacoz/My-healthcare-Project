@@ -2,163 +2,294 @@
 
 import { revalidatePath } from "next/cache";
 import { ID, Query } from "node-appwrite";
+import { z } from "zod";
 
-import { Appointment } from "@/types/appwrite.types";
+import { Doctors } from "@/constants";
+import { requireAdmin, requirePatient } from "@/lib/auth";
 
 import {
   APPOINTMENT_COLLECTION_ID,
   DATABASE_ID,
-  databases,
+  PATIENT_COLLECTION_ID,
   messaging,
+  tablesDB,
 } from "../appwrite.config";
-import { formatDateTime, parseStringify } from "../utils";
+import { parseStringify } from "../utils";
 
-//  CREATE APPOINTMENT
-export const createAppointment = async (
-  appointment: CreateAppointmentParams
-) => {
-  try {
-    const newAppointment = await databases.createDocument(
-      DATABASE_ID!,
-      APPOINTMENT_COLLECTION_ID!,
-      ID.unique(),
-      appointment
-    );
+const SMS_NOTIFICATIONS_ENABLED: boolean = false;
 
-    revalidatePath("/admin");
-    return parseStringify(newAppointment);
-  } catch (error) {
-    console.error("An error occurred while creating a new appointment:", error);
+function tableConfig(tableId: string | undefined) {
+  if (!DATABASE_ID || !tableId) {
+    throw new Error("Appointment storage is not configured.");
   }
-};
 
-//  GET RECENT APPOINTMENTS
-export const getRecentAppointmentList = async () => {
+  return {
+    databaseId: DATABASE_ID,
+    tableId,
+  };
+}
+
+const createSchema = z.object({
+  primaryPhysician: z.string().trim().min(2).max(255),
+  schedule: z.coerce.date(),
+  reason: z.string().trim().min(2).max(500),
+  note: z.string().trim().max(2000).optional(),
+}).strict();
+
+const scheduleSchema = z.object({
+  primaryPhysician: z.string().trim().min(2).max(255),
+  schedule: z.coerce.date(),
+}).strict();
+
+const cancelSchema = z.object({
+  cancellationReason: z.string().trim().min(2).max(500),
+}).strict();
+
+async function sendAppointmentSms(userId: string, content: string) {
   try {
-    const appointments = await databases.listDocuments(
-      DATABASE_ID!,
-      APPOINTMENT_COLLECTION_ID!,
-      [Query.orderDesc("$createdAt")]
-    );
+    await messaging.createSms({
+      messageId: ID.unique(),
+      content,
+      users: [userId],
+    });
+  } catch (error: unknown) {
+    const appwriteError = error as { code?: number; type?: string };
 
-    // const scheduledAppointments = (
-    //   appointments.documents as Appointment[]
-    // ).filter((appointment) => appointment.status === "scheduled");
+    console.error("Appointment SMS delivery failed:", {
+      code: appwriteError?.code,
+      type: appwriteError?.type,
+    });
+  }
+}
 
-    // const pendingAppointments = (
-    //   appointments.documents as Appointment[]
-    // ).filter((appointment) => appointment.status === "pending");
+// A patient can create an appointment only for their own account.
+export const createAppointment = async (input: CreateAppointmentParams) => {
+  try {
+    const account = await requirePatient();
+    const values = createSchema.parse(input);
 
-    // const cancelledAppointments = (
-    //   appointments.documents as Appointment[]
-    // ).filter((appointment) => appointment.status === "cancelled");
+    if (!Doctors.some((doctor) => doctor.name === values.primaryPhysician)) {
+      throw new Error("INVALID_PHYSICIAN");
+    }
 
-    // const data = {
-    //   totalCount: appointments.total,
-    //   scheduledCount: scheduledAppointments.length,
-    //   pendingCount: pendingAppointments.length,
-    //   cancelledCount: cancelledAppointments.length,
-    //   documents: appointments.documents,
-    // };
+    const patientConfig = tableConfig(PATIENT_COLLECTION_ID);
+    const appointmentConfig = tableConfig(APPOINTMENT_COLLECTION_ID);
 
-    const initialCounts = {
-      scheduledCount: 0,
-      pendingCount: 0,
-      cancelledCount: 0,
-    };
+    const patientRows = await tablesDB.listRows({
+      ...patientConfig,
+      queries: [
+        Query.equal("userId", [account.$id]),
+        Query.limit(1),
+      ],
+    });
 
-    const counts = (appointments.documents as Appointment[]).reduce(
-      (acc, appointment) => {
-        switch (appointment.status) {
-          case "scheduled":
-            acc.scheduledCount++;
-            break;
-          case "pending":
-            acc.pendingCount++;
-            break;
-          case "cancelled":
-            acc.cancelledCount++;
-            break;
-        }
-        return acc;
-      },
-      initialCounts
-    );
+    const patient = patientRows.rows[0];
+
+    if (!patient?.$id) {
+      throw new Error("PATIENT_PROFILE_REQUIRED");
+    }
 
     const data = {
-      totalCount: appointments.total,
-      ...counts,
-      documents: appointments.documents,
+      userId: account.$id,
+      patient: patient.$id,
+      primaryPhysician: values.primaryPhysician,
+      schedule: values.schedule.toISOString(),
+      reason: values.reason,
+      status: "pending",
+      ...(values.note ? { note: values.note } : {}),
     };
 
-    return parseStringify(data);
-  } catch (error) {
-    console.error(
-      "An error occurred while retrieving the recent appointments:",
-      error
-    );
-  }
-};
-
-//  SEND SMS NOTIFICATION
-export const sendSMSNotification = async (userId: string, content: string) => {
-  try {
-    // https://appwrite.io/docs/references/1.5.x/server-nodejs/messaging#createSms
-    const message = await messaging.createSms(
-      ID.unique(),
-      content,
-      [],
-      [userId]
-    );
-    return parseStringify(message);
-  } catch (error) {
-    console.error("An error occurred while sending sms:", error);
-  }
-};
-
-//  UPDATE APPOINTMENT
-export const updateAppointment = async ({
-  appointmentId,
-  userId,
-  timeZone,
-  appointment,
-  type,
-}: UpdateAppointmentParams) => {
-  try {
-    // Update appointment to scheduled -> https://appwrite.io/docs/references/cloud/server-nodejs/databases#updateDocument
-    const updatedAppointment = await databases.updateDocument(
-      DATABASE_ID!,
-      APPOINTMENT_COLLECTION_ID!,
-      appointmentId,
-      appointment
-    );
-
-    if (!updatedAppointment) throw Error;
-
-    const smsMessage = `Greetings from CarePulse. ${type === "schedule" ? `Your appointment is confirmed for ${formatDateTime(appointment.schedule!, timeZone).dateTime} with Dr. ${appointment.primaryPhysician}` : `We regret to inform that your appointment for ${formatDateTime(appointment.schedule!, timeZone).dateTime} is cancelled. Reason:  ${appointment.cancellationReason}`}.`;
-    await sendSMSNotification(userId, smsMessage);
+    const created = await tablesDB.createRow({
+      ...appointmentConfig,
+      rowId: ID.unique(),
+      data,
+    });
 
     revalidatePath("/admin");
-    return parseStringify(updatedAppointment);
-  } catch (error) {
-    console.error("An error occurred while scheduling an appointment:", error);
+    return parseStringify(created);
+  } catch (error: unknown) {
+    const appwriteError = error as { code?: number; type?: string };
+
+    console.error("Appointment creation failed:", {
+      code: appwriteError?.code,
+      type: appwriteError?.type,
+      reason: error instanceof Error ? error.message : "UNKNOWN",
+    });
+
+    throw new Error("We could not create your appointment. Please try again.");
   }
 };
 
-// GET APPOINTMENT
-export const getAppointment = async (appointmentId: string) => {
+// Only administrators can retrieve the dashboard appointment list.
+// Patient relationship selection is deliberately restricted.
+export const getRecentAppointmentList = async () => {
   try {
-    const appointment = await databases.getDocument(
-      DATABASE_ID!,
-      APPOINTMENT_COLLECTION_ID!,
-      appointmentId
-    );
+    await requireAdmin();
+
+    const result = await tablesDB.listRows({
+      ...tableConfig(APPOINTMENT_COLLECTION_ID),
+      queries: [
+        Query.orderDesc("$createdAt"),
+        Query.limit(25),
+        Query.select(["*", "patient.$id", "patient.name"]),
+      ],
+    });
+
+    const countFor = async (status: string) => {
+      const res = await tablesDB.listRows({
+        ...tableConfig(APPOINTMENT_COLLECTION_ID),
+        queries: [Query.equal("status", [status]), Query.limit(1)],
+      });
+      return res.total;
+    };
+
+    const [scheduledCount, pendingCount, cancelledCount] = await Promise.all([
+      countFor("scheduled"),
+      countFor("pending"),
+      countFor("cancelled"),
+    ]);
+
+    const counts = { scheduledCount, pendingCount, cancelledCount };
+    return parseStringify({
+      totalCount: result.total,
+      ...counts,
+      documents: result.rows,
+    });
+  } catch (error: unknown) {
+    const appwriteError = error as { code?: number; type?: string };
+
+    console.error("Admin appointment listing failed:", {
+      code: appwriteError?.code,
+      type: appwriteError?.type,
+    });
+
+    throw new Error("Appointments could not be retrieved.");
+  }
+};
+
+// Only administrators can schedule or cancel appointments.
+// The recipient is read from the stored appointment, never from the browser.
+export const updateAppointment = async (input: UpdateAppointmentParams) => {
+  try {
+    await requireAdmin();
+
+    if (
+      !input ||
+      typeof input.appointmentId !== "string" ||
+      !input.appointmentId.trim()
+    ) {
+      throw new Error("INVALID_APPOINTMENT_ID");
+    }
+
+    const config = tableConfig(APPOINTMENT_COLLECTION_ID);
+
+    const existing = await tablesDB.getRow({
+      ...config,
+      rowId: input.appointmentId,
+    });
+
+    if (!["pending", "scheduled"].includes(String(existing.status))) {
+      throw new Error("INVALID_STATUS_TRANSITION");
+    }
+
+    let data: Record<string, string>;
+    let smsMessage: string;
+
+    if (input.type === "schedule") {
+      const values = scheduleSchema.parse(input.appointment);
+
+      if (!Doctors.some((doctor) => doctor.name === values.primaryPhysician)) {
+        throw new Error("INVALID_PHYSICIAN");
+      }
+
+      data = {
+        primaryPhysician: values.primaryPhysician,
+        schedule: values.schedule.toISOString(),
+        status: "scheduled",
+      };
+
+      smsMessage =
+        `CarePulse: Your appointment is scheduled for ` +
+        `${values.schedule.toISOString()} (UTC) with Dr. ${values.primaryPhysician}.`;
+    } else if (input.type === "cancel") {
+      const values = cancelSchema.parse(input.appointment);
+
+      data = {
+        status: "cancelled",
+        cancellationReason: values.cancellationReason,
+      };
+
+      smsMessage =
+        `CarePulse: Your appointment has been cancelled. ` +
+        `Reason: ${values.cancellationReason}.`;
+    } else {
+      throw new Error("INVALID_UPDATE_TYPE");
+    }
+
+    const updated = await tablesDB.updateRow({
+      ...config,
+      rowId: input.appointmentId,
+      data,
+    });
+
+    const recipient =
+      typeof existing.userId === "string" ? existing.userId : "";
+
+    if (recipient && SMS_NOTIFICATIONS_ENABLED) {
+      await sendAppointmentSms(recipient, smsMessage);
+    }
+
+    revalidatePath("/admin");
+    return parseStringify(updated);
+  } catch (error: unknown) {
+    const appwriteError = error as { code?: number; type?: string };
+
+    console.error("Appointment update failed:", {
+      code: appwriteError?.code,
+      type: appwriteError?.type,
+      reason: error instanceof Error ? error.message : "UNKNOWN",
+    });
+
+    throw new Error("The appointment could not be updated.");
+  }
+};
+
+// Patient retrieval is restricted to the authenticated patient's own row.
+export const getAppointment = async (appointmentId: string) => {
+  let patient;
+  try {
+    patient = await requirePatient();
+  } catch {
+    return null;
+  }
+
+  if (typeof appointmentId !== "string" || !appointmentId.trim()) {
+    return null;
+  }
+
+  try {
+    const appointment = await tablesDB.getRow({
+      ...tableConfig(APPOINTMENT_COLLECTION_ID),
+      rowId: appointmentId,
+    });
+
+    if (appointment.userId !== patient.$id) {
+      return null;
+    }
 
     return parseStringify(appointment);
-  } catch (error) {
-    console.error(
-      "An error occurred while retrieving the existing patient:",
-      error
-    );
+  } catch (error: unknown) {
+    const appwriteError = error as { code?: number; type?: string };
+
+    if (appwriteError?.code === 404) {
+      return null;
+    }
+
+    console.error("Appointment retrieval failed:", {
+      code: appwriteError?.code,
+      type: appwriteError?.type,
+    });
+
+    throw new Error("The appointment could not be retrieved.");
   }
 };

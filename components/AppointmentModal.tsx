@@ -18,14 +18,12 @@ import { AppointmentForm } from "./forms/AppointmentForm";
 import "react-datepicker/dist/react-datepicker.css";
 
 export const AppointmentModal = ({
-  patientId,
-  userId,
   appointment,
   type,
+  title,
+  description,
 }: {
-  patientId: string;
-  userId: string;
-  appointment?: Appointment;
+  appointment: Appointment;
   type: "schedule" | "cancel";
   title: string;
   description: string;
@@ -36,23 +34,20 @@ export const AppointmentModal = ({
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button
-          variant="ghost"
-          className={`capitalize ${type === "schedule" && "text-green-500"}`}
+          variant={type === "cancel" ? "destructive" : "outline"}
+          className="capitalize"
         >
           {type}
         </Button>
       </DialogTrigger>
+
       <DialogContent className="shad-dialog sm:max-w-md">
         <DialogHeader className="mb-4 space-y-3">
-          <DialogTitle className="capitalize">{type} Appointment</DialogTitle>
-          <DialogDescription>
-            Please fill in the following details to {type} appointment
-          </DialogDescription>
+          <DialogTitle className="capitalize">{title}</DialogTitle>
+          <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
 
         <AppointmentForm
-          userId={userId}
-          patientId={patientId}
           type={type}
           appointment={appointment}
           setOpen={setOpen}

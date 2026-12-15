@@ -2,13 +2,17 @@ import Image from "next/image";
 import { redirect } from "next/navigation";
 
 import RegisterForm from "@/components/forms/RegisterForm";
-import { getPatient, getUser } from "@/lib/actions/patient.actions";
+import { getPatient } from "@/lib/actions/patient.actions";
+import { requirePatient } from "@/lib/auth";
 
 const Register = async ({ params: { userId } }: SearchParamProps) => {
-  const user = await getUser(userId);
-  const patient = await getPatient(userId);
+  const user = await requirePatient().catch(() => redirect("/"));
 
-  if (patient) redirect(`/patients/${userId}/new-appointment`);
+  if (user.$id !== userId) redirect("/");
+
+  const patient = await getPatient();
+
+  if (patient) redirect(`/patients/${user.$id}/new-appointment`);
 
   return (
     <div className="flex h-screen max-h-screen">
@@ -22,7 +26,14 @@ const Register = async ({ params: { userId } }: SearchParamProps) => {
             className="mb-12 h-10 w-fit"
           />
 
-          <RegisterForm user={user} />
+          <RegisterForm
+            user={{
+              $id: user.$id,
+              name: user.name,
+              email: user.email,
+              phone: user.phone,
+            }}
+          />
 
           <p className="copyright py-12">© 2024 CarePluse</p>
         </div>

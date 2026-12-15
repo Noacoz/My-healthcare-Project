@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
 import { Doctors } from "@/constants";
@@ -10,15 +11,26 @@ const RequestSuccess = async ({
   searchParams,
   params: { userId },
 }: SearchParamProps) => {
-  const appointmentId = (searchParams?.appointmentId as string) || "";
+  const rawAppointmentId = searchParams?.appointmentId;
+  const appointmentId =
+    typeof rawAppointmentId === "string" ? rawAppointmentId : "";
+
+  if (!appointmentId) {
+    redirect(`/patients/${encodeURIComponent(userId)}/new-appointment`);
+  }
+
   const appointment = await getAppointment(appointmentId);
 
+  if (!appointment || appointment.userId !== userId) {
+    redirect("/");
+  }
+
   const doctor = Doctors.find(
-    (doctor) => doctor.name === appointment.primaryPhysician
+    (item) => item.name === appointment.primaryPhysician
   );
 
   return (
-    <div className=" flex h-screen max-h-screen px-[5%]">
+    <div className="flex h-screen max-h-screen px-[5%]">
       <div className="success-img">
         <Link href="/">
           <Image
@@ -45,17 +57,21 @@ const RequestSuccess = async ({
         </section>
 
         <section className="request-details">
-          <p>Requested appointment details: </p>
-          <div className="flex items-center gap-3">
-            <Image
-              src={doctor?.image!}
-              alt="doctor"
-              width={100}
-              height={100}
-              className="size-6"
-            />
-            <p className="whitespace-nowrap">Dr. {doctor?.name}</p>
-          </div>
+          <p>Requested appointment details:</p>
+
+          {doctor && (
+            <div className="flex items-center gap-3">
+              <Image
+                src={doctor.image}
+                alt="doctor"
+                width={100}
+                height={100}
+                className="size-6"
+              />
+              <p className="whitespace-nowrap">Dr. {doctor.name}</p>
+            </div>
+          )}
+
           <div className="flex gap-2">
             <Image
               src="/assets/icons/calendar.svg"
@@ -63,12 +79,12 @@ const RequestSuccess = async ({
               width={24}
               alt="calendar"
             />
-            <p> {formatDateTime(appointment.schedule).dateTime}</p>
+            <p>{formatDateTime(appointment.schedule).dateTime}</p>
           </div>
         </section>
 
         <Button variant="outline" className="shad-primary-btn" asChild>
-          <Link href={`/patients/${userId}/new-appointment`}>
+          <Link href={`/patients/${encodeURIComponent(userId)}/new-appointment`}>
             New Appointment
           </Link>
         </Button>

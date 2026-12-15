@@ -1,10 +1,18 @@
 import Image from "next/image";
+import { redirect } from "next/navigation";
 
 import { AppointmentForm } from "@/components/forms/AppointmentForm";
 import { getPatient } from "@/lib/actions/patient.actions";
+import { requirePatient } from "@/lib/auth";
 
 const Appointment = async ({ params: { userId } }: SearchParamProps) => {
-  const patient = await getPatient(userId);
+  const user = await requirePatient().catch(() => redirect("/"));
+
+  if (user.$id !== userId) redirect("/");
+
+  const patient = await getPatient();
+
+  if (!patient) redirect(`/patients/${user.$id}/register`);
 
   return (
     <div className="flex h-screen max-h-screen">
@@ -18,11 +26,7 @@ const Appointment = async ({ params: { userId } }: SearchParamProps) => {
             className="mb-12 h-10 w-fit"
           />
 
-          <AppointmentForm
-            patientId={patient?.$id}
-            userId={userId}
-            type="create"
-          />
+          <AppointmentForm userId={user.$id} type="create" />
 
           <p className="copyright mt-10 py-12">© 2024 CarePluse</p>
         </div>
