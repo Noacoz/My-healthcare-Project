@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { DoctorAvailabilityManager } from "@/components/doctor/DoctorAvailabilityManager";
+import { AssignedPatientClinicalContext } from "@/components/doctor/AssignedPatientClinicalContext";
 import { DoctorEncounterForms } from "@/components/doctor/DoctorEncounterForms";
 import { DoctorOutcomeControls } from "@/components/doctor/DoctorOutcomeControls";
 import { LogoutButton } from "@/components/LogoutButton";
@@ -186,6 +187,9 @@ export default async function DoctorDashboard() {
                         )}
                       </div>
                     </article>
+                    {!["cancelled", "no_show"].includes(appointment.status) && (
+                      <AssignedPatientClinicalContext appointmentId={appointment.$id} />
+                    )}
                     {clinicalData.ready &&
                       (appointment.status === "completed" ||
                         (appointment.status === "scheduled" &&

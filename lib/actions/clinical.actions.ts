@@ -314,6 +314,113 @@ export async function setDoctorAppointmentOutcome(
   }
 }
 
+export async function getAssignedPatientClinicalContext(appointmentId: string) {
+  try {
+    if (
+      typeof appointmentId !== "string" ||
+      !appointmentId.trim() ||
+      appointmentId.length > 36
+    ) {
+      return {
+        ready: false as const,
+        reason: "Invalid appointment reference.",
+        patient: null,
+      };
+    }
+
+    const doctor = await getDoctorContext();
+
+    const appointment = await tablesDB.getRow({
+      databaseId: DATABASE_ID!,
+      tableId: APPOINTMENT_COLLECTION_ID!,
+      rowId: appointmentId,
+    });
+
+    if (
+      appointment.doctorId !== doctor.doctorId ||
+      !["pending", "scheduled", "completed"].includes(String(appointment.status))
+    ) {
+      return {
+        ready: false as const,
+        reason: "Patient information is available only for appointments assigned to your active doctor profile.",
+        patient: null,
+      };
+    }
+
+    const patient = await getPatientProfile(String(appointment.userId));
+
+    if (!patient) {
+      return {
+        ready: false as const,
+        reason: "The patient registration record could not be found.",
+        patient: null,
+      };
+    }
+
+    const ageFromBirthDate = (() => {
+      const birthDate = new Date(String(patient.birthDate));
+      if (!Number.isFinite(birthDate.getTime())) return null;
+
+      const today = new Date();
+      let age = today.getFullYear() - birthDate.getFullYear();
+      const birthdayPending =
+        today.getMonth() < birthDate.getMonth() ||
+        (today.getMonth() === birthDate.getMonth() &&
+          today.getDate() < birthDate.getDate());
+
+      if (birthdayPending) age -= 1;
+
+      return age >= 0 && age <= 125 ? age : null;
+    })();
+
+    return parseStringify({
+      ready: true as const,
+      patient: {
+        name: String(patient.name || "Patient"),
+        age: ageFromBirthDate,
+        gender: String(patient.gender || ""),
+        primaryPhysician: String(patient.primaryPhysician || ""),
+        allergies: String(patient.allergies || ""),
+        currentMedication: String(patient.currentMedication || ""),
+        pastMedicalHistory: String(patient.pastMedicalHistory || ""),
+        familyMedicalHistory: String(patient.familyMedicalHistory || ""),
+      },
+    });
+  } catch (error: unknown) {
+    const code = getErrorCode(error);
+
+    if (
+      error instanceof Error &&
+      [
+        "UNAUTHORIZED",
+        "FORBIDDEN",
+        "DOCTOR_PROFILE_INACTIVE",
+      ].includes(error.message)
+    ) {
+      return {
+        ready: false as const,
+        reason: "Your doctor session is not authorised to view this patient.",
+        patient: null,
+      };
+    }
+
+    console.error("Assigned patient context lookup failed:", {
+      code,
+      type: error && typeof error === "object"
+        ? (error as { type?: string }).type
+        : undefined,
+    });
+
+    return {
+      ready: false as const,
+      reason: code === 404
+        ? "The assigned patient context is unavailable."
+        : "Patient clinical context could not be retrieved right now.",
+      patient: null,
+    };
+  }
+}
+
 export async function createClinicalNote(input: unknown) {
   try {
     const parsed = clinicalNoteSchema.safeParse(input);
