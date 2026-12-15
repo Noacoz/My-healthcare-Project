@@ -75,7 +75,6 @@ export async function getMyNotifications() {
       tableId: NOTIFICATION_COLLECTION_ID!,
       queries: [
         Query.equal("recipientUserId", [actor.userId]),
-        Query.orderDesc("$createdAt"),
         Query.limit(30),
       ],
     });
