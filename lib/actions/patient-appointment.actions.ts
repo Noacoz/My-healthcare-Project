@@ -12,6 +12,7 @@ import {
 } from "@/lib/appwrite.config";
 import { requirePatient } from "@/lib/auth";
 import { assertDoctorAvailability } from "@/lib/doctor-availability";
+import { findActiveDoctor } from "@/lib/doctor-directory";
 import {
   createCarePulseAuditEvent,
   createCarePulseNotification,
@@ -79,7 +80,9 @@ async function getAssignedDoctorUserId(doctorId: unknown) {
       rowId: doctorId,
     });
 
-    return typeof doctor.userId === "string" ? doctor.userId : undefined;
+    return doctor.isActive === true && typeof doctor.userId === "string"
+      ? doctor.userId
+      : undefined;
   } catch {
     return undefined;
   }
@@ -151,6 +154,18 @@ export async function updatePatientAppointment(
       }
 
       if (typeof existing.doctorId === "string" && existing.doctorId) {
+        const doctorAssignment = await findActiveDoctor(
+          String(existing.primaryPhysician || "")
+        );
+
+        if (
+          !doctorAssignment.isValid ||
+          doctorAssignment.doctorId !== existing.doctorId ||
+          !doctorAssignment.doctorUserId
+        ) {
+          throw new Error("DOCTOR_PROFILE_NOT_ACTIVE");
+        }
+
         const availability = await assertDoctorAvailability(
           existing.doctorId,
           values.schedule,
@@ -273,6 +288,10 @@ export async function updatePatientAppointment(
 
     if (error instanceof Error && error.message === "DOCTOR_AVAILABILITY_NOT_CONFIGURED") {
       throw new Error("The clinic has not finished setting up doctor availability. Contact the clinic to change this appointment.");
+    }
+
+    if (error instanceof Error && error.message === "DOCTOR_PROFILE_NOT_ACTIVE") {
+      throw new Error("Your assigned doctor is no longer active. Contact the clinic before changing this appointment.");
     }
 
     if (error instanceof z.ZodError) {

@@ -7,6 +7,7 @@ import {
   DATABASE_ID,
   DOCTOR_COLLECTION_ID,
   tablesDB,
+  users,
 } from "@/lib/appwrite.config";
 
 export type DoctorOption = {
@@ -126,15 +127,44 @@ export async function findActiveDoctor(name: string) {
       throw new Error("AMBIGUOUS_ACTIVE_DOCTOR");
     }
 
+    const row = result.rows[0];
+
+    if (!row?.$id || typeof row.userId !== "string" || !row.userId) {
+      return {
+        registryAvailable: true as const,
+        doctorId: row?.$id ? String(row.$id) : undefined,
+        doctorUserId: undefined,
+        isValid: false,
+      };
+    }
+
+    let account;
+
+    try {
+      account = await users.get({ userId: String(row.userId) });
+    } catch (error: unknown) {
+      if ((error as { code?: number })?.code === 404) {
+        return {
+          registryAvailable: true as const,
+          doctorId: String(row.$id),
+          doctorUserId: undefined,
+          isValid: false,
+        };
+      }
+
+      throw error;
+    }
+
+    const accountHasDoctorRole =
+      account.labels.includes("doctor") &&
+      !account.labels.includes("admin") &&
+      account.emailVerification === true;
+
     return {
       registryAvailable: true as const,
-      doctorId: result.rows[0]?.$id
-        ? String(result.rows[0].$id)
-        : undefined,
-      doctorUserId: result.rows[0]?.userId
-        ? String(result.rows[0].userId)
-        : undefined,
-      isValid: result.rows.length === 1,
+      doctorId: String(row.$id),
+      doctorUserId: String(row.userId),
+      isValid: accountHasDoctorRole,
     };
   } catch (error: unknown) {
     if ((error as { code?: number })?.code === 404) {
