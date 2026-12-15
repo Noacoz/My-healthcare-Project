@@ -46,7 +46,11 @@ export default async function DoctorDashboard() {
     );
   }
 
-  const clinicalData = await getDoctorClinicalData();
+  const [clinicalData, notifications, availability] = await Promise.all([
+    getDoctorClinicalData(),
+    getMyNotifications(),
+    getDoctorAvailability(),
+  ]);
   const clinicalNotes = clinicalData.notes as Array<{ $id: string }>;
   const prescriptions = clinicalData.prescriptions as Array<{ $id: string }>;
 

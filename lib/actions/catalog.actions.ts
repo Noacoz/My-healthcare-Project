@@ -276,7 +276,7 @@ export async function setDepartmentActive(
   }
 
   try {
-    const row = await tablesDB.updateRow({
+    await tablesDB.updateRow({
       databaseId: DATABASE_ID!,
       tableId: DEPARTMENT_COLLECTION_ID!,
       rowId: departmentId,

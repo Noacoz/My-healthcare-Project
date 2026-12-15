@@ -3,8 +3,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { AppointmentForm } from "@/components/forms/AppointmentForm";
-import { getAvailableDoctors } from "@/lib/actions/doctor-directory.actions";
 import { getActiveServiceCatalog } from "@/lib/actions/catalog.actions";
+import { getAvailableDoctors } from "@/lib/actions/doctor-directory.actions";
 import { getPatient } from "@/lib/actions/patient.actions";
 import { requirePatient } from "@/lib/auth";
 
