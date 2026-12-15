@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 
+import { LogoutButton } from "@/components/LogoutButton";
 import { PasskeyModal } from "@/components/PasskeyModal";
 import { StatCard } from "@/components/StatCard";
 import { columns } from "@/components/table/columns";
@@ -30,7 +31,10 @@ const AdminPage = async () => {
           />
         </Link>
 
-        <p className="text-16-semibold">Admin Dashboard</p>
+        <div className="flex items-center gap-4">
+          <p className="text-16-semibold">Admin Dashboard</p>
+          <LogoutButton />
+        </div>
       </header>
 
       <main className="admin-main">

@@ -46,5 +46,20 @@ export async function adminLogin(email: string, password: string) {
 }
 
 export async function logout() {
+  const secret = cookies().get(SESSION_COOKIE)?.value;
+
+  if (secret) {
+    try {
+      await new Account(
+        new Client()
+          .setEndpoint(ENDPOINT!)
+          .setProject(PROJECT_ID!)
+          .setSession(secret)
+      ).deleteSession("current");
+    } catch {
+      // The session may already be expired; the cookie is cleared either way.
+    }
+  }
+
   cookies().delete(SESSION_COOKIE);
 }

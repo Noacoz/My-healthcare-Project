@@ -135,18 +135,21 @@ export const getRecentAppointmentList = async () => {
       ],
     });
 
-    const counts = {
-      scheduledCount: 0,
-      pendingCount: 0,
-      cancelledCount: 0,
+    const countFor = async (status: string) => {
+      const res = await tablesDB.listRows({
+        ...tableConfig(APPOINTMENT_COLLECTION_ID),
+        queries: [Query.equal("status", [status]), Query.limit(1)],
+      });
+      return res.total;
     };
 
-    for (const appointment of result.rows) {
-      if (appointment.status === "scheduled") counts.scheduledCount++;
-      if (appointment.status === "pending") counts.pendingCount++;
-      if (appointment.status === "cancelled") counts.cancelledCount++;
-    }
+    const [scheduledCount, pendingCount, cancelledCount] = await Promise.all([
+      countFor("scheduled"),
+      countFor("pending"),
+      countFor("cancelled"),
+    ]);
 
+    const counts = { scheduledCount, pendingCount, cancelledCount };
     return parseStringify({
       totalCount: result.total,
       ...counts,
