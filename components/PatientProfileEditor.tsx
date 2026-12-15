@@ -209,8 +209,9 @@ export function PatientProfileEditor({
               <input
                 type="tel"
                 required
-                minLength={7}
-                maxLength={20}
+                minLength={11}
+                maxLength={16}
+                pattern="\+\d{10,15}"
                 value={emergencyContactNumber}
                 onChange={(event) => setEmergencyContactNumber(event.target.value)}
                 className="shad-input w-full rounded-lg border p-3"

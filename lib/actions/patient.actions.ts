@@ -25,7 +25,7 @@ const patientProfileUpdateSchema = z.object({
   address: z.string().trim().min(5).max(500),
   occupation: z.string().trim().max(100),
   emergencyContactName: z.string().trim().min(2).max(50),
-  emergencyContactNumber: z.string().trim().min(7).max(20).regex(/^[+0-9\s().-]+$/),
+  emergencyContactNumber: z.string().trim().regex(/^\+\d{10,15}$/),
   primaryPhysician: z.string().trim().min(2).max(255),
 }).strict();
 
