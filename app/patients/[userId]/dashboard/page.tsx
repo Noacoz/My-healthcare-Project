@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { MedicalRecordUploadForm } from "@/components/MedicalRecordUploadForm";
 import { LogoutButton } from "@/components/LogoutButton";
+import { MedicalRecordUploadForm } from "@/components/MedicalRecordUploadForm";
 import { PatientAppointmentControls } from "@/components/PatientAppointmentControls";
 import { StatusBadge } from "@/components/StatusBadge";
 import { getPatientClinicalData } from "@/lib/actions/clinical.actions";

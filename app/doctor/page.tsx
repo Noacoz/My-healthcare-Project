@@ -133,37 +133,39 @@ export default async function DoctorDashboard() {
                     : "Patient details unavailable";
 
                 return (
-                  <article key={appointment.$id} className="flex flex-col justify-between gap-4 rounded-xl border border-dark-400 bg-dark-300 p-4 md:flex-row md:items-center">
-                    <div className="space-y-2">
-                      <p className="font-semibold">{patientName}</p>
-                      <p className="text-sm text-dark-700">
-                        {formatDateTime(appointment.schedule).dateTime}
-                      </p>
-                      <p className="text-sm text-white">{appointment.reason}</p>
-                    </div>
-                    <div className="space-y-2">
-                      <StatusBadge status={appointment.status} />
-                      {appointment.status === "scheduled" && (
-                        <DoctorOutcomeControls
-                          appointmentId={appointment.$id}
-                          schedule={appointment.schedule}
-                        />
+                  <div key={appointment.$id} className="space-y-3">
+                    <article className="flex flex-col justify-between gap-4 rounded-xl border border-dark-400 bg-dark-300 p-4 md:flex-row md:items-center">
+                      <div className="space-y-2">
+                        <p className="font-semibold">{patientName}</p>
+                        <p className="text-sm text-dark-700">
+                          {formatDateTime(appointment.schedule).dateTime}
+                        </p>
+                        <p className="text-sm text-white">{appointment.reason}</p>
+                      </div>
+                      <div className="space-y-2">
+                        <StatusBadge status={appointment.status} />
+                        {appointment.status === "scheduled" && (
+                          <DoctorOutcomeControls
+                            appointmentId={appointment.$id}
+                            schedule={appointment.schedule}
+                          />
+                        )}
+                      </div>
+                    </article>
+                    {clinicalData.ready &&
+                      (appointment.status === "completed" ||
+                        (appointment.status === "scheduled" &&
+                          new Date(String(appointment.schedule)).getTime() <= Date.now())) && (
+                        <DoctorEncounterForms appointmentId={appointment.$id} />
                       )}
-                    </div>
-                  </article>
-                  {clinicalData.ready &&
-                    (appointment.status === "completed" ||
-                      (appointment.status === "scheduled" &&
-                        new Date(String(appointment.schedule)).getTime() <= Date.now())) && (
-                      <DoctorEncounterForms appointmentId={appointment.$id} />
-                    )}
+                  </div>
                 );
               })}
             </div>
           )}
 
           <p className="mt-6 border-t border-dark-400 pt-4 text-xs leading-5 text-dark-600">
-            Clinical notes, encounter completion, prescriptions and record uploads remain disabled until their protected tables and write workflows are installed and reviewed.
+            Clinical actions are available for started appointments assigned to your active doctor profile. Appointment outcomes can be recorded after the scheduled time.
           </p>
         </section>
       </div>

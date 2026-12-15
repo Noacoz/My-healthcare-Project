@@ -4,8 +4,8 @@ import { ID, Query } from "node-appwrite";
 import { InputFile } from "node-appwrite/file";
 
 import { IdentificationTypes } from "@/constants";
-import { findActiveDoctor } from "@/lib/doctor-directory";
 import { requirePatient } from "@/lib/auth";
+import { findActiveDoctor } from "@/lib/doctor-directory";
 
 import {
   BUCKET_ID,
