@@ -253,7 +253,12 @@ export const updateAppointment = async (input: UpdateAppointmentParams) => {
 
 // Patient retrieval is restricted to the authenticated patient's own row.
 export const getAppointment = async (appointmentId: string) => {
-  const patient = await requirePatient();
+  let patient;
+  try {
+    patient = await requirePatient();
+  } catch {
+    return null;
+  }
 
   if (typeof appointmentId !== "string" || !appointmentId.trim()) {
     return null;
