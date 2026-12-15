@@ -66,6 +66,18 @@ const AdminPage = async () => {
         </section>
 
         <AdminNavigation />
+        {(!doctorDirectory.ready || !doctorDirectory.registryAvailable) && (
+          <section role="status" className="rounded-xl border border-amber-900/70 bg-amber-950/30 p-4 text-sm leading-6 text-amber-100/80">
+            <h2 className="font-semibold text-amber-200">Doctor registry setup required</h2>
+            <p className="mt-1">
+              {doctorDirectory.reason || "The clinic is using the legacy doctor directory."}
+            </p>
+            <p className="mt-2">
+              Patient requests may still be received, but appointment confirmation is disabled until verified doctor accounts are linked and those doctors publish availability windows.
+            </p>
+          </section>
+        )}
+
         <NotificationCenter
           ready={notifications.ready}
           items={notifications.items as Array<{

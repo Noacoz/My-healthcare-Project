@@ -41,6 +41,21 @@ const Appointment = async ({ params: { userId } }: SearchParamProps) => {
             ← Back to patient dashboard
           </Link>
 
+          {(doctorDirectory.usingLegacyDirectory || !serviceCatalog.ready) && (
+            <section role="status" className="mb-6 space-y-2 rounded-xl border border-amber-900/70 bg-amber-950/30 p-4 text-sm leading-6 text-amber-100/80">
+              {doctorDirectory.usingLegacyDirectory && (
+                <p>
+                  The clinic's verified doctor directory is still being configured. You may submit a pending appointment request, but the clinic must link a doctor account and publish availability before confirming a time.
+                </p>
+              )}
+              {!serviceCatalog.ready && (
+                <p>
+                  The clinic service list is temporarily unavailable. You can still send a general request and the clinic will confirm the service with you.
+                </p>
+              )}
+            </section>
+          )}
+
           {doctorDirectory.ready && doctorDirectory.doctors.length > 0 ? (
             <AppointmentForm
               userId={user.$id}
