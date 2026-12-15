@@ -197,7 +197,7 @@ export function PatientProfileEditor({
               <input
                 required
                 minLength={2}
-                maxLength={100}
+                maxLength={50}
                 value={emergencyContactName}
                 onChange={(event) => setEmergencyContactName(event.target.value)}
                 className="shad-input w-full rounded-lg border p-3"
