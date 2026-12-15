@@ -25,7 +25,7 @@ export default async function DoctorDashboard() {
             <LogoutButton />
           </div>
         </header>
-        <section className="mx-auto my-auto w-full max-w-xl px-5 py-12 text-center">
+        <section className="m-auto w-full max-w-xl px-5 py-12 text-center">
           <p className="text-sm font-medium uppercase tracking-[0.18em] text-green-400">
             Doctor portal
           </p>
@@ -59,7 +59,7 @@ export default async function DoctorDashboard() {
         </div>
       </header>
 
-      <div className="mx-auto max-w-7xl space-y-8 px-5 py-8 md:px-10 md:py-10">
+      <div className="mx-auto max-w-7xl space-y-8 px-5 py-8 md:p-10">
         <section>
           <p className="mb-2 text-sm font-medium uppercase tracking-[0.18em] text-green-400">
             Doctor portal

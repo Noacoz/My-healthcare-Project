@@ -2,7 +2,6 @@
 
 import { Query } from "node-appwrite";
 
-import { requireDoctor, requirePatient } from "@/lib/auth";
 import {
   APPOINTMENT_COLLECTION_ID,
   DATABASE_ID,
@@ -10,6 +9,7 @@ import {
   PATIENT_COLLECTION_ID,
   tablesDB,
 } from "@/lib/appwrite.config";
+import { requireDoctor, requirePatient } from "@/lib/auth";
 import { parseStringify } from "@/lib/utils";
 
 function requireStorageConfig() {

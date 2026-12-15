@@ -3,12 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
-import { requirePatient } from "@/lib/auth";
 import {
   APPOINTMENT_COLLECTION_ID,
   DATABASE_ID,
   tablesDB,
 } from "@/lib/appwrite.config";
+import { requirePatient } from "@/lib/auth";
 import { parseStringify } from "@/lib/utils";
 
 const updateSchema = z.discriminatedUnion("type", [

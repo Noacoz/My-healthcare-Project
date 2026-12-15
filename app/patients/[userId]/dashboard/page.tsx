@@ -59,7 +59,7 @@ export default async function PatientDashboard({
         </div>
       </header>
 
-      <div className="mx-auto max-w-7xl space-y-8 px-5 py-8 md:px-10 md:py-10">
+      <div className="mx-auto max-w-7xl space-y-8 px-5 py-8 md:p-10">
         <section id="overview" className="flex flex-col justify-between gap-5 md:flex-row md:items-end">
           <div>
             <p className="mb-2 text-sm font-medium uppercase tracking-[0.18em] text-green-400">
