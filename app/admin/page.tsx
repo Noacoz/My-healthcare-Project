@@ -1,18 +1,18 @@
 import Image from "next/image";
 import Link from "next/link";
 
+import { AdminAppointmentsTable } from "@/components/admin/AdminAppointmentsTable";
 import { AdminNavigation } from "@/components/admin/AdminNavigation";
 import { LogoutButton } from "@/components/LogoutButton";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 import { PasskeyModal } from "@/components/PasskeyModal";
 import { StatCard } from "@/components/StatCard";
-import { createAppointmentColumns } from "@/components/table/columns";
-import { DataTable } from "@/components/table/DataTable";
 import { getRecentAppointmentList } from "@/lib/actions/appointment.actions";
 import { getAdminServiceCatalog } from "@/lib/actions/catalog.actions";
 import { getMyNotifications } from "@/lib/actions/notification.actions";
 import { requireAdmin } from "@/lib/auth";
 import { getActiveDoctorDirectory } from "@/lib/doctor-directory";
+import type { Appointment } from "@/types/appwrite.types";
 
 const AdminPage = async () => {
   try {
@@ -27,17 +27,6 @@ const AdminPage = async () => {
     getMyNotifications(),
     getAdminServiceCatalog().catch(() => null),
   ]);
-  const columns = createAppointmentColumns(
-    doctorDirectory.doctors,
-    (serviceCatalog?.services || []) as Array<{
-      id: string;
-      name: string;
-      description?: string;
-      durationMinutes: number;
-      departmentName?: string;
-    }>
-  );
-
   return (
     <div className="mx-auto flex max-w-7xl flex-col space-y-14">
       <header className="admin-header">
@@ -125,7 +114,17 @@ const AdminPage = async () => {
           />
         </section>
 
-        <DataTable columns={columns} data={appointments.documents} />
+        <AdminAppointmentsTable
+          appointments={appointments.documents as Appointment[]}
+          doctors={doctorDirectory.doctors}
+          services={(serviceCatalog?.services || []) as Array<{
+            id: string;
+            name: string;
+            description?: string;
+            durationMinutes: number;
+            departmentName?: string;
+          }>}
+        />
       </main>
     </div>
   );
