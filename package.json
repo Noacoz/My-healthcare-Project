@@ -10,7 +10,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "appwrite:provision-doctors": "node --env-file=.env.local scripts/provision-doctor-registry.mjs"
+    "appwrite:provision-doctors": "node --env-file=.env.local scripts/provision-doctor-registry.mjs",
+    "appwrite:provision-clinical": "node --env-file=.env.local scripts/provision-clinical-workflows.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.3.4",

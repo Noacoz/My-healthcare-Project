@@ -22,20 +22,30 @@ import CustomFormField, { FormFieldType } from "../CustomFormField";
 import SubmitButton from "../SubmitButton";
 import { Form } from "../ui/form";
 
+type DoctorOption = {
+  name: string;
+  image: string;
+  specialty?: string;
+  department?: string;
+};
+
 export const AppointmentForm = ({
   userId,
   type = "create",
   appointment,
   setOpen,
+  doctors,
 }: {
   userId?: string;
   type: "create" | "schedule" | "cancel";
   appointment?: Appointment;
   setOpen?: Dispatch<SetStateAction<boolean>>;
+  doctors?: DoctorOption[];
 }) => {
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const availableDoctors = doctors ?? Doctors;
 
   const AppointmentFormValidation = getAppointmentSchema(type);
 
@@ -160,7 +170,7 @@ export const AppointmentForm = ({
               label="Doctor"
               placeholder="Select a doctor"
             >
-              {Doctors.map((doctor, i) => (
+              {availableDoctors.map((doctor, i) => (
                 <SelectItem key={doctor.name + i} value={doctor.name}>
                   <div className="flex cursor-pointer items-center gap-2">
                     <Image

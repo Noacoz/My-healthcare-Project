@@ -3,7 +3,8 @@
 import { ID, Query } from "node-appwrite";
 import { InputFile } from "node-appwrite/file";
 
-import { Doctors, IdentificationTypes } from "@/constants";
+import { IdentificationTypes } from "@/constants";
+import { findActiveDoctor } from "@/lib/doctor-directory";
 import { requirePatient } from "@/lib/auth";
 
 import {
@@ -86,10 +87,12 @@ export const registerPatient = async ({
 
     const values = parsed.data;
 
-    if (!Doctors.some((doctor) => doctor.name === values.primaryPhysician)) {
+    const selectedDoctor = await findActiveDoctor(values.primaryPhysician);
+
+    if (!selectedDoctor.isValid) {
       return {
         success: false as const,
-        error: "Please select a valid primary care physician.",
+        error: "Please select an active primary care physician.",
       };
     }
 
@@ -237,6 +240,9 @@ export const registerPatient = async ({
       emergencyContactName: values.emergencyContactName,
       emergencyContactNumber: values.emergencyContactNumber,
       primaryPhysician: values.primaryPhysician,
+      ...(selectedDoctor.doctorId
+        ? { primaryDoctorId: selectedDoctor.doctorId }
+        : {}),
       insuranceProvider: values.insuranceProvider,
       insurancePolicyNumber: values.insurancePolicyNumber,
       allergies: values.allergies,

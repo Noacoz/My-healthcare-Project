@@ -5,10 +5,11 @@ import { AdminNavigation } from "@/components/admin/AdminNavigation";
 import { LogoutButton } from "@/components/LogoutButton";
 import { PasskeyModal } from "@/components/PasskeyModal";
 import { StatCard } from "@/components/StatCard";
-import { columns } from "@/components/table/columns";
+import { createAppointmentColumns } from "@/components/table/columns";
 import { DataTable } from "@/components/table/DataTable";
 import { getRecentAppointmentList } from "@/lib/actions/appointment.actions";
 import { requireAdmin } from "@/lib/auth";
+import { getActiveDoctorDirectory } from "@/lib/doctor-directory";
 
 const AdminPage = async () => {
   try {
@@ -17,7 +18,11 @@ const AdminPage = async () => {
     return <PasskeyModal />;
   }
 
-  const appointments = await getRecentAppointmentList();
+  const [appointments, doctorDirectory] = await Promise.all([
+    getRecentAppointmentList(),
+    getActiveDoctorDirectory(),
+  ]);
+  const columns = createAppointmentColumns(doctorDirectory.doctors);
 
   return (
     <div className="mx-auto flex max-w-7xl flex-col space-y-14">
@@ -65,6 +70,18 @@ const AdminPage = async () => {
             type="cancelled"
             count={appointments.cancelledCount}
             label={appointments.countsAreRecentSample ? "Cancelled (latest 25)" : "Cancelled appointments"}
+            icon={"/assets/icons/cancelled.svg"}
+          />
+          <StatCard
+            type="completed"
+            count={appointments.completedCount}
+            label={appointments.countsAreRecentSample ? "Completed (latest 25)" : "Completed appointments"}
+            icon={"/assets/icons/check.svg"}
+          />
+          <StatCard
+            type="no_show"
+            count={appointments.noShowCount}
+            label={appointments.countsAreRecentSample ? "No-show (latest 25)" : "No-show appointments"}
             icon={"/assets/icons/cancelled.svg"}
           />
         </section>

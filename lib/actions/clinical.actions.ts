@@ -1,0 +1,950 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { ID, Query } from "node-appwrite";
+import { InputFile } from "node-appwrite/file";
+import { z } from "zod";
+
+import {
+  APPOINTMENT_COLLECTION_ID,
+  BUCKET_ID,
+  CONSULTATION_COLLECTION_ID,
+  DATABASE_ID,
+  DOCTOR_COLLECTION_ID,
+  MEDICAL_RECORD_COLLECTION_ID,
+  PATIENT_COLLECTION_ID,
+  PRESCRIPTION_COLLECTION_ID,
+  storage,
+  tablesDB,
+} from "@/lib/appwrite.config";
+import { requireAdmin, requireDoctor, requirePatient } from "@/lib/auth";
+import { parseStringify } from "@/lib/utils";
+
+const clinicalNoteSchema = z.object({
+  appointmentId: z.string().min(1).max(36),
+  diagnosis: z.string().trim().max(500).optional(),
+  clinicalNotes: z.string().trim().min(5).max(20000),
+  assessment: z.string().trim().max(10000).optional(),
+  treatmentPlan: z.string().trim().max(10000).optional(),
+  followUpInstructions: z.string().trim().max(2000).optional(),
+  amendsConsultationId: z.string().trim().max(36).optional(),
+}).strict();
+
+const prescriptionSchema = z.object({
+  appointmentId: z.string().min(1).max(36),
+  medicationName: z.string().trim().min(2).max(150),
+  strength: z.string().trim().max(80).optional(),
+  dosage: z.string().trim().min(1).max(100),
+  route: z.string().trim().min(2).max(60),
+  frequency: z.string().trim().min(2).max(100),
+  duration: z.string().trim().min(1).max(100),
+  quantity: z.string().trim().min(1).max(40),
+  refills: z.number().int().min(0).max(10),
+  instructions: z.string().trim().max(5000).optional(),
+}).strict();
+
+const recordMetadataSchema = z.object({
+  title: z.string().trim().min(2).max(150),
+  description: z.string().trim().max(2000).optional(),
+  category: z.enum([
+    "lab_result",
+    "imaging",
+    "discharge_summary",
+    "referral",
+    "other",
+  ]),
+  appointmentId: z.string().trim().max(36).optional(),
+}).strict();
+
+type DoctorContext = {
+  userId: string;
+  doctorId: string;
+  name: string;
+};
+
+type AppointmentContext = {
+  appointment: Record<string, unknown>;
+  patient: Record<string, unknown>;
+  doctor: DoctorContext;
+};
+
+function requireClinicalConfig() {
+  if (
+    !DATABASE_ID ||
+    !PATIENT_COLLECTION_ID ||
+    !DOCTOR_COLLECTION_ID ||
+    !APPOINTMENT_COLLECTION_ID ||
+    !CONSULTATION_COLLECTION_ID ||
+    !PRESCRIPTION_COLLECTION_ID ||
+    !MEDICAL_RECORD_COLLECTION_ID
+  ) {
+    throw new Error("Clinical storage is not configured.");
+  }
+}
+
+async function getPatientProfile(userId: string) {
+  const result = await tablesDB.listRows({
+    databaseId: DATABASE_ID!,
+    tableId: PATIENT_COLLECTION_ID!,
+    queries: [
+      Query.equal("userId", [userId]),
+      Query.limit(1),
+    ],
+  });
+
+  return result.rows[0] ?? null;
+}
+
+async function getDoctorContext(): Promise<DoctorContext> {
+  const account = await requireDoctor();
+  requireClinicalConfig();
+
+  const result = await tablesDB.listRows({
+    databaseId: DATABASE_ID!,
+    tableId: DOCTOR_COLLECTION_ID!,
+    queries: [
+      Query.equal("userId", [account.$id]),
+      Query.limit(1),
+    ],
+  });
+
+  const profile = result.rows[0];
+
+  if (!profile || profile.isActive !== true) {
+    throw new Error("DOCTOR_PROFILE_INACTIVE");
+  }
+
+  return {
+    userId: account.$id,
+    doctorId: String(profile.$id),
+    name: String(profile.name || account.name || "Doctor"),
+  };
+}
+
+async function getAppointmentContextForDoctor(
+  appointmentId: string
+): Promise<AppointmentContext> {
+  const doctor = await getDoctorContext();
+
+  const appointment = await tablesDB.getRow({
+    databaseId: DATABASE_ID!,
+    tableId: APPOINTMENT_COLLECTION_ID!,
+    rowId: appointmentId,
+  });
+
+  if (appointment.doctorId !== doctor.doctorId) {
+    throw new Error("APPOINTMENT_NOT_ASSIGNED");
+  }
+
+  if (!["scheduled", "completed"].includes(String(appointment.status))) {
+    throw new Error("APPOINTMENT_NOT_CLINICAL");
+  }
+
+  const appointmentTime = new Date(String(appointment.schedule)).getTime();
+
+  if (!Number.isFinite(appointmentTime) || appointmentTime > Date.now()) {
+    throw new Error("APPOINTMENT_NOT_STARTED");
+  }
+
+  const patient = await getPatientProfile(String(appointment.userId));
+
+  if (!patient) {
+    throw new Error("PATIENT_PROFILE_MISSING");
+  }
+
+  return { appointment, patient, doctor };
+}
+
+function getErrorCode(error: unknown) {
+  return error && typeof error === "object"
+    ? (error as { code?: number }).code
+    : undefined;
+}
+
+export async function setDoctorAppointmentOutcome(
+  appointmentId: string,
+  outcome: "completed" | "no_show"
+) {
+  try {
+    if (
+      typeof appointmentId !== "string" ||
+      !appointmentId.trim() ||
+      !["completed", "no_show"].includes(outcome)
+    ) {
+      return {
+        success: false as const,
+        error: "Invalid appointment outcome request.",
+      };
+    }
+
+    const doctor = await getDoctorContext();
+    const appointment = await tablesDB.getRow({
+      databaseId: DATABASE_ID!,
+      tableId: APPOINTMENT_COLLECTION_ID!,
+      rowId: appointmentId,
+    });
+
+    if (
+      appointment.doctorId !== doctor.doctorId ||
+      appointment.status !== "scheduled"
+    ) {
+      return {
+        success: false as const,
+        error: "This appointment is not assigned to your active schedule.",
+      };
+    }
+
+    const scheduledAt = new Date(String(appointment.schedule)).getTime();
+
+    if (!Number.isFinite(scheduledAt) || scheduledAt > Date.now()) {
+      return {
+        success: false as const,
+        error: "The appointment time has not passed yet.",
+      };
+    }
+
+    const updated = await tablesDB.updateRow({
+      databaseId: DATABASE_ID!,
+      tableId: APPOINTMENT_COLLECTION_ID!,
+      rowId: appointmentId,
+      data: { status: outcome },
+    });
+
+    revalidatePath("/doctor");
+    revalidatePath("/admin");
+    revalidatePath(
+      "/patients/" + String(appointment.userId) + "/dashboard"
+    );
+
+    return {
+      success: true as const,
+      appointment: parseStringify(updated),
+    };
+  } catch (error: unknown) {
+    const code = getErrorCode(error);
+
+    if (code === 400) {
+      return {
+        success: false as const,
+        error: "The Appwrite appointment status migration must be applied before recording outcomes.",
+      };
+    }
+
+    if (
+      error instanceof Error &&
+      [
+        "UNAUTHORIZED",
+        "FORBIDDEN",
+        "DOCTOR_PROFILE_INACTIVE",
+      ].includes(error.message)
+    ) {
+      return {
+        success: false as const,
+        error: "Your doctor account is not authorised to update this appointment.",
+      };
+    }
+
+    console.error("Doctor appointment outcome update failed:", {
+      code,
+      type: error && typeof error === "object"
+        ? (error as { type?: string }).type
+        : undefined,
+    });
+
+    return {
+      success: false as const,
+      error: "The appointment outcome could not be saved.",
+    };
+  }
+}
+
+export async function createClinicalNote(input: unknown) {
+  try {
+    const parsed = clinicalNoteSchema.safeParse(input);
+
+    if (!parsed.success) {
+      return {
+        success: false as const,
+        error: "Check the clinical note fields and try again.",
+      };
+    }
+
+    const values = parsed.data;
+    const context = await getAppointmentContextForDoctor(values.appointmentId);
+
+    let status: "signed" | "amended" = "signed";
+
+    if (values.amendsConsultationId) {
+      const original = await tablesDB.getRow({
+        databaseId: DATABASE_ID!,
+        tableId: CONSULTATION_COLLECTION_ID!,
+        rowId: values.amendsConsultationId,
+      });
+
+      if (
+        original.doctorId !== context.doctor.doctorId ||
+        original.patientId !== context.patient.$id ||
+        original.appointmentId !== context.appointment.$id
+      ) {
+        throw new Error("AMENDMENT_TARGET_INVALID");
+      }
+
+      status = "amended";
+    }
+
+    const row = await tablesDB.createRow({
+      databaseId: DATABASE_ID!,
+      tableId: CONSULTATION_COLLECTION_ID!,
+      rowId: ID.unique(),
+      data: {
+        patientId: String(context.patient.$id),
+        doctorId: context.doctor.doctorId,
+        appointmentId: String(context.appointment.$id),
+        diagnosis: values.diagnosis || "",
+        clinicalNotes: values.clinicalNotes,
+        assessment: values.assessment || "",
+        treatmentPlan: values.treatmentPlan || "",
+        followUpInstructions: values.followUpInstructions || "",
+        status,
+        signedAt: new Date().toISOString(),
+        ...(values.amendsConsultationId
+          ? { amendsConsultationId: values.amendsConsultationId }
+          : {}),
+      },
+    });
+
+    revalidatePath("/doctor");
+    revalidatePath(
+      "/patients/" + String(context.appointment.userId) + "/dashboard"
+    );
+
+    return {
+      success: true as const,
+      note: parseStringify(row),
+    };
+  } catch (error: unknown) {
+    const code = getErrorCode(error);
+
+    if (
+      error instanceof Error &&
+      [
+        "UNAUTHORIZED",
+        "FORBIDDEN",
+        "DOCTOR_PROFILE_INACTIVE",
+        "APPOINTMENT_NOT_ASSIGNED",
+        "APPOINTMENT_NOT_CLINICAL",
+        "APPOINTMENT_NOT_STARTED",
+        "PATIENT_PROFILE_MISSING",
+        "AMENDMENT_TARGET_INVALID",
+      ].includes(error.message)
+    ) {
+      return {
+        success: false as const,
+        error: "This clinical note is not permitted for the selected appointment.",
+      };
+    }
+
+    console.error("Clinical note creation failed:", {
+      code,
+      type: error && typeof error === "object"
+        ? (error as { type?: string }).type
+        : undefined,
+    });
+
+    return {
+      success: false as const,
+      error: "The clinical note could not be saved.",
+    };
+  }
+}
+
+export async function createPrescription(input: unknown) {
+  try {
+    const parsed = prescriptionSchema.safeParse(input);
+
+    if (!parsed.success) {
+      return {
+        success: false as const,
+        error: "Check the prescription details and try again.",
+      };
+    }
+
+    const values = parsed.data;
+    const context = await getAppointmentContextForDoctor(values.appointmentId);
+
+    const row = await tablesDB.createRow({
+      databaseId: DATABASE_ID!,
+      tableId: PRESCRIPTION_COLLECTION_ID!,
+      rowId: ID.unique(),
+      data: {
+        patientId: String(context.patient.$id),
+        doctorId: context.doctor.doctorId,
+        appointmentId: String(context.appointment.$id),
+        medicationName: values.medicationName,
+        strength: values.strength || "",
+        dosage: values.dosage,
+        route: values.route,
+        frequency: values.frequency,
+        duration: values.duration,
+        quantity: values.quantity,
+        refills: values.refills,
+        instructions: values.instructions || "",
+        status: "active",
+        prescribedAt: new Date().toISOString(),
+      },
+    });
+
+    revalidatePath("/doctor");
+    revalidatePath(
+      "/patients/" + String(context.appointment.userId) + "/dashboard"
+    );
+
+    return {
+      success: true as const,
+      prescription: parseStringify(row),
+    };
+  } catch (error: unknown) {
+    const code = getErrorCode(error);
+
+    if (
+      error instanceof Error &&
+      [
+        "UNAUTHORIZED",
+        "FORBIDDEN",
+        "DOCTOR_PROFILE_INACTIVE",
+        "APPOINTMENT_NOT_ASSIGNED",
+        "APPOINTMENT_NOT_CLINICAL",
+        "APPOINTMENT_NOT_STARTED",
+        "PATIENT_PROFILE_MISSING",
+        "APPOINTMENT_NOT_OWNED",
+      ].includes(error.message)
+    ) {
+      return {
+        success: false as const,
+        error: "This prescription is not permitted for the selected appointment.",
+      };
+    }
+
+    console.error("Prescription creation failed:", {
+      code,
+      type: error && typeof error === "object"
+        ? (error as { type?: string }).type
+        : undefined,
+    });
+
+    return {
+      success: false as const,
+      error: "The prescription could not be saved.",
+    };
+  }
+}
+
+export async function getPatientClinicalData() {
+  try {
+    const account = await requirePatient();
+    requireClinicalConfig();
+
+    const patient = await getPatientProfile(account.$id);
+
+    if (!patient) {
+      return {
+        ready: false as const,
+        reason: "Complete your patient registration to access medical records.",
+        records: [],
+        prescriptions: [],
+        consultations: [],
+      };
+    }
+
+    const [records, prescriptions, consultations] = await Promise.all([
+      tablesDB.listRows({
+        databaseId: DATABASE_ID!,
+        tableId: MEDICAL_RECORD_COLLECTION_ID!,
+        queries: [
+          Query.equal("patientId", [String(patient.$id)]),
+          Query.limit(50),
+        ],
+      }),
+      tablesDB.listRows({
+        databaseId: DATABASE_ID!,
+        tableId: PRESCRIPTION_COLLECTION_ID!,
+        queries: [
+          Query.equal("patientId", [String(patient.$id)]),
+          Query.limit(50),
+        ],
+      }),
+      tablesDB.listRows({
+        databaseId: DATABASE_ID!,
+        tableId: CONSULTATION_COLLECTION_ID!,
+        queries: [
+          Query.equal("patientId", [String(patient.$id)]),
+          Query.equal("status", ["signed", "amended"]),
+          Query.limit(50),
+        ],
+      }),
+    ]);
+
+    const sortNewest = (rows: Array<Record<string, unknown>>) =>
+      rows.sort((left, right) => {
+        return (
+          new Date(String(right.$createdAt)).getTime() -
+          new Date(String(left.$createdAt)).getTime()
+        );
+      });
+
+    return parseStringify({
+      ready: true as const,
+      records: sortNewest([...records.rows]),
+      prescriptions: sortNewest([...prescriptions.rows]),
+      consultations: sortNewest([...consultations.rows]),
+    });
+  } catch (error: unknown) {
+    const code = getErrorCode(error);
+
+    if (code === 400 || code === 404) {
+      return {
+        ready: false as const,
+        reason: "Medical records and prescriptions are waiting for the clinical tables to be provisioned.",
+        records: [],
+        prescriptions: [],
+        consultations: [],
+      };
+    }
+
+    if (
+      error instanceof Error &&
+      ["UNAUTHORIZED", "FORBIDDEN"].includes(error.message)
+    ) {
+      throw new Error("Your patient session has expired.");
+    }
+
+    console.error("Patient clinical data lookup failed:", {
+      code,
+      type: error && typeof error === "object"
+        ? (error as { type?: string }).type
+        : undefined,
+    });
+
+    return {
+      ready: false as const,
+      reason: "Medical records could not be retrieved right now.",
+      records: [],
+      prescriptions: [],
+      consultations: [],
+    };
+  }
+}
+
+export async function getDoctorClinicalData() {
+  try {
+    const doctor = await getDoctorContext();
+
+    const [notes, prescriptions] = await Promise.all([
+      tablesDB.listRows({
+        databaseId: DATABASE_ID!,
+        tableId: CONSULTATION_COLLECTION_ID!,
+        queries: [
+          Query.equal("doctorId", [doctor.doctorId]),
+          Query.limit(100),
+        ],
+      }),
+      tablesDB.listRows({
+        databaseId: DATABASE_ID!,
+        tableId: PRESCRIPTION_COLLECTION_ID!,
+        queries: [
+          Query.equal("doctorId", [doctor.doctorId]),
+          Query.limit(100),
+        ],
+      }),
+    ]);
+
+    const sortNewest = (rows: Array<Record<string, unknown>>) =>
+      rows.sort((left, right) => {
+        return (
+          new Date(String(right.$createdAt)).getTime() -
+          new Date(String(left.$createdAt)).getTime()
+        );
+      });
+
+    return parseStringify({
+      ready: true as const,
+      doctor,
+      notes: sortNewest([...notes.rows]),
+      prescriptions: sortNewest([...prescriptions.rows]),
+    });
+  } catch (error: unknown) {
+    const code = getErrorCode(error);
+
+    if (code === 400 || code === 404) {
+      return {
+        ready: false as const,
+        reason: "Clinical notes and prescriptions are waiting for the clinical tables to be provisioned.",
+        notes: [],
+        prescriptions: [],
+      };
+    }
+
+    if (
+      error instanceof Error &&
+      [
+        "UNAUTHORIZED",
+        "FORBIDDEN",
+        "DOCTOR_PROFILE_INACTIVE",
+      ].includes(error.message)
+    ) {
+      throw new Error("Your doctor session is not authorised.");
+    }
+
+    console.error("Doctor clinical data lookup failed:", {
+      code,
+      type: error && typeof error === "object"
+        ? (error as { type?: string }).type
+        : undefined,
+    });
+
+    return {
+      ready: false as const,
+      reason: "Clinical records could not be retrieved right now.",
+      notes: [],
+      prescriptions: [],
+    };
+  }
+}
+
+function verifyFileSignature(bytes: Uint8Array, mimeType: string) {
+  if (mimeType === "application/pdf") {
+    return [0x25, 0x50, 0x44, 0x46, 0x2d].every(
+      (value, index) => bytes[index] === value
+    );
+  }
+
+  if (mimeType === "image/png") {
+    return (
+      bytes.length >= 8 &&
+      bytes[0] === 0x89 &&
+      bytes[1] === 0x50 &&
+      bytes[2] === 0x4e &&
+      bytes[3] === 0x47 &&
+      bytes[4] === 0x0d &&
+      bytes[5] === 0x0a &&
+      bytes[6] === 0x1a &&
+      bytes[7] === 0x0a
+    );
+  }
+
+  if (mimeType === "image/jpeg") {
+    return (
+      bytes.length >= 3 &&
+      bytes[0] === 0xff &&
+      bytes[1] === 0xd8 &&
+      bytes[2] === 0xff
+    );
+  }
+
+  return false;
+}
+
+export async function uploadMedicalRecord(formData: FormData) {
+  let uploadedFileId: string | undefined;
+
+  try {
+    requireClinicalConfig();
+
+    if (!BUCKET_ID) {
+      throw new Error("DOCUMENT_BUCKET_NOT_CONFIGURED");
+    }
+
+    const metadata = recordMetadataSchema.safeParse({
+      title: formData.get("title"),
+      description: formData.get("description") || undefined,
+      category: formData.get("category"),
+      appointmentId: formData.get("appointmentId") || undefined,
+    });
+
+    if (!metadata.success) {
+      return {
+        success: false as const,
+        error: "Enter a title and choose a valid document category.",
+      };
+    }
+
+    const file = formData.get("file");
+
+    if (!(file instanceof Blob) || file.size === 0) {
+      return {
+        success: false as const,
+        error: "Choose a document to upload.",
+      };
+    }
+
+    const allowedMimeTypes = [
+      "application/pdf",
+      "image/jpeg",
+      "image/png",
+    ];
+
+    if (
+      file.size > 10 * 1024 * 1024 ||
+      !allowedMimeTypes.includes(file.type)
+    ) {
+      return {
+        success: false as const,
+        error: "Only PDF, JPG and PNG files up to 10 MB are accepted.",
+      };
+    }
+
+    const bytes = new Uint8Array(await file.arrayBuffer());
+
+    if (!verifyFileSignature(bytes, file.type)) {
+      return {
+        success: false as const,
+        error: "The document contents do not match the selected file type.",
+      };
+    }
+
+    let patientId: string;
+    let uploadedByUserId: string;
+    let uploadedByRole: "patient" | "doctor";
+    let doctorId: string | undefined;
+    let appointmentId: string | undefined;
+    let patientUserId: string;
+
+    let patientAccount: Awaited<ReturnType<typeof requirePatient>> | null = null;
+
+    try {
+      patientAccount = await requirePatient();
+    } catch (authError: unknown) {
+      if (
+        !(authError instanceof Error) ||
+        !["UNAUTHORIZED", "FORBIDDEN"].includes(authError.message)
+      ) {
+        throw authError;
+      }
+    }
+
+    if (patientAccount) {
+      const patient = await getPatientProfile(patientAccount.$id);
+
+      if (!patient) {
+        return {
+          success: false as const,
+          error: "Complete patient registration before uploading medical records.",
+        };
+      }
+
+      patientId = String(patient.$id);
+      patientUserId = patientAccount.$id;
+      uploadedByUserId = patientAccount.$id;
+      uploadedByRole = "patient";
+
+      if (metadata.data.appointmentId) {
+        const patientAppointment = await tablesDB.getRow({
+          databaseId: DATABASE_ID!,
+          tableId: APPOINTMENT_COLLECTION_ID!,
+          rowId: metadata.data.appointmentId,
+        });
+
+        if (patientAppointment.userId !== patientAccount.$id) {
+          throw new Error("APPOINTMENT_NOT_OWNED");
+        }
+
+        appointmentId = String(patientAppointment.$id);
+      }
+    } else {
+      if (!metadata.data.appointmentId) {
+        throw new Error("DOCTOR_UPLOAD_REQUIRES_APPOINTMENT");
+      }
+
+      const context = await getAppointmentContextForDoctor(
+        metadata.data.appointmentId
+      );
+
+      patientId = String(context.patient.$id);
+      patientUserId = String(context.appointment.userId);
+      uploadedByUserId = context.doctor.userId;
+      uploadedByRole = "doctor";
+      doctorId = context.doctor.doctorId;
+      appointmentId = String(context.appointment.$id);
+    }
+
+    const originalName = file instanceof File ? file.name : "medical-record";
+    const safeName = originalName
+      .split(/[\\/]/)
+      .pop()!
+      .replace(/[^a-zA-Z0-9._-]/g, "_")
+      .slice(-140);
+
+    const extensionByMime: Record<string, string> = {
+      "application/pdf": ".pdf",
+      "image/jpeg": ".jpg",
+      "image/png": ".png",
+    };
+
+    const extension = extensionByMime[file.type];
+    const fileName = safeName.toLowerCase().endsWith(extension)
+      ? safeName
+      : "medical-record" + extension;
+
+    uploadedFileId = ID.unique();
+
+    await storage.createFile({
+      bucketId: BUCKET_ID,
+      fileId: uploadedFileId,
+      file: InputFile.fromBuffer(bytes, fileName),
+    });
+
+    const row = await tablesDB.createRow({
+      databaseId: DATABASE_ID!,
+      tableId: MEDICAL_RECORD_COLLECTION_ID!,
+      rowId: ID.unique(),
+      data: {
+        patientId,
+        uploadedByUserId,
+        uploadedByRole,
+        ...(doctorId ? { doctorId } : {}),
+        ...(appointmentId ? { appointmentId } : {}),
+        title: metadata.data.title,
+        description: metadata.data.description || "",
+        category: metadata.data.category,
+        fileId: uploadedFileId,
+        originalFileName: fileName,
+        mimeType: file.type,
+        fileSize: file.size,
+      },
+    });
+
+    revalidatePath("/doctor");
+    revalidatePath("/patients/" + patientUserId + "/dashboard");
+
+    return {
+      success: true as const,
+      record: parseStringify(row),
+    };
+  } catch (error: unknown) {
+    if (uploadedFileId && BUCKET_ID) {
+      await storage.deleteFile({
+        bucketId: BUCKET_ID,
+        fileId: uploadedFileId,
+      }).catch(() => undefined);
+    }
+
+    const code = getErrorCode(error);
+
+    if (
+      error instanceof Error &&
+      [
+        "UNAUTHORIZED",
+        "FORBIDDEN",
+        "DOCTOR_PROFILE_INACTIVE",
+        "DOCTOR_UPLOAD_REQUIRES_APPOINTMENT",
+        "APPOINTMENT_NOT_ASSIGNED",
+        "APPOINTMENT_NOT_CLINICAL",
+        "APPOINTMENT_NOT_STARTED",
+        "PATIENT_PROFILE_MISSING",
+        "APPOINTMENT_NOT_OWNED",
+      ].includes(error.message)
+    ) {
+      return {
+        success: false as const,
+        error: "You are not authorised to upload a document for this patient.",
+      };
+    }
+
+    console.error("Medical record upload failed:", {
+      code,
+      type: error && typeof error === "object"
+        ? (error as { type?: string }).type
+        : undefined,
+    });
+
+    return {
+      success: false as const,
+      error: "The medical record could not be uploaded.",
+    };
+  }
+}
+
+export async function getMedicalRecordForDownload(recordId: string) {
+  requireClinicalConfig();
+
+  if (!recordId || recordId.length > 36) {
+    throw new Error("RECORD_NOT_FOUND");
+  }
+
+  const record = await tablesDB.getRow({
+    databaseId: DATABASE_ID!,
+    tableId: MEDICAL_RECORD_COLLECTION_ID!,
+    rowId: recordId,
+  });
+
+  let allowed = false;
+
+  try {
+    const account = await requireAdmin();
+    allowed = Boolean(account.$id);
+  } catch {
+    // A non-admin continues to the patient or doctor ownership check.
+  }
+
+  if (!allowed) {
+    try {
+      const account = await requirePatient();
+      const patient = await getPatientProfile(account.$id);
+      allowed = Boolean(patient && record.patientId === patient.$id);
+    } catch {
+      // A non-patient continues to the doctor assignment check.
+    }
+  }
+
+  if (!allowed) {
+    try {
+      const doctor = await getDoctorContext();
+
+      if (record.doctorId === doctor.doctorId) {
+        allowed = true;
+      } else if (typeof record.appointmentId === "string" && record.appointmentId) {
+        const appointment = await tablesDB.getRow({
+          databaseId: DATABASE_ID!,
+          tableId: APPOINTMENT_COLLECTION_ID!,
+          rowId: record.appointmentId,
+        });
+        const patient = await tablesDB.getRow({
+          databaseId: DATABASE_ID!,
+          tableId: PATIENT_COLLECTION_ID!,
+          rowId: String(record.patientId),
+        });
+
+        allowed =
+          appointment.doctorId === doctor.doctorId &&
+          appointment.userId === patient.userId &&
+          ["scheduled", "completed"].includes(String(appointment.status));
+      }
+    } catch {
+      allowed = false;
+    }
+  }
+
+  if (!allowed) {
+    throw new Error("RECORD_NOT_FOUND");
+  }
+
+  if (!BUCKET_ID || typeof record.fileId !== "string") {
+    throw new Error("RECORD_NOT_FOUND");
+  }
+
+  const file = await storage.getFile({
+    bucketId: BUCKET_ID,
+    fileId: record.fileId,
+  });
+
+  const content = await storage.getFileDownload({
+    bucketId: BUCKET_ID,
+    fileId: record.fileId,
+  });
+
+  return {
+    content,
+    mimeType: String(record.mimeType || file.mimeType || "application/octet-stream"),
+    fileName: String(record.originalFileName || file.name || "medical-record"),
+  };
+}

@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { MedicalRecordUploadForm } from "@/components/MedicalRecordUploadForm";
 import { LogoutButton } from "@/components/LogoutButton";
 import { PatientAppointmentControls } from "@/components/PatientAppointmentControls";
 import { StatusBadge } from "@/components/StatusBadge";
+import { getPatientClinicalData } from "@/lib/actions/clinical.actions";
 import { getPatientPortalData } from "@/lib/actions/portal.actions";
 import { requirePatient } from "@/lib/auth";
 import { formatDateTime } from "@/lib/utils";
@@ -22,6 +24,40 @@ export default async function PatientDashboard({
   if (!data.patient) {
     redirect("/patients/" + account.$id + "/register");
   }
+
+  const clinicalData = await getPatientClinicalData();
+  const records = clinicalData.records as Array<{
+    $id: string;
+    title: string;
+    category: string;
+    originalFileName: string;
+    description?: string;
+    $createdAt: string;
+  }>;
+  const consultations = clinicalData.consultations as Array<{
+    $id: string;
+    diagnosis?: string;
+    clinicalNotes: string;
+    assessment?: string;
+    treatmentPlan?: string;
+    followUpInstructions?: string;
+    status: string;
+    signedAt: string;
+  }>;
+  const prescriptions = clinicalData.prescriptions as Array<{
+    $id: string;
+    medicationName: string;
+    strength?: string;
+    dosage: string;
+    route: string;
+    frequency: string;
+    duration: string;
+    quantity: string;
+    refills: number;
+    instructions?: string;
+    status: string;
+    prescribedAt: string;
+  }>;
 
   const appointments = data.appointments as Array<{
     $id: string;
@@ -212,6 +248,169 @@ export default async function PatientDashboard({
             </section>
           </aside>
         </section>
+        <section className="rounded-2xl border border-dark-400 bg-dark-200 p-5 md:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="text-xl font-semibold">Consultation history</h2>
+              <p className="mt-1 text-sm text-dark-700">
+                Signed consultation notes from your care team.
+              </p>
+            </div>
+            <span className="text-sm text-dark-600">{consultations.length} notes</span>
+          </div>
+          {!clinicalData.ready ? (
+            <p className="mt-4 rounded-xl border border-amber-900/70 bg-amber-950/30 p-4 text-sm leading-6 text-amber-100/80">
+              {clinicalData.reason}
+            </p>
+          ) : consultations.length === 0 ? (
+            <p className="mt-4 rounded-xl border border-dashed border-dark-500 p-5 text-center text-sm text-dark-700">
+              Signed consultation notes will appear here after your visit.
+            </p>
+          ) : (
+            <div className="mt-4 space-y-3">
+              {consultations.map((consultation) => (
+                <article key={consultation.$id} className="rounded-xl border border-dark-400 bg-dark-300 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="font-semibold">
+                      {consultation.diagnosis || "Consultation note"}
+                    </h3>
+                    <span className="rounded-full bg-green-950 px-3 py-1 text-xs capitalize text-green-300">
+                      {consultation.status}
+                    </span>
+                  </div>
+                  <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-white">
+                    {consultation.clinicalNotes}
+                  </p>
+                  {consultation.assessment && (
+                    <div className="mt-3">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-dark-600">Assessment</p>
+                      <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-dark-700">{consultation.assessment}</p>
+                    </div>
+                  )}
+                  {consultation.treatmentPlan && (
+                    <div className="mt-3">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-dark-600">Treatment plan</p>
+                      <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-dark-700">{consultation.treatmentPlan}</p>
+                    </div>
+                  )}
+                  {consultation.followUpInstructions && (
+                    <div className="mt-3">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-dark-600">Follow-up</p>
+                      <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-dark-700">{consultation.followUpInstructions}</p>
+                    </div>
+                  )}
+                  <p className="mt-3 text-xs text-dark-600">
+                    Signed {new Date(consultation.signedAt).toLocaleDateString()}
+                  </p>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className="grid gap-6 xl:grid-cols-2">
+          <div className="space-y-4 rounded-2xl border border-dark-400 bg-dark-200 p-5 md:p-6">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="text-xl font-semibold">Medical records</h2>
+                <p className="mt-1 text-sm text-dark-700">
+                  Documents securely linked to your patient profile.
+                </p>
+              </div>
+              <span className="text-sm text-dark-600">{records.length} records</span>
+            </div>
+
+            {!clinicalData.ready ? (
+              <p className="rounded-xl border border-amber-900/70 bg-amber-950/30 p-4 text-sm leading-6 text-amber-100/80">
+                {clinicalData.reason}
+              </p>
+            ) : (
+              <>
+                {records.length === 0 ? (
+                  <p className="rounded-xl border border-dashed border-dark-500 p-5 text-center text-sm text-dark-700">
+                    No medical documents have been uploaded yet.
+                  </p>
+                ) : (
+                  <div className="space-y-3">
+                    {records.map((record) => (
+                      <article key={record.$id} className="rounded-xl border border-dark-400 bg-dark-300 p-4">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <div className="min-w-0">
+                            <h3 className="font-semibold">{record.title}</h3>
+                            <p className="mt-1 text-xs capitalize text-dark-600">
+                              {record.category.replaceAll("_", " ")} · {new Date(record.$createdAt).toLocaleDateString()}
+                            </p>
+                            {record.description && (
+                              <p className="mt-2 text-sm leading-5 text-dark-700">{record.description}</p>
+                            )}
+                          </div>
+                          <a
+                            href={"/api/medical-records/" + encodeURIComponent(record.$id) + "/download"}
+                            className="shrink-0 rounded-lg border border-dark-500 px-3 py-2 text-xs font-semibold text-green-300 hover:border-green-500"
+                          >
+                            Download
+                          </a>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                )}
+                <MedicalRecordUploadForm />
+              </>
+            )}
+          </div>
+
+          <div className="space-y-4 rounded-2xl border border-dark-400 bg-dark-200 p-5 md:p-6">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="text-xl font-semibold">Prescriptions</h2>
+                <p className="mt-1 text-sm text-dark-700">
+                  Medicines prescribed by your CarePulse clinicians.
+                </p>
+              </div>
+              <span className="text-sm text-dark-600">{prescriptions.length} prescriptions</span>
+            </div>
+
+            {!clinicalData.ready ? (
+              <p className="rounded-xl border border-amber-900/70 bg-amber-950/30 p-4 text-sm leading-6 text-amber-100/80">
+                {clinicalData.reason}
+              </p>
+            ) : prescriptions.length === 0 ? (
+              <p className="rounded-xl border border-dashed border-dark-500 p-5 text-center text-sm text-dark-700">
+                No prescriptions have been issued yet.
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {prescriptions.map((prescription) => (
+                  <article key={prescription.$id} className="rounded-xl border border-dark-400 bg-dark-300 p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="font-semibold">{prescription.medicationName}</h3>
+                      <span className="rounded-full bg-green-950 px-3 py-1 text-xs capitalize text-green-300">
+                        {prescription.status}
+                      </span>
+                    </div>
+                    <p className="mt-2 text-sm text-dark-700">
+                      {[prescription.strength, prescription.dosage, prescription.route].filter(Boolean).join(" · ")}
+                    </p>
+                    <dl className="mt-3 grid grid-cols-2 gap-3 text-xs">
+                      <div><dt className="text-dark-600">Frequency</dt><dd className="mt-1 text-white">{prescription.frequency}</dd></div>
+                      <div><dt className="text-dark-600">Duration</dt><dd className="mt-1 text-white">{prescription.duration}</dd></div>
+                      <div><dt className="text-dark-600">Quantity</dt><dd className="mt-1 text-white">{prescription.quantity}</dd></div>
+                      <div><dt className="text-dark-600">Refills</dt><dd className="mt-1 text-white">{prescription.refills}</dd></div>
+                    </dl>
+                    {prescription.instructions && (
+                      <p className="mt-3 text-sm leading-5 text-dark-700">{prescription.instructions}</p>
+                    )}
+                    <p className="mt-3 text-xs text-dark-600">
+                      Issued {new Date(prescription.prescribedAt).toLocaleDateString()}
+                    </p>
+                  </article>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+
       </div>
     </main>
   );

@@ -12,6 +12,7 @@ export interface Patient extends Models.Document {
   emergencyContactName: string;
   emergencyContactNumber: string;
   primaryPhysician: string;
+  primaryDoctorId?: string;
   insuranceProvider: string;
   insurancePolicyNumber: string;
   allergies?: string;

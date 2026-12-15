@@ -2,7 +2,7 @@ import clsx from "clsx";
 import Image from "next/image";
 
 type StatCardProps = {
-  type: "appointments" | "pending" | "cancelled";
+  type: "appointments" | "pending" | "cancelled" | "completed" | "no_show";
   count: number;
   label: string;
   icon: string;
@@ -12,9 +12,9 @@ export const StatCard = ({ count = 0, label, icon, type }: StatCardProps) => {
   return (
     <div
       className={clsx("stat-card", {
-        "bg-appointments": type === "appointments",
+        "bg-appointments": type === "appointments" || type === "completed",
         "bg-pending": type === "pending",
-        "bg-cancelled": type === "cancelled",
+        "bg-cancelled": type === "cancelled" || type === "no_show",
       })}
     >
       <div className="flex items-center gap-4">

@@ -8,9 +8,19 @@ import { formatDateTime } from "@/lib/utils";
 import { Appointment } from "@/types/appwrite.types";
 
 import { AppointmentModal } from "../AppointmentModal";
+import { AppointmentOutcomeControls } from "../AppointmentOutcomeControls";
 import { StatusBadge } from "../StatusBadge";
 
-export const columns: ColumnDef<Appointment>[] = [
+type DoctorOption = {
+  name: string;
+  image: string;
+  specialty?: string;
+  department?: string;
+};
+
+export const createAppointmentColumns = (
+  doctors: DoctorOption[] = Doctors
+): ColumnDef<Appointment>[] => [
   {
     header: "#",
     cell: ({ row }) => (
@@ -54,7 +64,7 @@ export const columns: ColumnDef<Appointment>[] = [
     accessorKey: "primaryPhysician",
     header: "Doctor",
     cell: ({ row }) => {
-      const doctor = Doctors.find(
+      const doctor = doctors.find(
         (item) => item.name === row.original.primaryPhysician
       );
 
@@ -82,26 +92,38 @@ export const columns: ColumnDef<Appointment>[] = [
     cell: ({ row }) => {
       const appointment = row.original;
 
-      if (appointment.status === "cancelled") {
+      if (!["pending", "scheduled"].includes(appointment.status)) {
         return <p className="text-sm">No actions</p>;
       }
 
       return (
-        <div className="flex gap-1">
-          <AppointmentModal
-            appointment={appointment}
-            type="schedule"
-            title="Schedule Appointment"
-            description="Please confirm the appointment details."
-          />
-          <AppointmentModal
-            appointment={appointment}
-            type="cancel"
-            title="Cancel Appointment"
-            description="Are you sure you want to cancel this appointment?"
-          />
+        <div className="flex flex-col gap-3">
+          <div className="flex gap-1">
+            <AppointmentModal
+              appointment={appointment}
+              doctors={doctors}
+              type="schedule"
+              title="Schedule Appointment"
+              description="Please confirm the appointment details."
+            />
+            <AppointmentModal
+              appointment={appointment}
+              doctors={doctors}
+              type="cancel"
+              title="Cancel Appointment"
+              description="Are you sure you want to cancel this appointment?"
+            />
+          </div>
+          {appointment.status === "scheduled" && (
+            <AppointmentOutcomeControls
+              appointmentId={appointment.$id}
+              schedule={appointment.schedule}
+            />
+          )}
         </div>
       );
     },
   },
 ];
+
+export const columns = createAppointmentColumns();

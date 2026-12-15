@@ -1,0 +1,531 @@
+import { Client, Storage, TablesDB } from "node-appwrite";
+
+const required = [
+  "NEXT_PUBLIC_ENDPOINT",
+  "PROJECT_ID",
+  "API_KEY",
+  "DATABASE_ID",
+  "PATIENT_COLLECTION_ID",
+  "DOCTOR_COLLECTION_ID",
+  "APPOINTMENT_COLLECTION_ID",
+  "NEXT_PUBLIC_BUCKET_ID",
+];
+
+for (const key of required) {
+  if (!process.env[key]) {
+    throw new Error("Missing required environment variable: " + key);
+  }
+}
+
+const databaseId = process.env.DATABASE_ID;
+const patientsTableId = process.env.PATIENT_COLLECTION_ID;
+const doctorsTableId = process.env.DOCTOR_COLLECTION_ID;
+const appointmentsTableId = process.env.APPOINTMENT_COLLECTION_ID;
+const bucketId = process.env.NEXT_PUBLIC_BUCKET_ID;
+
+const tableIds = {
+  consultations: "consultations",
+  prescriptions: "prescriptions",
+  medicalRecords: "medical_records",
+};
+
+const client = new Client()
+  .setEndpoint(process.env.NEXT_PUBLIC_ENDPOINT)
+  .setProject(process.env.PROJECT_ID)
+  .setKey(process.env.API_KEY);
+
+const tablesDB = new TablesDB(client);
+const storage = new Storage(client);
+
+const isNotFound = (error) =>
+  Boolean(error && typeof error === "object" && error.code === 404);
+
+const delay = (milliseconds) =>
+  new Promise((resolve) => setTimeout(resolve, milliseconds));
+
+async function getColumn(tableId, key) {
+  return tablesDB.getColumn({ databaseId, tableId, key });
+}
+
+async function ensureProtectedTable(tableId, name) {
+  try {
+    const table = await tablesDB.getTable({ databaseId, tableId });
+
+    if (table.rowSecurity !== true) {
+      throw new Error(
+        "Refusing to use " + tableId + ": row security is not enabled."
+      );
+    }
+
+    const permissions = table.$permissions || table.permissions || [];
+    if (Array.isArray(permissions) && permissions.length > 0) {
+      throw new Error(
+        "Refusing to use " + tableId + ": unexpected table-level permissions exist."
+      );
+    }
+
+    console.log("Verified protected table:", tableId);
+    return;
+  } catch (error) {
+    if (!isNotFound(error)) throw error;
+  }
+
+  await tablesDB.createTable({
+    databaseId,
+    tableId,
+    name,
+    enabled: true,
+    rowSecurity: true,
+    permissions: [],
+    columns: [],
+    indexes: [],
+  });
+
+  console.log("Created protected table:", tableId);
+}
+
+async function ensureColumn(tableId, key, expectedType, create) {
+  try {
+    const existing = await getColumn(tableId, key);
+
+    if (existing.type !== expectedType) {
+      throw new Error(
+        "Schema mismatch at " + tableId + "." + key +
+        ": expected " + expectedType + ", found " + existing.type + "."
+      );
+    }
+
+    return;
+  } catch (error) {
+    if (!isNotFound(error)) throw error;
+  }
+
+  await create();
+  console.log("Requested column creation:", tableId + "." + key);
+
+  for (let attempt = 0; attempt < 90; attempt += 1) {
+    try {
+      const column = await getColumn(tableId, key);
+
+      if (column.type !== expectedType) {
+        throw new Error(
+          "Schema mismatch after creation at " + tableId + "." + key + "."
+        );
+      }
+
+      return;
+    } catch (error) {
+      if (!isNotFound(error)) throw error;
+      await delay(1000);
+    }
+  }
+
+  throw new Error("Timed out waiting for column: " + tableId + "." + key);
+}
+
+async function ensureIndex(tableId, key, type, columns) {
+  try {
+    const existing = await tablesDB.getIndex({
+      databaseId,
+      tableId,
+      key,
+    });
+
+    if (existing.status === "available") return;
+
+    if (existing.status === "failed") {
+      throw new Error(
+        "Existing index failed: " + tableId + "." + key + " " + existing.error
+      );
+    }
+  } catch (error) {
+    if (!isNotFound(error)) throw error;
+
+    await tablesDB.createIndex({
+      databaseId,
+      tableId,
+      key,
+      type,
+      columns,
+    });
+
+    console.log("Requested index creation:", tableId + "." + key);
+  }
+
+  for (let attempt = 0; attempt < 180; attempt += 1) {
+    try {
+      const index = await tablesDB.getIndex({
+        databaseId,
+        tableId,
+        key,
+      });
+
+      if (index.status === "available") return;
+
+      if (index.status === "failed") {
+        throw new Error(
+          "Index creation failed: " + tableId + "." + key + " " + index.error
+        );
+      }
+    } catch (error) {
+      if (!isNotFound(error)) throw error;
+    }
+
+    await delay(1000);
+  }
+
+  throw new Error("Timed out waiting for index: " + tableId + "." + key);
+}
+
+async function ensureAppointmentOutcomes() {
+  const column = await getColumn(appointmentsTableId, "status");
+
+  if (column.type !== "enum") {
+    throw new Error(
+      "appointments.status is not an enum; refusing to alter its definition."
+    );
+  }
+
+  const existingElements = Array.isArray(column.elements)
+    ? column.elements
+    : [];
+
+  const requiredElements = [
+    ...existingElements,
+    "completed",
+    "no_show",
+  ].filter((value, index, list) => list.indexOf(value) === index);
+
+  if (
+    requiredElements.length === existingElements.length &&
+    requiredElements.every((value) => existingElements.includes(value))
+  ) {
+    console.log("Appointment outcome values already available.");
+    return;
+  }
+
+  await tablesDB.updateEnumColumn({
+    databaseId,
+    tableId: appointmentsTableId,
+    key: "status",
+    elements: requiredElements,
+    required: column.required,
+    ...(!column.required
+      ? { xdefault: column.default ?? null }
+      : {}),
+  });
+
+  console.log(
+    "Extended appointments.status with completed/no_show. Existing values were preserved."
+  );
+
+  for (let attempt = 0; attempt < 90; attempt += 1) {
+    const updated = await getColumn(appointmentsTableId, "status");
+
+    if (
+      updated.type === "enum" &&
+      requiredElements.every((value) => updated.elements?.includes(value))
+    ) {
+      return;
+    }
+
+    await delay(1000);
+  }
+
+  throw new Error("Timed out waiting for appointment status enum update.");
+}
+
+async function ensureClinicalColumns() {
+  const c = tableIds.consultations;
+  await ensureColumn(c, "patientId", "varchar", () =>
+    tablesDB.createVarcharColumn({
+      databaseId, tableId: c, key: "patientId", size: 36, required: true,
+    })
+  );
+  await ensureColumn(c, "doctorId", "varchar", () =>
+    tablesDB.createVarcharColumn({
+      databaseId, tableId: c, key: "doctorId", size: 36, required: true,
+    })
+  );
+  await ensureColumn(c, "appointmentId", "varchar", () =>
+    tablesDB.createVarcharColumn({
+      databaseId, tableId: c, key: "appointmentId", size: 36, required: true,
+    })
+  );
+  await ensureColumn(c, "diagnosis", "text", () =>
+    tablesDB.createTextColumn({
+      databaseId, tableId: c, key: "diagnosis", required: false,
+    })
+  );
+  await ensureColumn(c, "clinicalNotes", "longtext", () =>
+    tablesDB.createLongtextColumn({
+      databaseId, tableId: c, key: "clinicalNotes", required: true,
+    })
+  );
+  await ensureColumn(c, "assessment", "longtext", () =>
+    tablesDB.createLongtextColumn({
+      databaseId, tableId: c, key: "assessment", required: false,
+    })
+  );
+  await ensureColumn(c, "treatmentPlan", "longtext", () =>
+    tablesDB.createLongtextColumn({
+      databaseId, tableId: c, key: "treatmentPlan", required: false,
+    })
+  );
+  await ensureColumn(c, "followUpInstructions", "text", () =>
+    tablesDB.createTextColumn({
+      databaseId, tableId: c, key: "followUpInstructions", required: false,
+    })
+  );
+  await ensureColumn(c, "status", "enum", () =>
+    tablesDB.createEnumColumn({
+      databaseId, tableId: c, key: "status",
+      elements: ["signed", "amended"], required: true,
+    })
+  );
+  await ensureColumn(c, "signedAt", "datetime", () =>
+    tablesDB.createDatetimeColumn({
+      databaseId, tableId: c, key: "signedAt", required: true,
+    })
+  );
+  await ensureColumn(c, "amendsConsultationId", "varchar", () =>
+    tablesDB.createVarcharColumn({
+      databaseId, tableId: c, key: "amendsConsultationId", size: 36, required: false,
+    })
+  );
+
+  const p = tableIds.prescriptions;
+  await ensureColumn(p, "patientId", "varchar", () =>
+    tablesDB.createVarcharColumn({
+      databaseId, tableId: p, key: "patientId", size: 36, required: true,
+    })
+  );
+  await ensureColumn(p, "doctorId", "varchar", () =>
+    tablesDB.createVarcharColumn({
+      databaseId, tableId: p, key: "doctorId", size: 36, required: true,
+    })
+  );
+  await ensureColumn(p, "appointmentId", "varchar", () =>
+    tablesDB.createVarcharColumn({
+      databaseId, tableId: p, key: "appointmentId", size: 36, required: true,
+    })
+  );
+  await ensureColumn(p, "medicationName", "varchar", () =>
+    tablesDB.createVarcharColumn({
+      databaseId, tableId: p, key: "medicationName", size: 150, required: true,
+    })
+  );
+  await ensureColumn(p, "strength", "varchar", () =>
+    tablesDB.createVarcharColumn({
+      databaseId, tableId: p, key: "strength", size: 80, required: false,
+    })
+  );
+  await ensureColumn(p, "dosage", "varchar", () =>
+    tablesDB.createVarcharColumn({
+      databaseId, tableId: p, key: "dosage", size: 100, required: true,
+    })
+  );
+  await ensureColumn(p, "route", "varchar", () =>
+    tablesDB.createVarcharColumn({
+      databaseId, tableId: p, key: "route", size: 60, required: true,
+    })
+  );
+  await ensureColumn(p, "frequency", "varchar", () =>
+    tablesDB.createVarcharColumn({
+      databaseId, tableId: p, key: "frequency", size: 100, required: true,
+    })
+  );
+  await ensureColumn(p, "duration", "varchar", () =>
+    tablesDB.createVarcharColumn({
+      databaseId, tableId: p, key: "duration", size: 100, required: true,
+    })
+  );
+  await ensureColumn(p, "quantity", "varchar", () =>
+    tablesDB.createVarcharColumn({
+      databaseId, tableId: p, key: "quantity", size: 40, required: true,
+    })
+  );
+  await ensureColumn(p, "refills", "integer", () =>
+    tablesDB.createIntegerColumn({
+      databaseId, tableId: p, key: "refills", required: true, min: 0, max: 10,
+    })
+  );
+  await ensureColumn(p, "instructions", "longtext", () =>
+    tablesDB.createLongtextColumn({
+      databaseId, tableId: p, key: "instructions", required: false,
+    })
+  );
+  await ensureColumn(p, "status", "enum", () =>
+    tablesDB.createEnumColumn({
+      databaseId, tableId: p, key: "status",
+      elements: ["active", "discontinued", "completed"], required: true,
+    })
+  );
+  await ensureColumn(p, "prescribedAt", "datetime", () =>
+    tablesDB.createDatetimeColumn({
+      databaseId, tableId: p, key: "prescribedAt", required: true,
+    })
+  );
+
+  const m = tableIds.medicalRecords;
+  await ensureColumn(m, "patientId", "varchar", () =>
+    tablesDB.createVarcharColumn({
+      databaseId, tableId: m, key: "patientId", size: 36, required: true,
+    })
+  );
+  await ensureColumn(m, "uploadedByUserId", "varchar", () =>
+    tablesDB.createVarcharColumn({
+      databaseId, tableId: m, key: "uploadedByUserId", size: 36, required: true,
+    })
+  );
+  await ensureColumn(m, "uploadedByRole", "enum", () =>
+    tablesDB.createEnumColumn({
+      databaseId, tableId: m, key: "uploadedByRole",
+      elements: ["patient", "doctor"], required: true,
+    })
+  );
+  await ensureColumn(m, "doctorId", "varchar", () =>
+    tablesDB.createVarcharColumn({
+      databaseId, tableId: m, key: "doctorId", size: 36, required: false,
+    })
+  );
+  await ensureColumn(m, "appointmentId", "varchar", () =>
+    tablesDB.createVarcharColumn({
+      databaseId, tableId: m, key: "appointmentId", size: 36, required: false,
+    })
+  );
+  await ensureColumn(m, "title", "varchar", () =>
+    tablesDB.createVarcharColumn({
+      databaseId, tableId: m, key: "title", size: 150, required: true,
+    })
+  );
+  await ensureColumn(m, "description", "text", () =>
+    tablesDB.createTextColumn({
+      databaseId, tableId: m, key: "description", required: false,
+    })
+  );
+  await ensureColumn(m, "category", "enum", () =>
+    tablesDB.createEnumColumn({
+      databaseId, tableId: m, key: "category",
+      elements: ["lab_result", "imaging", "discharge_summary", "referral", "other"],
+      required: true,
+    })
+  );
+  await ensureColumn(m, "fileId", "varchar", () =>
+    tablesDB.createVarcharColumn({
+      databaseId, tableId: m, key: "fileId", size: 36, required: true,
+    })
+  );
+  await ensureColumn(m, "originalFileName", "varchar", () =>
+    tablesDB.createVarcharColumn({
+      databaseId, tableId: m, key: "originalFileName", size: 150, required: true,
+    })
+  );
+  await ensureColumn(m, "mimeType", "varchar", () =>
+    tablesDB.createVarcharColumn({
+      databaseId, tableId: m, key: "mimeType", size: 100, required: true,
+    })
+  );
+  await ensureColumn(m, "fileSize", "integer", () =>
+    tablesDB.createIntegerColumn({
+      databaseId, tableId: m, key: "fileSize", required: true, min: 1, max: 10485760,
+    })
+  );
+}
+
+async function main() {
+  console.log("CarePulse clinical workflow schema migration");
+  console.log("Existing database:", databaseId);
+  console.log("The script adds tables/columns/indexes only; it does not modify patient rows.");
+  console.log("No doctor, patient, appointment, consultation, or prescription rows are created.");
+
+  const doctors = await tablesDB.getTable({
+    databaseId,
+    tableId: doctorsTableId,
+  });
+
+  if (doctors.rowSecurity !== true) {
+    throw new Error("The doctor registry must have row security enabled.");
+  }
+
+  await getColumn(doctorsTableId, "userId");
+  await getColumn(doctorsTableId, "isActive");
+  await getColumn(appointmentsTableId, "doctorId");
+
+  const bucket = await storage.getBucket({ bucketId });
+  if (bucket.fileSecurity !== true) {
+    throw new Error("The patient document bucket must have file security enabled.");
+  }
+
+  await ensureColumn(
+    patientsTableId,
+    "primaryDoctorId",
+    "varchar",
+    () => tablesDB.createVarcharColumn({
+      databaseId,
+      tableId: patientsTableId,
+      key: "primaryDoctorId",
+      size: 36,
+      required: false,
+    })
+  );
+
+  await ensureIndex(doctorsTableId, "isActive_idx", "key", ["isActive"]);
+
+  await ensureProtectedTable(tableIds.consultations, "Consultations");
+  await ensureProtectedTable(tableIds.prescriptions, "Prescriptions");
+  await ensureProtectedTable(tableIds.medicalRecords, "Medical Records");
+
+  await ensureClinicalColumns();
+
+  await ensureIndex(tableIds.consultations, "doctorId_patientId_idx", "key", [
+    "doctorId", "patientId",
+  ]);
+  await ensureIndex(tableIds.consultations, "patientId_idx", "key", [
+    "patientId",
+  ]);
+  await ensureIndex(tableIds.consultations, "patientId_status_idx", "key", [
+    "patientId", "status",
+  ]);
+  await ensureIndex(tableIds.consultations, "appointmentId_idx", "key", [
+    "appointmentId",
+  ]);
+  await ensureIndex(tableIds.prescriptions, "doctorId_patientId_idx", "key", [
+    "doctorId", "patientId",
+  ]);
+  await ensureIndex(tableIds.prescriptions, "patientId_idx", "key", [
+    "patientId",
+  ]);
+  await ensureIndex(tableIds.prescriptions, "appointmentId_idx", "key", [
+    "appointmentId",
+  ]);
+  await ensureIndex(tableIds.medicalRecords, "patientId_idx", "key", [
+    "patientId",
+  ]);
+  await ensureIndex(tableIds.medicalRecords, "fileId_unique", "unique", [
+    "fileId",
+  ]);
+  await ensureIndex(appointmentsTableId, "doctorId_userId_idx", "key", [
+    "doctorId", "userId",
+  ]);
+  await ensureIndex(appointmentsTableId, "doctorId_schedule_idx", "key", [
+    "doctorId", "schedule",
+  ]);
+
+  await ensureAppointmentOutcomes();
+
+  console.log("");
+  console.log("Clinical workflow schema is ready.");
+  console.log("Tables are protected by row security and have no client table-level permissions.");
+  console.log("Documents remain in the existing encrypted, antivirus-enabled bucket.");
+  console.log("Before enabling production clinical workflows, review access paths and test with dedicated synthetic accounts.");
+}
+
+main().catch((error) => {
+  console.error("CarePulse clinical migration stopped:", {
+    code: error && typeof error === "object" ? error.code : undefined,
+    type: error && typeof error === "object" ? error.type : undefined,
+    message: error instanceof Error ? error.message : "Unknown migration error",
+  });
+  process.exitCode = 1;
+});

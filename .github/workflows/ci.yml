@@ -37,7 +37,9 @@ jobs:
         run: npm ci
 
       - name: Validate migration script syntax
-        run: node --check scripts/provision-doctor-registry.mjs
+        run: |
+          node --check scripts/provision-doctor-registry.mjs
+          node --check scripts/provision-clinical-workflows.mjs
 
       - name: Run ESLint
         run: npm run lint

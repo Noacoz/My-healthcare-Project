@@ -1,8 +1,11 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { DoctorEncounterForms } from "@/components/doctor/DoctorEncounterForms";
+import { DoctorOutcomeControls } from "@/components/doctor/DoctorOutcomeControls";
 import { LogoutButton } from "@/components/LogoutButton";
 import { StatusBadge } from "@/components/StatusBadge";
+import { getDoctorClinicalData } from "@/lib/actions/clinical.actions";
 import { getDoctorPortalData } from "@/lib/actions/portal.actions";
 import { requireDoctor } from "@/lib/auth";
 import { formatDateTime } from "@/lib/utils";
@@ -39,6 +42,10 @@ export default async function DoctorDashboard() {
     );
   }
 
+  const clinicalData = await getDoctorClinicalData();
+  const clinicalNotes = clinicalData.notes as Array<{ $id: string }>;
+  const prescriptions = clinicalData.prescriptions as Array<{ $id: string }>;
+
   const appointments = data.appointments as Array<{
     $id: string;
     schedule: string | Date;
@@ -72,7 +79,7 @@ export default async function DoctorDashboard() {
           </p>
         </section>
 
-        <section className="grid gap-4 sm:grid-cols-3">
+        <section className="grid gap-4 sm:grid-cols-3 xl:grid-cols-5">
           <article className="rounded-2xl border border-dark-400 bg-dark-200 p-5">
             <p className="text-sm text-dark-700">Assigned appointments</p>
             <p className="mt-3 text-3xl font-bold tabular-nums">{data.totalAppointments}</p>
@@ -85,7 +92,22 @@ export default async function DoctorDashboard() {
             <p className="text-sm text-dark-700">Upcoming</p>
             <p className="mt-3 text-3xl font-bold tabular-nums">{data.upcomingCount}</p>
           </article>
+          <article className="rounded-2xl border border-dark-400 bg-dark-200 p-5">
+            <p className="text-sm text-dark-700">Signed notes</p>
+            <p className="mt-3 text-3xl font-bold tabular-nums">{clinicalData.ready ? clinicalNotes.length : "—"}</p>
+          </article>
+          <article className="rounded-2xl border border-dark-400 bg-dark-200 p-5">
+            <p className="text-sm text-dark-700">Prescriptions</p>
+            <p className="mt-3 text-3xl font-bold tabular-nums">{clinicalData.ready ? prescriptions.length : "—"}</p>
+          </article>
         </section>
+
+        {!clinicalData.ready && (
+          <section role="status" className="rounded-2xl border border-amber-900/70 bg-amber-950/30 p-5">
+            <h2 className="font-semibold text-amber-200">Clinical workspace setup required</h2>
+            <p className="mt-2 text-sm leading-6 text-amber-100/80">{clinicalData.reason}</p>
+          </section>
+        )}
 
         <section className="rounded-2xl border border-dark-400 bg-dark-200 p-5 md:p-6">
           <div className="mb-6">
@@ -119,8 +141,22 @@ export default async function DoctorDashboard() {
                       </p>
                       <p className="text-sm text-white">{appointment.reason}</p>
                     </div>
-                    <StatusBadge status={appointment.status} />
+                    <div className="space-y-2">
+                      <StatusBadge status={appointment.status} />
+                      {appointment.status === "scheduled" && (
+                        <DoctorOutcomeControls
+                          appointmentId={appointment.$id}
+                          schedule={appointment.schedule}
+                        />
+                      )}
+                    </div>
                   </article>
+                  {clinicalData.ready &&
+                    (appointment.status === "completed" ||
+                      (appointment.status === "scheduled" &&
+                        new Date(String(appointment.schedule)).getTime() <= Date.now())) && (
+                      <DoctorEncounterForms appointmentId={appointment.$id} />
+                    )}
                 );
               })}
             </div>

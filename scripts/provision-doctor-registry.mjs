@@ -208,6 +208,18 @@ async function main() {
   );
 
   await ensureColumn(
+    patientsTableId,
+    "primaryDoctorId",
+    () => tablesDB.createVarcharColumn({
+      databaseId,
+      tableId: patientsTableId,
+      key: "primaryDoctorId",
+      size: 36,
+      required: false,
+    })
+  );
+
+  await ensureColumn(
     appointmentsTableId,
     "doctorId",
     () => tablesDB.createVarcharColumn({
@@ -217,6 +229,7 @@ async function main() {
 
   await ensureIndex(doctorsTableId, "userId_unique", "unique", ["userId"]);
   await ensureIndex(doctorsTableId, "name_isActive_idx", "key", ["name", "isActive"]);
+  await ensureIndex(doctorsTableId, "isActive_idx", "key", ["isActive"]);
   await ensureIndex(appointmentsTableId, "userId_idx", "key", ["userId"]);
   await ensureIndex(appointmentsTableId, "status_idx", "key", ["status"]);
   await ensureIndex(

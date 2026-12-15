@@ -4,13 +4,12 @@ import { revalidatePath } from "next/cache";
 import { ID, Query } from "node-appwrite";
 import { z } from "zod";
 
-import { Doctors } from "@/constants";
 import { requireAdmin, requirePatient } from "@/lib/auth";
+import { findActiveDoctor } from "@/lib/doctor-directory";
 
 import {
   APPOINTMENT_COLLECTION_ID,
   DATABASE_ID,
-  DOCTOR_COLLECTION_ID,
   PATIENT_COLLECTION_ID,
   messaging,
   tablesDB,
@@ -28,39 +27,6 @@ function tableConfig(tableId: string | undefined) {
     databaseId: DATABASE_ID,
     tableId,
   };
-}
-
-async function resolveDoctorAssignment(name: string) {
-  if (!DATABASE_ID || !DOCTOR_COLLECTION_ID) {
-    return { registryAvailable: false as const };
-  }
-
-  try {
-    const result = await tablesDB.listRows({
-      databaseId: DATABASE_ID,
-      tableId: DOCTOR_COLLECTION_ID,
-      queries: [
-        Query.equal("name", [name]),
-        Query.equal("isActive", [true]),
-        Query.limit(2),
-      ],
-    });
-
-    if (result.rows.length > 1) {
-      throw new Error("AMBIGUOUS_DOCTOR_PROFILE");
-    }
-
-    return {
-      registryAvailable: true as const,
-      doctorId: result.rows[0]?.$id,
-    };
-  } catch (error: unknown) {
-    if ((error as { code?: number })?.code === 404) {
-      return { registryAvailable: false as const };
-    }
-
-    throw error;
-  }
 }
 
 const createSchema = z.object({
@@ -102,8 +68,8 @@ export const createAppointment = async (input: CreateAppointmentParams) => {
     const account = await requirePatient();
     const values = createSchema.parse(input);
 
-    if (!Doctors.some((doctor) => doctor.name === values.primaryPhysician)) {
-      throw new Error("INVALID_PHYSICIAN");
+    if (!Number.isFinite(values.schedule.getTime()) || values.schedule.getTime() <= Date.now()) {
+      throw new Error("INVALID_SCHEDULE");
     }
 
     const patientConfig = tableConfig(PATIENT_COLLECTION_ID);
@@ -123,14 +89,11 @@ export const createAppointment = async (input: CreateAppointmentParams) => {
       throw new Error("PATIENT_PROFILE_REQUIRED");
     }
 
-    const doctorAssignment = await resolveDoctorAssignment(
+    const doctorAssignment = await findActiveDoctor(
       values.primaryPhysician
     );
 
-    if (
-      doctorAssignment.registryAvailable &&
-      !doctorAssignment.doctorId
-    ) {
+    if (!doctorAssignment.isValid) {
       throw new Error("DOCTOR_PROFILE_NOT_FOUND");
     }
 
@@ -141,7 +104,7 @@ export const createAppointment = async (input: CreateAppointmentParams) => {
       schedule: values.schedule.toISOString(),
       reason: values.reason,
       status: "pending",
-      ...(doctorAssignment.registryAvailable && doctorAssignment.doctorId
+      ...(doctorAssignment.doctorId
         ? { doctorId: doctorAssignment.doctorId }
         : {}),
       ...(values.note ? { note: values.note } : {}),
@@ -194,13 +157,23 @@ export const getRecentAppointmentList = async () => {
     let scheduledCount: number;
     let pendingCount: number;
     let cancelledCount: number;
+    let completedCount: number;
+    let noShowCount: number;
     let countsAreRecentSample = false;
 
     try {
-      [scheduledCount, pendingCount, cancelledCount] = await Promise.all([
+      [
+        scheduledCount,
+        pendingCount,
+        cancelledCount,
+        completedCount,
+        noShowCount,
+      ] = await Promise.all([
         countFor("scheduled"),
         countFor("pending"),
         countFor("cancelled"),
+        countFor("completed"),
+        countFor("no_show"),
       ]);
     } catch (countError: unknown) {
       const queryError = countError as { code?: number; type?: string };
@@ -212,14 +185,24 @@ export const getRecentAppointmentList = async () => {
           if (appointment.status === "scheduled") counts.scheduled += 1;
           if (appointment.status === "pending") counts.pending += 1;
           if (appointment.status === "cancelled") counts.cancelled += 1;
+          if (appointment.status === "completed") counts.completed += 1;
+          if (appointment.status === "no_show") counts.noShow += 1;
           return counts;
         },
-        { scheduled: 0, pending: 0, cancelled: 0 }
+        {
+          scheduled: 0,
+          pending: 0,
+          cancelled: 0,
+          completed: 0,
+          noShow: 0,
+        }
       );
 
       scheduledCount = sampleCounts.scheduled;
       pendingCount = sampleCounts.pending;
       cancelledCount = sampleCounts.cancelled;
+      completedCount = sampleCounts.completed;
+      noShowCount = sampleCounts.noShow;
       countsAreRecentSample = true;
     }
 
@@ -228,6 +211,8 @@ export const getRecentAppointmentList = async () => {
       scheduledCount,
       pendingCount,
       cancelledCount,
+      completedCount,
+      noShowCount,
       countsAreRecentSample,
       documents: result.rows,
     });
@@ -274,18 +259,15 @@ export const updateAppointment = async (input: UpdateAppointmentParams) => {
     if (input.type === "schedule") {
       const values = scheduleSchema.parse(input.appointment);
 
-      if (!Doctors.some((doctor) => doctor.name === values.primaryPhysician)) {
-        throw new Error("INVALID_PHYSICIAN");
+      if (!Number.isFinite(values.schedule.getTime()) || values.schedule.getTime() <= Date.now()) {
+        throw new Error("INVALID_SCHEDULE");
       }
 
-      const doctorAssignment = await resolveDoctorAssignment(
+      const doctorAssignment = await findActiveDoctor(
         values.primaryPhysician
       );
 
-      if (
-        doctorAssignment.registryAvailable &&
-        !doctorAssignment.doctorId
-      ) {
+      if (!doctorAssignment.isValid) {
         throw new Error("DOCTOR_PROFILE_NOT_FOUND");
       }
 
@@ -293,7 +275,7 @@ export const updateAppointment = async (input: UpdateAppointmentParams) => {
         primaryPhysician: values.primaryPhysician,
         schedule: values.schedule.toISOString(),
         status: "scheduled",
-        ...(doctorAssignment.registryAvailable && doctorAssignment.doctorId
+        ...(doctorAssignment.doctorId
           ? { doctorId: doctorAssignment.doctorId }
           : {}),
       };
@@ -343,6 +325,92 @@ export const updateAppointment = async (input: UpdateAppointmentParams) => {
     throw new Error("The appointment could not be updated.");
   }
 };
+
+// Appointment outcomes are restricted to administrators. The visit must have started.
+export async function setAdminAppointmentOutcome(
+  appointmentId: string,
+  outcome: "completed" | "no_show"
+) {
+  try {
+    await requireAdmin();
+
+    if (
+      typeof appointmentId !== "string" ||
+      !appointmentId.trim() ||
+      !["completed", "no_show"].includes(outcome)
+    ) {
+      return {
+        success: false as const,
+        error: "Invalid appointment outcome request.",
+      };
+    }
+
+    const config = tableConfig(APPOINTMENT_COLLECTION_ID);
+    const existing = await tablesDB.getRow({
+      ...config,
+      rowId: appointmentId,
+    });
+
+    if (existing.status !== "scheduled") {
+      return {
+        success: false as const,
+        error: "Only scheduled appointments can be completed or marked no-show.",
+      };
+    }
+
+    const scheduledAt = new Date(String(existing.schedule)).getTime();
+
+    if (!Number.isFinite(scheduledAt) || scheduledAt > Date.now()) {
+      return {
+        success: false as const,
+        error: "The appointment time has not passed yet.",
+      };
+    }
+
+    const updated = await tablesDB.updateRow({
+      ...config,
+      rowId: appointmentId,
+      data: { status: outcome },
+    });
+
+    revalidatePath("/admin");
+    revalidatePath("/doctor");
+
+    return {
+      success: true as const,
+      appointment: parseStringify(updated),
+    };
+  } catch (error: unknown) {
+    const appwriteError = error as { code?: number; type?: string };
+
+    if (appwriteError?.code === 400) {
+      return {
+        success: false as const,
+        error: "The Appwrite appointment status migration must be applied before recording outcomes.",
+      };
+    }
+
+    if (
+      error instanceof Error &&
+      ["UNAUTHORIZED", "FORBIDDEN"].includes(error.message)
+    ) {
+      return {
+        success: false as const,
+        error: "Administrator access is required.",
+      };
+    }
+
+    console.error("Appointment outcome update failed:", {
+      code: appwriteError?.code,
+      type: appwriteError?.type,
+    });
+
+    return {
+      success: false as const,
+      error: "The appointment outcome could not be saved.",
+    };
+  }
+}
 
 // Patient retrieval is restricted to the authenticated patient's own row.
 export const getAppointment = async (appointmentId: string) => {

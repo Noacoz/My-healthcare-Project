@@ -1,3 +1,5 @@
+import "server-only";
+
 import * as sdk from "node-appwrite";
 
 export const {
@@ -11,6 +13,13 @@ export const {
   NEXT_PUBLIC_BUCKET_ID: BUCKET_ID,
 } = process.env;
 
+export const CONSULTATION_COLLECTION_ID =
+  process.env.CONSULTATION_COLLECTION_ID || "consultations";
+export const PRESCRIPTION_COLLECTION_ID =
+  process.env.PRESCRIPTION_COLLECTION_ID || "prescriptions";
+export const MEDICAL_RECORD_COLLECTION_ID =
+  process.env.MEDICAL_RECORD_COLLECTION_ID || "medical_records";
+
 const client = new sdk.Client();
 
 client.setEndpoint(ENDPOINT!).setProject(PROJECT_ID!).setKey(API_KEY!);
@@ -20,4 +29,3 @@ export const tablesDB = new sdk.TablesDB(client);
 export const users = new sdk.Users(client);
 export const messaging = new sdk.Messaging(client);
 export const storage = new sdk.Storage(client);
-

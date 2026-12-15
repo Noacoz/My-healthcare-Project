@@ -1,75 +1,63 @@
-# CarePulse access model and current data boundary
+# CarePulse access model and schema operations
 
-This document records the current application behavior and the explicit boundary between code deployment and live Appwrite schema changes.
+The existing Appwrite Cloud project, database, patient table, appointments table, OTP-attempts table and patient-documents bucket remain the system of record. Deployment does not create, delete or mutate Appwrite resources.
 
-## Existing Appwrite resources (preserve these IDs)
+## Authentication and role boundaries
 
-The existing production project remains the source of truth:
+- Patients use the existing email OTP flow and the HTTP-only cp-patient-session cookie. Accounts labelled admin or doctor are rejected by the patient guard.
+- Administrators use email/password sign-in and must have the Appwrite admin label. They receive the cp-session cookie.
+- Doctors use /doctor/login and must have the doctor label plus an active row in the doctor registry linked to the same immutable Appwrite user ID. They receive cp-doctor-session.
+- Logout revokes and clears all three role cookies.
+- Server actions use the privileged Appwrite client. Every clinical read/write therefore checks role, patient ownership, and/or assignment on the server. Do not expose the API key to browser code.
 
-- Endpoint: \`https://fra.cloud.appwrite.io/v1\`
-- Database: \`carepulse\`
-- Existing tables: \`patients\`, \`appointments\`, and \`otp_attempts\`
-- Existing storage bucket: \`patient-documents\`
+The existing tables were inspected with row security disabled and no table permissions. This application keeps direct browser access out of those tables. New clinical tables are provisioned with row security enabled and no table-level client permissions.
 
-The application continues to use the existing TablesDB resources. No project, database, table, bucket, row, or patient record is created, deleted, or migrated by the application build.
+## Current application capabilities
 
-## Authentication roles
+Patient portal:
+- Own registration profile and appointment list.
+- Reschedule and cancel own future pending/scheduled appointments.
+- View own signed consultation history, prescription metadata and medical-document metadata.
+- Upload PDF/JPG/PNG documents to the existing private, encrypted, antivirus-enabled patient-documents bucket.
+- Download a document only after a server-side ownership check.
 
-### Patient
+Doctor portal:
+- Separate Appwrite doctor-role sign-in.
+- Appointment schedule based on doctor registry ID, not a display name.
+- Signed consultation notes, patient-visible consultation history, prescriptions and medical-record uploads for appointments assigned to the authenticated doctor.
+- Upload a document for a patient only through an appointment assigned to that doctor.
 
-- Uses the existing email one-time-password flow.
-- Receives an HTTP-only \`cp-patient-session\` cookie.
-- An account with the \`admin\` or \`doctor\` label is rejected by the patient OTP flow and by the patient server-side guard.
-- Patient data actions derive the user ID from the Appwrite session. They do not trust a user ID supplied by a browser form.
+Administrator portal:
+- Appointment operations and status counts.
+- Patient contact directory with no full medical history or ID document fields.
+- Link an existing email-verified Appwrite account to a doctor profile; activate/deactivate that doctor's role.
+- Limited operational report, clearly marked where counts are based on a sample.
 
-### Administrator
+## Schema prerequisites
 
-- Uses email/password sign-in.
-- The Appwrite account must have the \`admin\` label.
-- Receives an HTTP-only \`cp-session\` cookie.
-- A session created for an account without the required label is revoked rather than left active.
+The doctor registry migration is scripts/provision-doctor-registry.mjs. It prepares the protected doctor registry, the optional patients.primaryDoctorId and appointments.doctorId fields, and the doctor/appointment lookup indexes. It does not create doctor accounts or backfill existing appointments.
 
-### Doctor
+The clinical workflow migration is scripts/provision-clinical-workflows.mjs. It prepares:
+- consultations for immutable, signed clinical notes and addenda;
+- prescriptions for medication, dosage, frequency, duration, quantity, refills and status;
+- medical_records for document metadata linked to files in the existing bucket;
+- lookup indexes for patient ownership, doctor assignment and appointment history;
+- additive completed and no_show values in the existing appointment status enum.
 
-- Uses the separate \`/doctor/login\` page and email/password sign-in.
-- The Appwrite account must have the \`doctor\` label and must not have the \`admin\` label.
-- Receives an HTTP-only \`cp-doctor-session\` cookie.
-- Doctor appointment access requires a protected row in the doctor registry whose immutable \`userId\` equals the authenticated Appwrite account ID.
-- Assigned appointments are queried by the doctor registry row ID in the appointment \`doctorId\` column. A display name is never used as an authorization key.
+Both migrations are explicit manual commands. Before running either against production, verify the target project/database, make and verify a restorable backup, and review the generated schema plan. The application build and Vercel deployment never execute these scripts.
 
-Doctor label assignment and doctor profile provisioning are administrative steps. Do not grant the label or create a profile for an unverified person. The production application does not yet provide a complete doctor invitation/staff provisioning UI.
+PowerShell commands from the repository root:
+- npm run appwrite:provision-doctors
+- npm run appwrite:provision-clinical
 
-## Current portal capabilities
+The scripts read the existing .env.local values, do not print the API key, and do not create patient, doctor, appointment, consultation or prescription rows. The doctor registry must be provisioned before the clinical migration. Doctor profiles and appointment doctorId assignments are administrative data-entry/backfill tasks and are never guessed from names.
 
-- Patient portal: own profile summary, own appointment list, appointment rescheduling and cancellation while the appointment is still in the future and pending/scheduled.
-- Doctor portal: appointment schedule only after the doctor profile and appointment doctor-ID migration are installed. Until then, it displays a setup-required state.
-- Admin portal: existing appointment management and status counts remain in place.
+## Clinical-data handling
 
-Clinical notes, encounter completion, prescriptions, medical-record uploads, doctor availability management, staff provisioning, and patient messaging are not represented as working features yet. They require dedicated protected tables and reviewed write workflows. They must not be simulated with browser state or written into unrelated patient/appointment fields.
+Consultation notes, prescriptions and medical-record metadata are stored in separate protected tables. No clinical information is placed in browser local storage. File downloads are proxied through a server route that checks patient ownership, verified doctor assignment, or administrator role before using the server SDK to retrieve the file. Records are not exposed as public storage URLs.
 
-## Doctor registry schema migration (prepared, not executed)
+Only PDF, JPEG and PNG uploads up to 10 MB are accepted; file signatures are checked in addition to the declared MIME type. Uploads roll back the stored file if the metadata row cannot be created.
 
-The idempotent script \`scripts/provision-doctor-registry.mjs\` prepares the next step:
+## Verification boundary
 
-- Creates the configured doctor registry table if absent, with row security enabled and no client permissions.
-- Adds an optional \`doctorId\` column to the existing \`appointments\` table if absent.
-- Adds indexes for patient appointment lookup, doctor schedule lookup, doctor account mapping, and admin appointment status counts.
-- Does not create doctor accounts, assign doctor labels, insert doctor profiles, or rewrite existing appointments.
-
-Run it only after reviewing the live project and making a restorable Appwrite backup:
-
-\`\`\`powershell
-npm run appwrite:provision-doctors
-\`\`\`
-
-The script reads the existing \`.env.local\`; never paste or print the API key. It does not output the secret. After the structure is ready, an administrator must create doctor registry rows with verified Appwrite user IDs. Existing appointments are not auto-assigned because name-based backfilling could assign a patient's records to the wrong clinician.
-
-## Important existing-schema security condition
-
-The current live TablesDB snapshot showed the three existing tables with row security disabled and no explicit table permissions. Server actions therefore use the privileged API key and must enforce role and ownership checks on every read and write. The API key must remain server-only and must never be exposed through a \`NEXT_PUBLIC_\` variable.
-
-Before enabling clinical records or prescriptions, provision dedicated tables, use immutable doctor and patient IDs, review table/row permissions, and add audit trails. The application deployment does not perform those live schema changes.
-
-## Verification
-
-The GitHub Actions workflow runs lint, TypeScript checking, and a Next.js build using non-secret placeholder Appwrite values. It does not connect to or modify production Appwrite data. A passing build is static/build verification, not proof that OTP delivery, sessions, Appwrite queries, or real user workflows have been exercised.
+GitHub Actions runs migration syntax checks, ESLint, TypeScript and a production build using placeholder Appwrite values. These checks do not connect to production Appwrite or prove live OTP delivery and user journeys. Do not describe the application as clinically production-ready until the Appwrite migrations, role provisioning, access tests with synthetic accounts, backup/restore checks and real workflow tests have been completed.

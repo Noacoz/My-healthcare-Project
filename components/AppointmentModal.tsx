@@ -22,8 +22,10 @@ export const AppointmentModal = ({
   type,
   title,
   description,
+  doctors,
 }: {
   appointment: Appointment;
+  doctors?: Array<{ name: string; image: string; specialty?: string; department?: string }>;
   type: "schedule" | "cancel";
   title: string;
   description: string;
@@ -50,6 +52,7 @@ export const AppointmentModal = ({
         <AppointmentForm
           type={type}
           appointment={appointment}
+          doctors={doctors}
           setOpen={setOpen}
         />
       </DialogContent>

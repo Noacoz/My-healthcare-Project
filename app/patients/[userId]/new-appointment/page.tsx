@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { AppointmentForm } from "@/components/forms/AppointmentForm";
+import { getAvailableDoctors } from "@/lib/actions/doctor-directory.actions";
 import { getPatient } from "@/lib/actions/patient.actions";
 import { requirePatient } from "@/lib/auth";
 
@@ -14,6 +15,8 @@ const Appointment = async ({ params: { userId } }: SearchParamProps) => {
   const patient = await getPatient();
 
   if (!patient) redirect("/patients/" + user.$id + "/register");
+
+  const doctorDirectory = await getAvailableDoctors();
 
   return (
     <div className="flex h-screen max-h-screen">
@@ -34,7 +37,17 @@ const Appointment = async ({ params: { userId } }: SearchParamProps) => {
             ← Back to patient dashboard
           </Link>
 
-          <AppointmentForm userId={user.$id} type="create" />
+          {doctorDirectory.ready && doctorDirectory.doctors.length > 0 ? (
+            <AppointmentForm
+              userId={user.$id}
+              type="create"
+              doctors={doctorDirectory.doctors}
+            />
+          ) : (
+            <p role="status" className="mb-6 rounded-lg border border-amber-900/70 bg-amber-950/30 p-4 text-sm leading-6 text-amber-100/80">
+              {doctorDirectory.reason || "No active doctors are currently accepting bookings."}
+            </p>
+          )}
 
           <p className="copyright mt-10 py-12">© {new Date().getFullYear()} CarePulse</p>
         </div>
