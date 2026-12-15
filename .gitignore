@@ -44,3 +44,5 @@ FORENSIC_PRODUCTION_AUDIT.txt
 build.log
 
 .appwrite-fix-backup/
+
+.appwrite-fix-audit/
