@@ -46,7 +46,7 @@ export async function assertDoctorAvailability(
   const requestedEnd =
     requestedStart + durationMinutes * 60 * 1000;
 
-  const windows = availability.rows as Array<{
+  const windows = availability.rows as unknown as Array<{
     $id: string;
     startAt: string | Date;
     endAt: string | Date;

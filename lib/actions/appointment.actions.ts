@@ -36,6 +36,29 @@ function tableConfig(tableId: string | undefined) {
   };
 }
 
+function getPatientRowId(appointment: unknown): string | undefined {
+  if (!appointment || typeof appointment !== "object") {
+    return undefined;
+  }
+
+  const relation = (appointment as { patient?: unknown }).patient;
+
+  if (typeof relation === "string") {
+    return relation;
+  }
+
+  if (
+    relation &&
+    typeof relation === "object" &&
+    "$id" in relation &&
+    typeof (relation as { $id?: unknown }).$id === "string"
+  ) {
+    return (relation as { $id: string }).$id;
+  }
+
+  return undefined;
+}
+
 const createSchema = z.object({
   primaryPhysician: z.string().trim().min(2).max(255),
   schedule: z.coerce.date(),

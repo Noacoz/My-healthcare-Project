@@ -162,7 +162,7 @@ export const AppointmentForm = ({
           schedule,
           reason: values.reason!,
           note: values.note,
-          serviceId: values.serviceId || undefined,
+          serviceId: "serviceId" in values ? values.serviceId || undefined : undefined,
         });
 
         if (!created?.$id) {
@@ -190,7 +190,7 @@ export const AppointmentForm = ({
                     values.schedule instanceof Date
                       ? values.schedule
                       : new Date(values.schedule),
-                  serviceId: values.serviceId || undefined,
+                  serviceId: "serviceId" in values ? values.serviceId || undefined : undefined,
                 },
               })
             : await updateAppointment({
@@ -320,7 +320,7 @@ export const AppointmentForm = ({
               </section>
             )}
 
-            {type !== "cancel" && services && services.length > 0 && (
+            {services && services.length > 0 && (
               <CustomFormField
                 fieldType={FormFieldType.SELECT}
                 control={form.control}
