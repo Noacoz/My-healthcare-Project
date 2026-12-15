@@ -900,9 +900,7 @@ export async function getMedicalRecordForDownload(recordId: string) {
     try {
       const doctor = await getDoctorContext();
 
-      if (record.doctorId === doctor.doctorId) {
-        allowed = true;
-      } else if (typeof record.appointmentId === "string" && record.appointmentId) {
+      if (typeof record.appointmentId === "string" && record.appointmentId) {
         const appointment = await tablesDB.getRow({
           databaseId: DATABASE_ID!,
           tableId: APPOINTMENT_COLLECTION_ID!,
@@ -917,7 +915,8 @@ export async function getMedicalRecordForDownload(recordId: string) {
         allowed =
           appointment.doctorId === doctor.doctorId &&
           appointment.userId === patient.userId &&
-          ["scheduled", "completed"].includes(String(appointment.status));
+          ["scheduled", "completed"].includes(String(appointment.status)) &&
+          (!record.doctorId || record.doctorId === doctor.doctorId);
       }
     } catch {
       allowed = false;
