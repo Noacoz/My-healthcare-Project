@@ -105,6 +105,7 @@ export async function findActiveDoctor(name: string) {
     return {
       registryAvailable: false as const,
       doctorId: undefined,
+      doctorUserId: undefined,
       isValid: Doctors.some((doctor) => doctor.name === name),
     };
   }
@@ -117,7 +118,7 @@ export async function findActiveDoctor(name: string) {
         Query.equal("name", [name]),
         Query.equal("isActive", [true]),
         Query.limit(2),
-        Query.select(["$id", "name", "isActive"]),
+        Query.select(["$id", "userId", "name", "isActive"]),
       ],
     });
 
@@ -129,6 +130,9 @@ export async function findActiveDoctor(name: string) {
       registryAvailable: true as const,
       doctorId: result.rows[0]?.$id
         ? String(result.rows[0].$id)
+        : undefined,
+      doctorUserId: result.rows[0]?.userId
+        ? String(result.rows[0].userId)
         : undefined,
       isValid: result.rows.length === 1,
     };

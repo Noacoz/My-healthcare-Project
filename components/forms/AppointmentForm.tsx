@@ -3,7 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { Dispatch, SetStateAction, useState } from "react";
+import { Dispatch, SetStateAction, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
@@ -13,6 +13,7 @@ import {
   createAppointment,
   updateAppointment,
 } from "@/lib/actions/appointment.actions";
+import { getDoctorBookableAvailability } from "@/lib/actions/availability.actions";
 import { getAppointmentSchema } from "@/lib/validation";
 import { Appointment } from "@/types/appwrite.types";
 
@@ -29,18 +30,28 @@ type DoctorOption = {
   department?: string;
 };
 
+type ServiceOption = {
+  id: string;
+  name: string;
+  description?: string;
+  durationMinutes: number;
+  departmentName?: string;
+};
+
 export const AppointmentForm = ({
   userId,
   type = "create",
   appointment,
   setOpen,
   doctors,
+  services,
 }: {
   userId?: string;
   type: "create" | "schedule" | "cancel";
   appointment?: Appointment;
   setOpen?: Dispatch<SetStateAction<boolean>>;
   doctors?: DoctorOption[];
+  services?: ServiceOption[];
 }) => {
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
@@ -58,8 +69,75 @@ export const AppointmentForm = ({
         : new Date(Date.now()),
       reason: appointment?.reason || "",
       note: appointment?.note || "",
+      serviceId: appointment?.serviceId || "",
       cancellationReason: appointment?.cancellationReason || "",
     },
+  });
+
+  const selectedDoctorName = form.watch("primaryPhysician");
+  const selectedServiceId = form.watch("serviceId");
+  const selectedDurationMinutes =
+    services?.find((service) => service.id === selectedServiceId)?.durationMinutes || 30;
+  const [availability, setAvailability] = useState<{
+    ready: boolean;
+    windows: Array<{ $id: string; startAt: string; endAt: string }>;
+    reason?: string;
+  }>({
+    ready: false,
+    windows: [],
+    reason: "Select a doctor to view published availability.",
+  });
+
+  useEffect(() => {
+    if (type !== "create" || !selectedDoctorName) {
+      setAvailability({
+        ready: false,
+        windows: [],
+        reason: "Select a doctor to view published availability.",
+      });
+      return;
+    }
+
+    let active = true;
+
+    getDoctorBookableAvailability(selectedDoctorName)
+      .then((result) => {
+        if (active) {
+          setAvailability({
+            ready: result.ready,
+            windows: result.windows as Array<{
+              $id: string;
+              startAt: string;
+              endAt: string;
+            }>,
+            reason: result.reason,
+          });
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setAvailability({
+            ready: false,
+            windows: [],
+            reason: "Doctor availability could not be retrieved.",
+          });
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [type, selectedDoctorName]);
+
+  const bookableWindows = availability.windows.filter((window) => {
+    const startAt = new Date(String(window.startAt)).getTime();
+    const endAt = new Date(String(window.endAt)).getTime();
+
+    return (
+      Number.isFinite(startAt) &&
+      Number.isFinite(endAt) &&
+      endAt - startAt >= selectedDurationMinutes * 60 * 1000
+    );
   });
 
   const onSubmit = async (
@@ -84,6 +162,7 @@ export const AppointmentForm = ({
           schedule,
           reason: values.reason!,
           note: values.note,
+          serviceId: values.serviceId || undefined,
         });
 
         if (!created?.$id) {
@@ -111,6 +190,7 @@ export const AppointmentForm = ({
                     values.schedule instanceof Date
                       ? values.schedule
                       : new Date(values.schedule),
+                  serviceId: values.serviceId || undefined,
                 },
               })
             : await updateAppointment({
@@ -128,8 +208,15 @@ export const AppointmentForm = ({
       }
     } catch (error) {
       console.error("Appointment form submission failed:", error);
+      const safeMessages = [
+        "The selected time is outside the doctor's published availability.",
+        "That time conflicts with another appointment. Choose another time.",
+        "The selected clinic service is no longer available.",
+      ];
       setSubmitError(
-        "We could not complete this appointment request. Please try again."
+        error instanceof Error && safeMessages.includes(error.message)
+          ? error.message
+          : "We could not complete this appointment request. Please try again."
       );
     } finally {
       setIsLoading(false);
@@ -185,6 +272,74 @@ export const AppointmentForm = ({
                 </SelectItem>
               ))}
             </CustomFormField>
+
+            {type === "create" && selectedDoctorName && (
+              <section className="rounded-xl border border-dark-500 bg-dark-300 p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <h3 className="text-sm font-semibold">Published availability</h3>
+                  {availability.ready && (
+                    <span className="text-xs text-dark-600">
+                      {bookableWindows.length} matching windows
+                    </span>
+                  )}
+                </div>
+                {!availability.ready ? (
+                  <p className="mt-2 text-xs leading-5 text-dark-700">
+                    {availability.reason || "Availability is being loaded. The clinic may confirm your requested time manually."}
+                  </p>
+                ) : bookableWindows.length === 0 ? (
+                  <p className="mt-2 text-xs leading-5 text-dark-700">
+                    This doctor has no future windows published yet. Please select another doctor or contact the clinic.
+                  </p>
+                ) : (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {bookableWindows.map((window) => (
+                      <button
+                        key={window.$id}
+                        type="button"
+                        onClick={() => form.setValue(
+                          "schedule",
+                          new Date(String(window.startAt)),
+                          { shouldDirty: true, shouldValidate: true }
+                        )}
+                        className="rounded-lg border border-dark-500 px-3 py-2 text-left text-xs text-dark-700 transition hover:border-green-500 hover:text-white"
+                      >
+                        <span className="block font-semibold text-white">
+                          {new Date(String(window.startAt)).toLocaleDateString()}
+                        </span>
+                        <span className="mt-1 block">
+                          {new Date(String(window.startAt)).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                          {" – "}
+                          {new Date(String(window.endAt)).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                        </span>
+                        <span className="mt-1 block text-green-300">Use window start</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
+
+            {type !== "cancel" && services && services.length > 0 && (
+              <CustomFormField
+                fieldType={FormFieldType.SELECT}
+                control={form.control}
+                name="serviceId"
+                label="Service"
+                placeholder="Select a clinic service"
+              >
+                {services.map((service) => (
+                  <SelectItem key={service.id} value={service.id}>
+                    <div className="flex flex-col">
+                      <span>{service.name}</span>
+                      <span className="text-xs text-dark-600">
+                        {service.departmentName || "Clinic"} · {service.durationMinutes} min
+                      </span>
+                    </div>
+                  </SelectItem>
+                ))}
+              </CustomFormField>
+            )}
 
             <CustomFormField
               fieldType={FormFieldType.DATE_PICKER}

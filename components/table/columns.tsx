@@ -18,8 +18,17 @@ type DoctorOption = {
   department?: string;
 };
 
+type ServiceOption = {
+  id: string;
+  name: string;
+  description?: string;
+  durationMinutes: number;
+  departmentName?: string;
+};
+
 export const createAppointmentColumns = (
-  doctors: DoctorOption[] = Doctors
+  doctors: DoctorOption[] = Doctors,
+  services: ServiceOption[] = []
 ): ColumnDef<Appointment>[] => [
   {
     header: "#",
@@ -102,6 +111,7 @@ export const createAppointmentColumns = (
             <AppointmentModal
               appointment={appointment}
               doctors={doctors}
+              services={services}
               type="schedule"
               title="Schedule Appointment"
               description="Please confirm the appointment details."
@@ -109,6 +119,7 @@ export const createAppointmentColumns = (
             <AppointmentModal
               appointment={appointment}
               doctors={doctors}
+              services={services}
               type="cancel"
               title="Cancel Appointment"
               description="Are you sure you want to cancel this appointment?"

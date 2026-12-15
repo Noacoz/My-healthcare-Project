@@ -1,11 +1,15 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { DoctorAvailabilityManager } from "@/components/doctor/DoctorAvailabilityManager";
 import { DoctorEncounterForms } from "@/components/doctor/DoctorEncounterForms";
 import { DoctorOutcomeControls } from "@/components/doctor/DoctorOutcomeControls";
 import { LogoutButton } from "@/components/LogoutButton";
+import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 import { StatusBadge } from "@/components/StatusBadge";
+import { getDoctorAvailability } from "@/lib/actions/availability.actions";
 import { getDoctorClinicalData } from "@/lib/actions/clinical.actions";
+import { getMyNotifications } from "@/lib/actions/notification.actions";
 import { getDoctorPortalData } from "@/lib/actions/portal.actions";
 import { requireDoctor } from "@/lib/auth";
 import { formatDateTime } from "@/lib/utils";
@@ -79,6 +83,20 @@ export default async function DoctorDashboard() {
           </p>
         </section>
 
+        <NotificationCenter
+          ready={notifications.ready}
+          items={notifications.items as Array<{
+            $id: string;
+            title: string;
+            message: string;
+            type: string;
+            isRead: boolean;
+            $createdAt: string;
+          }>}
+          unreadCount={notifications.unreadCount}
+          reason={notifications.reason}
+        />
+
         <section className="grid gap-4 sm:grid-cols-3 xl:grid-cols-5">
           <article className="rounded-2xl border border-dark-400 bg-dark-200 p-5">
             <p className="text-sm text-dark-700">Assigned appointments</p>
@@ -108,6 +126,18 @@ export default async function DoctorDashboard() {
             <p className="mt-2 text-sm leading-6 text-amber-100/80">{clinicalData.reason}</p>
           </section>
         )}
+
+        <DoctorAvailabilityManager
+          ready={availability.ready}
+          windows={availability.windows as Array<{
+            $id: string;
+            startAt: string | Date;
+            endAt: string | Date;
+            status: "available" | "unavailable" | "cancelled";
+            note?: string;
+          }>}
+          reason={availability.reason}
+        />
 
         <section className="rounded-2xl border border-dark-400 bg-dark-200 p-5 md:p-6">
           <div className="mb-6">

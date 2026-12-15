@@ -11,7 +11,40 @@ import {
   DATABASE_ID,
   tablesDB,
 } from "@/lib/appwrite.config";
-import { PATIENT_SESSION_COOKIE } from "@/lib/auth";
+import {
+  DOCTOR_SESSION_COOKIE,
+  PATIENT_SESSION_COOKIE,
+  SESSION_COOKIE,
+} from "@/lib/auth";
+
+async function clearOtherRoleSessions() {
+  const cookieNames = [
+    SESSION_COOKIE,
+    PATIENT_SESSION_COOKIE,
+    DOCTOR_SESSION_COOKIE,
+  ];
+
+  await Promise.all(
+    cookieNames.map(async (cookieName) => {
+      const secret = cookies().get(cookieName)?.value;
+
+      if (secret) {
+        try {
+          const sessionClient = new Client()
+            .setEndpoint(ENDPOINT!)
+            .setProject(PROJECT_ID!)
+            .setSession(secret);
+
+          await new Account(sessionClient).deleteSession("current");
+        } catch {
+          // Expired sessions are still cleared from the browser.
+        }
+      }
+
+      cookies().delete(cookieName);
+    })
+  );
+}
 
 const createPublicClient = () =>
   new Client()
@@ -241,6 +274,8 @@ export async function verifyPatientOtp({
         Date.now() + 8 * 60 * 60 * 1000
       )
     );
+
+    await clearOtherRoleSessions();
 
     cookies().set(PATIENT_SESSION_COOKIE, session.secret, {
       httpOnly: true,

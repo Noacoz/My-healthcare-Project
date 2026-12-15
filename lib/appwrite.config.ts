@@ -19,6 +19,11 @@ export const PRESCRIPTION_COLLECTION_ID =
   process.env.PRESCRIPTION_COLLECTION_ID || "prescriptions";
 export const MEDICAL_RECORD_COLLECTION_ID =
   process.env.MEDICAL_RECORD_COLLECTION_ID || "medical_records";
+export const NOTIFICATION_COLLECTION_ID = "notifications";
+export const AUDIT_LOG_COLLECTION_ID = "audit_logs";
+export const AVAILABILITY_COLLECTION_ID = "doctor_availability";
+export const DEPARTMENT_COLLECTION_ID = "departments";
+export const SERVICE_COLLECTION_ID = "services";
 
 const client = new sdk.Client();
 

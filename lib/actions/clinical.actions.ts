@@ -18,6 +18,10 @@ import {
   tablesDB,
 } from "@/lib/appwrite.config";
 import { requireAdmin, requireDoctor, requirePatient } from "@/lib/auth";
+import {
+  createCarePulseAuditEvent,
+  createCarePulseNotification,
+} from "@/lib/server/operations";
 import { parseStringify } from "@/lib/utils";
 
 const clinicalNoteSchema = z.object({
@@ -155,6 +159,25 @@ async function getAppointmentContextForDoctor(
   return { appointment, patient, doctor };
 }
 
+function getPatientRowIdFromAppointment(
+  appointment: Record<string, unknown>
+) {
+  const relation = appointment.patient;
+
+  if (typeof relation === "string") return relation;
+
+  if (
+    relation &&
+    typeof relation === "object" &&
+    "$id" in relation &&
+    typeof (relation as { $id?: unknown }).$id === "string"
+  ) {
+    return (relation as { $id: string }).$id;
+  }
+
+  return undefined;
+}
+
 function getErrorCode(error: unknown) {
   return error && typeof error === "object"
     ? (error as { code?: number }).code
@@ -209,6 +232,39 @@ export async function setDoctorAppointmentOutcome(
       rowId: appointmentId,
       data: { status: outcome },
     });
+
+    await Promise.all([
+      createCarePulseNotification({
+        recipientUserId: String(appointment.userId),
+        recipientRole: "patient",
+        type: outcome === "completed"
+          ? "appointment_completed"
+          : "appointment_no_show",
+        title: outcome === "completed"
+          ? "Appointment completed"
+          : "Appointment marked no-show",
+        message: outcome === "completed"
+          ? "Your clinician has marked your appointment as completed."
+          : "Your appointment has been marked as a no-show. Contact the clinic if you need help.",
+        resourceType: "appointment",
+        resourceId: String(updated.$id),
+      }),
+      createCarePulseAuditEvent({
+        actorUserId: doctor.userId,
+        actorRole: "doctor",
+        action: outcome === "completed"
+          ? "appointment.completed"
+          : "appointment.no_show",
+        resourceType: "appointment",
+        resourceId: String(updated.$id),
+        patientId: getPatientRowIdFromAppointment(
+          appointment as Record<string, unknown>
+        ),
+        summary: outcome === "completed"
+          ? "Doctor marked appointment completed."
+          : "Doctor marked appointment no-show.",
+      }),
+    ]);
 
     revalidatePath("/doctor");
     revalidatePath("/admin");
@@ -313,6 +369,29 @@ export async function createClinicalNote(input: unknown) {
       },
     });
 
+    await Promise.all([
+      createCarePulseNotification({
+        recipientUserId: String(context.patient.userId),
+        recipientRole: "patient",
+        type: "consultation_signed",
+        title: "Consultation note available",
+        message: "Your clinician has added a signed consultation note to your care record.",
+        resourceType: "consultation",
+        resourceId: String(row.$id),
+      }),
+      createCarePulseAuditEvent({
+        actorUserId: context.doctor.userId,
+        actorRole: "doctor",
+        action: status === "amended"
+          ? "consultation.amended"
+          : "consultation.signed",
+        resourceType: "consultation",
+        resourceId: String(row.$id),
+        patientId: String(context.patient.$id),
+        summary: "Doctor saved a signed consultation entry.",
+      }),
+    ]);
+
     revalidatePath("/doctor");
     revalidatePath(
       "/patients/" + String(context.appointment.userId) + "/dashboard"
@@ -393,6 +472,27 @@ export async function createPrescription(input: unknown) {
         prescribedAt: new Date().toISOString(),
       },
     });
+
+    await Promise.all([
+      createCarePulseNotification({
+        recipientUserId: String(context.patient.userId),
+        recipientRole: "patient",
+        type: "prescription_issued",
+        title: "New prescription issued",
+        message: "Your clinician has issued a prescription. Review it in your patient portal.",
+        resourceType: "prescription",
+        resourceId: String(row.$id),
+      }),
+      createCarePulseAuditEvent({
+        actorUserId: context.doctor.userId,
+        actorRole: "doctor",
+        action: "prescription.issued",
+        resourceType: "prescription",
+        resourceId: String(row.$id),
+        patientId: String(context.patient.$id),
+        summary: "Doctor issued a prescription.",
+      }),
+    ]);
 
     revalidatePath("/doctor");
     revalidatePath(
@@ -812,6 +912,31 @@ export async function uploadMedicalRecord(formData: FormData) {
         fileSize: file.size,
       },
     });
+
+    await Promise.all([
+      ...(uploadedByRole === "doctor"
+        ? [createCarePulseNotification({
+            recipientUserId: patientUserId,
+            recipientRole: "patient",
+            type: "medical_record_uploaded",
+            title: "New medical document",
+            message: "Your care team has added a medical document to your patient portal.",
+            resourceType: "medical_record",
+            resourceId: String(row.$id),
+          })]
+        : []),
+      createCarePulseAuditEvent({
+        actorUserId: uploadedByUserId,
+        actorRole: uploadedByRole,
+        action: "medical_record.uploaded",
+        resourceType: "medical_record",
+        resourceId: String(row.$id),
+        patientId,
+        summary: uploadedByRole === "doctor"
+          ? "Doctor uploaded a medical document."
+          : "Patient uploaded a medical document.",
+      }),
+    ]);
 
     revalidatePath("/doctor");
     revalidatePath("/patients/" + patientUserId + "/dashboard");

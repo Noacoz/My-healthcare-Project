@@ -5,12 +5,19 @@ import { ID, Query } from "node-appwrite";
 import { z } from "zod";
 
 import { requireAdmin, requirePatient } from "@/lib/auth";
+import { assertDoctorAvailability } from "@/lib/doctor-availability";
 import { findActiveDoctor } from "@/lib/doctor-directory";
+import {
+  createCarePulseAuditEvent,
+  createCarePulseNotification,
+} from "@/lib/server/operations";
 
 import {
   APPOINTMENT_COLLECTION_ID,
   DATABASE_ID,
+  DEPARTMENT_COLLECTION_ID,
   PATIENT_COLLECTION_ID,
+  SERVICE_COLLECTION_ID,
   messaging,
   tablesDB,
 } from "../appwrite.config";
@@ -34,16 +41,53 @@ const createSchema = z.object({
   schedule: z.coerce.date(),
   reason: z.string().trim().min(2).max(500),
   note: z.string().trim().max(2000).optional(),
+  serviceId: z.string().trim().max(36).optional(),
 }).strict();
 
 const scheduleSchema = z.object({
   primaryPhysician: z.string().trim().min(2).max(255),
   schedule: z.coerce.date(),
+  serviceId: z.string().trim().max(36).optional(),
 }).strict();
 
 const cancelSchema = z.object({
   cancellationReason: z.string().trim().min(2).max(500),
 }).strict();
+
+async function resolveAppointmentService(serviceId?: string) {
+  if (!serviceId) {
+    return { serviceId: undefined, durationMinutes: 30 };
+  }
+
+  if (!DATABASE_ID || !SERVICE_COLLECTION_ID || !DEPARTMENT_COLLECTION_ID) {
+    throw new Error("INVALID_SERVICE");
+  }
+
+  const service = await tablesDB.getRow({
+    databaseId: DATABASE_ID,
+    tableId: SERVICE_COLLECTION_ID,
+    rowId: serviceId,
+  });
+
+  if (service.isActive !== true) {
+    throw new Error("INVALID_SERVICE");
+  }
+
+  const department = await tablesDB.getRow({
+    databaseId: DATABASE_ID,
+    tableId: DEPARTMENT_COLLECTION_ID,
+    rowId: String(service.departmentId),
+  });
+
+  if (department.isActive !== true) {
+    throw new Error("INVALID_SERVICE");
+  }
+
+  return {
+    serviceId: String(service.$id),
+    durationMinutes: Number(service.durationMinutes) || 30,
+  };
+}
 
 async function sendAppointmentSms(userId: string, content: string) {
   try {
@@ -97,6 +141,16 @@ export const createAppointment = async (input: CreateAppointmentParams) => {
       throw new Error("DOCTOR_PROFILE_NOT_FOUND");
     }
 
+    const service = await resolveAppointmentService(values.serviceId);
+
+    if (doctorAssignment.doctorId) {
+      await assertDoctorAvailability(
+        doctorAssignment.doctorId,
+        values.schedule,
+        service.durationMinutes
+      );
+    }
+
     const data = {
       userId: account.$id,
       patient: patient.$id,
@@ -104,6 +158,8 @@ export const createAppointment = async (input: CreateAppointmentParams) => {
       schedule: values.schedule.toISOString(),
       reason: values.reason,
       status: "pending",
+      durationMinutes: service.durationMinutes,
+      ...(service.serviceId ? { serviceId: service.serviceId } : {}),
       ...(doctorAssignment.doctorId
         ? { doctorId: doctorAssignment.doctorId }
         : {}),
@@ -116,6 +172,38 @@ export const createAppointment = async (input: CreateAppointmentParams) => {
       data,
     });
 
+    await Promise.all([
+      createCarePulseNotification({
+        recipientUserId: account.$id,
+        recipientRole: "patient",
+        type: "appointment_created",
+        title: "Appointment request received",
+        message: "Your appointment request has been received and is awaiting confirmation.",
+        resourceType: "appointment",
+        resourceId: String(created.$id),
+      }),
+      ...(doctorAssignment.doctorUserId
+        ? [createCarePulseNotification({
+            recipientUserId: doctorAssignment.doctorUserId,
+            recipientRole: "doctor",
+            type: "appointment_created",
+            title: "New appointment request",
+            message: "A new appointment request has been assigned to your schedule.",
+            resourceType: "appointment",
+            resourceId: String(created.$id),
+          })]
+        : []),
+      createCarePulseAuditEvent({
+        actorUserId: account.$id,
+        actorRole: "patient",
+        action: "appointment.requested",
+        resourceType: "appointment",
+        resourceId: String(created.$id),
+        patientId: String(patient.$id),
+        summary: "Patient submitted an appointment request.",
+      }),
+    ]);
+
     revalidatePath("/admin");
     return parseStringify(created);
   } catch (error: unknown) {
@@ -126,6 +214,18 @@ export const createAppointment = async (input: CreateAppointmentParams) => {
       type: appwriteError?.type,
       reason: error instanceof Error ? error.message : "UNKNOWN",
     });
+
+    if (error instanceof Error && error.message === "DOCTOR_NOT_AVAILABLE") {
+      throw new Error("The selected time is outside the doctor's published availability.");
+    }
+
+    if (error instanceof Error && error.message === "DOCTOR_TIME_CONFLICT") {
+      throw new Error("That time conflicts with another appointment. Choose another time.");
+    }
+
+    if (error instanceof Error && error.message === "INVALID_SERVICE") {
+      throw new Error("The selected clinic service is no longer available.");
+    }
 
     throw new Error("We could not create your appointment. Please try again.");
   }
@@ -232,7 +332,7 @@ export const getRecentAppointmentList = async () => {
 // The recipient is read from the stored appointment, never from the browser.
 export const updateAppointment = async (input: UpdateAppointmentParams) => {
   try {
-    await requireAdmin();
+    const administrator = await requireAdmin();
 
     if (
       !input ||
@@ -253,8 +353,12 @@ export const updateAppointment = async (input: UpdateAppointmentParams) => {
       throw new Error("INVALID_STATUS_TRANSITION");
     }
 
-    let data: Record<string, string>;
+    let data: Record<string, unknown>;
     let smsMessage: string;
+    let notificationType:
+      | "appointment_scheduled"
+      | "appointment_cancelled";
+    let doctorRecipient = "";
 
     if (input.type === "schedule") {
       const values = scheduleSchema.parse(input.appointment);
@@ -271,10 +375,29 @@ export const updateAppointment = async (input: UpdateAppointmentParams) => {
         throw new Error("DOCTOR_PROFILE_NOT_FOUND");
       }
 
+      const service = await resolveAppointmentService(
+        values.serviceId ||
+          (typeof existing.serviceId === "string" ? existing.serviceId : undefined)
+      );
+
+      if (doctorAssignment.doctorId) {
+        await assertDoctorAvailability(
+          doctorAssignment.doctorId,
+          values.schedule,
+          service.durationMinutes,
+          input.appointmentId
+        );
+      }
+
+      doctorRecipient = doctorAssignment.doctorUserId || "";
+      notificationType = "appointment_scheduled";
+
       data = {
         primaryPhysician: values.primaryPhysician,
         schedule: values.schedule.toISOString(),
         status: "scheduled",
+        durationMinutes: service.durationMinutes,
+        ...(service.serviceId ? { serviceId: service.serviceId } : {}),
         ...(doctorAssignment.doctorId
           ? { doctorId: doctorAssignment.doctorId }
           : {}),
@@ -286,6 +409,7 @@ export const updateAppointment = async (input: UpdateAppointmentParams) => {
     } else if (input.type === "cancel") {
       const values = cancelSchema.parse(input.appointment);
 
+      notificationType = "appointment_cancelled";
       data = {
         status: "cancelled",
         cancellationReason: values.cancellationReason,
@@ -306,12 +430,56 @@ export const updateAppointment = async (input: UpdateAppointmentParams) => {
 
     const recipient =
       typeof existing.userId === "string" ? existing.userId : "";
+    const patientId = getPatientRowId(existing);
+
+    if (recipient) {
+      await createCarePulseNotification({
+        recipientUserId: recipient,
+        recipientRole: "patient",
+        type: notificationType,
+        title: notificationType === "appointment_scheduled"
+          ? "Appointment confirmed"
+          : "Appointment cancelled",
+        message: notificationType === "appointment_scheduled"
+          ? "Your appointment has been scheduled. Check your appointment list for the updated details."
+          : "Your appointment has been cancelled. Check your appointment list for details.",
+        resourceType: "appointment",
+        resourceId: String(updated.$id),
+      });
+    }
+
+    if (doctorRecipient && notificationType === "appointment_scheduled") {
+      await createCarePulseNotification({
+        recipientUserId: doctorRecipient,
+        recipientRole: "doctor",
+        type: "appointment_scheduled",
+        title: "Appointment scheduled",
+        message: "An appointment on your schedule has been confirmed.",
+        resourceType: "appointment",
+        resourceId: String(updated.$id),
+      });
+    }
+
+    await createCarePulseAuditEvent({
+      actorUserId: administrator.$id,
+      actorRole: "admin",
+      action: notificationType === "appointment_scheduled"
+        ? "appointment.scheduled"
+        : "appointment.cancelled",
+      resourceType: "appointment",
+      resourceId: String(updated.$id),
+      patientId,
+      summary: notificationType === "appointment_scheduled"
+        ? "Administrator scheduled an appointment."
+        : "Administrator cancelled an appointment.",
+    });
 
     if (recipient && SMS_NOTIFICATIONS_ENABLED) {
       await sendAppointmentSms(recipient, smsMessage);
     }
 
     revalidatePath("/admin");
+    revalidatePath("/doctor");
     return parseStringify(updated);
   } catch (error: unknown) {
     const appwriteError = error as { code?: number; type?: string };
@@ -321,6 +489,18 @@ export const updateAppointment = async (input: UpdateAppointmentParams) => {
       type: appwriteError?.type,
       reason: error instanceof Error ? error.message : "UNKNOWN",
     });
+
+    if (error instanceof Error && error.message === "DOCTOR_NOT_AVAILABLE") {
+      throw new Error("The selected time is outside the doctor's published availability.");
+    }
+
+    if (error instanceof Error && error.message === "DOCTOR_TIME_CONFLICT") {
+      throw new Error("That time conflicts with another appointment. Choose another time.");
+    }
+
+    if (error instanceof Error && error.message === "INVALID_SERVICE") {
+      throw new Error("The selected clinic service is no longer available.");
+    }
 
     throw new Error("The appointment could not be updated.");
   }
@@ -332,7 +512,7 @@ export async function setAdminAppointmentOutcome(
   outcome: "completed" | "no_show"
 ) {
   try {
-    await requireAdmin();
+    const administrator = await requireAdmin();
 
     if (
       typeof appointmentId !== "string" ||
@@ -372,6 +552,42 @@ export async function setAdminAppointmentOutcome(
       rowId: appointmentId,
       data: { status: outcome },
     });
+
+    const recipient = String(existing.userId || "");
+    const patientId = getPatientRowId(existing);
+
+    await Promise.all([
+      ...(recipient
+        ? [createCarePulseNotification({
+            recipientUserId: recipient,
+            recipientRole: "patient",
+            type: outcome === "completed"
+              ? "appointment_completed"
+              : "appointment_no_show",
+            title: outcome === "completed"
+              ? "Appointment marked completed"
+              : "Appointment marked no-show",
+            message: outcome === "completed"
+              ? "Your appointment has been marked as completed."
+              : "Your appointment has been marked as a no-show. Contact the clinic if you need help.",
+            resourceType: "appointment",
+            resourceId: String(updated.$id),
+          })]
+        : []),
+      createCarePulseAuditEvent({
+        actorUserId: administrator.$id,
+        actorRole: "admin",
+        action: outcome === "completed"
+          ? "appointment.completed"
+          : "appointment.no_show",
+        resourceType: "appointment",
+        resourceId: String(updated.$id),
+        patientId,
+        summary: outcome === "completed"
+          ? "Administrator marked appointment completed."
+          : "Administrator marked appointment no-show.",
+      }),
+    ]);
 
     revalidatePath("/admin");
     revalidatePath("/doctor");

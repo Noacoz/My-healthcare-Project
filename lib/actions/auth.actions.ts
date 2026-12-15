@@ -48,6 +48,30 @@ function setSessionCookie(name: string, secret: string, expiresAt: string) {
   });
 }
 
+async function clearRoleSessions() {
+  const cookieNames = [
+    SESSION_COOKIE,
+    PATIENT_SESSION_COOKIE,
+    DOCTOR_SESSION_COOKIE,
+  ];
+
+  await Promise.all(
+    cookieNames.map(async (cookieName) => {
+      const secret = cookies().get(cookieName)?.value;
+
+      if (secret) {
+        try {
+          await new Account(createSessionClient(secret)).deleteSession("current");
+        } catch {
+          // Expired sessions are still cleared from the browser.
+        }
+      }
+
+      cookies().delete(cookieName);
+    })
+  );
+}
+
 async function createRoleSession(
   email: string,
   password: string,
@@ -67,7 +91,8 @@ async function createRoleSession(
     ).get();
 
     const hasRole = account.labels.includes(role);
-    const hasConflictingRole = role === "doctor" && account.labels.includes("admin");
+    const conflictingRole = role === "admin" ? "doctor" : "admin";
+    const hasConflictingRole = account.labels.includes(conflictingRole);
 
     if (!hasRole || hasConflictingRole) {
       await new Account(createSessionClient(session.secret))
@@ -77,6 +102,7 @@ async function createRoleSession(
       return { ok: false };
     }
 
+    await clearRoleSessions();
     setSessionCookie(cookieName, session.secret, session.expire);
     return { ok: true };
   } catch (error: unknown) {

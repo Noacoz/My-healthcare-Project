@@ -1,0 +1,269 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+
+import {
+  blockDoctorAvailability,
+  cancelDoctorAvailability,
+  createDoctorAvailability,
+} from "@/lib/actions/availability.actions";
+
+type AvailabilityWindow = {
+  $id: string;
+  startAt: string | Date;
+  endAt: string | Date;
+  status: "available" | "unavailable" | "cancelled";
+  note?: string;
+};
+
+function toLocalDateTime(value: string | Date) {
+  return new Date(value).toLocaleString();
+}
+
+export function DoctorAvailabilityManager({
+  ready,
+  windows,
+  reason,
+}: {
+  ready: boolean;
+  windows: AvailabilityWindow[];
+  reason?: string;
+}) {
+  const router = useRouter();
+  const [startAt, setStartAt] = useState("");
+  const [endAt, setEndAt] = useState("");
+  const [note, setNote] = useState("");
+  const [blockStartAt, setBlockStartAt] = useState("");
+  const [blockEndAt, setBlockEndAt] = useState("");
+  const [blockNote, setBlockNote] = useState("Doctor time off");
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+
+  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setPending(true);
+    setError("");
+    setMessage("");
+
+    try {
+      const result = await createDoctorAvailability({
+        startAt: new Date(startAt),
+        endAt: new Date(endAt),
+        note,
+      });
+
+      if (!result.success) {
+        setError(result.error);
+        return;
+      }
+
+      setStartAt("");
+      setEndAt("");
+      setNote("");
+      setMessage("Availability window published.");
+      router.refresh();
+    } catch {
+      setError("Availability could not be published.");
+    } finally {
+      setPending(false);
+    }
+  };
+
+  const submitBlock = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setPending(true);
+    setError("");
+    setMessage("");
+
+    try {
+      const result = await blockDoctorAvailability({
+        startAt: new Date(blockStartAt),
+        endAt: new Date(blockEndAt),
+        note: blockNote,
+      });
+
+      if (!result.success) {
+        setError(result.error);
+        return;
+      }
+
+      setBlockStartAt("");
+      setBlockEndAt("");
+      setMessage("Time-off block saved.");
+      router.refresh();
+    } catch {
+      setError("The time-off block could not be saved.");
+    } finally {
+      setPending(false);
+    }
+  };
+
+  const cancel = async (windowId: string) => {
+    setPending(true);
+    setError("");
+    setMessage("");
+
+    try {
+      const result = await cancelDoctorAvailability(windowId);
+
+      if (!result.success) {
+        setError(result.error);
+        return;
+      }
+
+      setMessage("Availability window cancelled.");
+      router.refresh();
+    } catch {
+      setError("Availability could not be cancelled.");
+    } finally {
+      setPending(false);
+    }
+  };
+
+  return (
+    <section className="space-y-5 rounded-2xl border border-dark-400 bg-dark-200 p-5 md:p-6">
+      <div>
+        <h2 className="text-xl font-semibold">Availability</h2>
+        <p className="mt-1 text-sm leading-6 text-dark-700">
+          Publish future appointment windows. Patient bookings must fit within an available window and cannot overlap another active appointment.
+        </p>
+      </div>
+
+      {!ready ? (
+        <p role="status" className="rounded-xl border border-amber-900/70 bg-amber-950/30 p-4 text-sm leading-6 text-amber-100/80">
+          {reason || "Availability is waiting for the Appwrite operations migration."}
+        </p>
+      ) : (
+        <>
+          <form onSubmit={submit} className="grid gap-4 rounded-xl border border-dark-400 bg-dark-300 p-4 md:grid-cols-2">
+            <label className="space-y-2 text-sm text-dark-700">
+              <span>Available from</span>
+              <input
+                type="datetime-local"
+                required
+                value={startAt}
+                onChange={(event) => setStartAt(event.target.value)}
+                className="shad-input w-full rounded-lg border p-3"
+              />
+            </label>
+            <label className="space-y-2 text-sm text-dark-700">
+              <span>Available until</span>
+              <input
+                type="datetime-local"
+                required
+                value={endAt}
+                onChange={(event) => setEndAt(event.target.value)}
+                className="shad-input w-full rounded-lg border p-3"
+              />
+            </label>
+            <label className="space-y-2 text-sm text-dark-700 md:col-span-2">
+              <span>Note (optional)</span>
+              <input
+                maxLength={250}
+                value={note}
+                onChange={(event) => setNote(event.target.value)}
+                className="shad-input w-full rounded-lg border p-3"
+                placeholder="e.g. Outpatient clinic"
+              />
+            </label>
+            <div className="md:col-span-2">
+              <button
+                type="submit"
+                disabled={pending}
+                className="rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+              >
+                {pending ? "Saving..." : "Publish availability"}
+              </button>
+            </div>
+          </form>
+
+          <form onSubmit={submitBlock} className="grid gap-4 rounded-xl border border-orange-900/60 bg-orange-950/10 p-4 md:grid-cols-2">
+            <div className="md:col-span-2">
+              <h3 className="font-semibold text-orange-200">Block time off</h3>
+              <p className="mt-1 text-sm text-dark-700">
+                Prevent new bookings during leave or other unavailable periods. Existing appointments must be rescheduled first.
+              </p>
+            </div>
+            <label className="space-y-2 text-sm text-dark-700">
+              <span>Block from</span>
+              <input
+                type="datetime-local"
+                required
+                value={blockStartAt}
+                onChange={(event) => setBlockStartAt(event.target.value)}
+                className="shad-input w-full rounded-lg border p-3"
+              />
+            </label>
+            <label className="space-y-2 text-sm text-dark-700">
+              <span>Block until</span>
+              <input
+                type="datetime-local"
+                required
+                value={blockEndAt}
+                onChange={(event) => setBlockEndAt(event.target.value)}
+                className="shad-input w-full rounded-lg border p-3"
+              />
+            </label>
+            <label className="space-y-2 text-sm text-dark-700 md:col-span-2">
+              <span>Reason (optional)</span>
+              <input
+                maxLength={250}
+                value={blockNote}
+                onChange={(event) => setBlockNote(event.target.value)}
+                className="shad-input w-full rounded-lg border p-3"
+              />
+            </label>
+            <div className="md:col-span-2">
+              <button
+                type="submit"
+                disabled={pending}
+                className="rounded-lg border border-orange-800 px-4 py-2 text-sm font-semibold text-orange-200 disabled:opacity-50"
+              >
+                {pending ? "Saving..." : "Block time"}
+              </button>
+            </div>
+          </form>
+
+          <div className="space-y-3">
+            <h3 className="font-semibold">Published windows</h3>
+            {windows.length === 0 ? (
+              <p className="rounded-xl border border-dashed border-dark-500 p-5 text-center text-sm text-dark-700">
+                No availability windows have been published yet.
+              </p>
+            ) : (
+              windows.map((window) => (
+                <article key={window.$id} className="flex flex-col justify-between gap-3 rounded-xl border border-dark-400 bg-dark-300 p-4 sm:flex-row sm:items-center">
+                  <div>
+                    <p className="font-medium">
+                      {toLocalDateTime(window.startAt)} – {toLocalDateTime(window.endAt)}
+                    </p>
+                    <p className="mt-1 text-xs capitalize text-dark-600">
+                      {window.status.replaceAll("_", " ")}
+                      {window.note ? " · " + window.note : ""}
+                    </p>
+                  </div>
+                  {["available", "unavailable"].includes(window.status) &&
+                    new Date(String(window.startAt)).getTime() > Date.now() && (
+                      <button
+                        type="button"
+                        disabled={pending}
+                        onClick={() => cancel(window.$id)}
+                        className="rounded-lg border border-red-900 px-3 py-2 text-xs font-semibold text-red-300 hover:bg-red-950 disabled:opacity-50"
+                      >
+                        {window.status === "unavailable" ? "Remove time-off block" : "Cancel window"}
+                      </button>
+                    )}
+                </article>
+              ))
+            )}
+          </div>
+        </>
+      )}
+
+      {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
+      {message && <p role="status" className="text-sm text-green-400">{message}</p>}
+    </section>
+  );
+}

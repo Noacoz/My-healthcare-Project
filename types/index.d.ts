@@ -44,6 +44,7 @@ declare type CreateAppointmentParams = {
   reason: string;
   schedule: Date;
   note?: string;
+  serviceId?: string;
 };
 
 declare type UpdateAppointmentParams =
@@ -53,6 +54,7 @@ declare type UpdateAppointmentParams =
       appointment: {
         primaryPhysician: string;
         schedule: Date;
+        serviceId?: string;
       };
     }
   | {

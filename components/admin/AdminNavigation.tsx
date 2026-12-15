@@ -4,6 +4,7 @@ const links = [
   { href: "/admin", label: "Overview" },
   { href: "/admin/patients", label: "Patients" },
   { href: "/admin/doctors", label: "Doctors" },
+  { href: "/admin/services", label: "Departments & Services" },
   { href: "/admin/reports", label: "Reports" },
 ];
 

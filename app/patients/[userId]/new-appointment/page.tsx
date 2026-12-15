@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 
 import { AppointmentForm } from "@/components/forms/AppointmentForm";
 import { getAvailableDoctors } from "@/lib/actions/doctor-directory.actions";
+import { getActiveServiceCatalog } from "@/lib/actions/catalog.actions";
 import { getPatient } from "@/lib/actions/patient.actions";
 import { requirePatient } from "@/lib/auth";
 
@@ -16,7 +17,10 @@ const Appointment = async ({ params: { userId } }: SearchParamProps) => {
 
   if (!patient) redirect("/patients/" + user.$id + "/register");
 
-  const doctorDirectory = await getAvailableDoctors();
+  const [doctorDirectory, serviceCatalog] = await Promise.all([
+    getAvailableDoctors(),
+    getActiveServiceCatalog(),
+  ]);
 
   return (
     <div className="flex h-screen max-h-screen">
@@ -42,6 +46,13 @@ const Appointment = async ({ params: { userId } }: SearchParamProps) => {
               userId={user.$id}
               type="create"
               doctors={doctorDirectory.doctors}
+              services={serviceCatalog.services as Array<{
+                id: string;
+                name: string;
+                description?: string;
+                durationMinutes: number;
+                departmentName?: string;
+              }>}
             />
           ) : (
             <p role="status" className="mb-6 rounded-lg border border-amber-900/70 bg-amber-950/30 p-4 text-sm leading-6 text-amber-100/80">

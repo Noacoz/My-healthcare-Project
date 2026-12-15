@@ -3,9 +3,11 @@ import { redirect } from "next/navigation";
 
 import { LogoutButton } from "@/components/LogoutButton";
 import { MedicalRecordUploadForm } from "@/components/MedicalRecordUploadForm";
+import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 import { PatientAppointmentControls } from "@/components/PatientAppointmentControls";
 import { StatusBadge } from "@/components/StatusBadge";
 import { getPatientClinicalData } from "@/lib/actions/clinical.actions";
+import { getMyNotifications } from "@/lib/actions/notification.actions";
 import { getPatientPortalData } from "@/lib/actions/portal.actions";
 import { requirePatient } from "@/lib/auth";
 import { formatDateTime } from "@/lib/utils";
@@ -25,7 +27,10 @@ export default async function PatientDashboard({
     redirect("/patients/" + account.$id + "/register");
   }
 
-  const clinicalData = await getPatientClinicalData();
+  const [clinicalData, notifications] = await Promise.all([
+    getPatientClinicalData(),
+    getMyNotifications(),
+  ]);
   const records = clinicalData.records as Array<{
     $id: string;
     title: string;
@@ -129,6 +134,20 @@ export default async function PatientDashboard({
             </p>
           </section>
         )}
+
+        <NotificationCenter
+          ready={notifications.ready}
+          items={notifications.items as Array<{
+            $id: string;
+            title: string;
+            message: string;
+            type: string;
+            isRead: boolean;
+            $createdAt: string;
+          }>}
+          unreadCount={notifications.unreadCount}
+          reason={notifications.reason}
+        />
 
         <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           <article className="rounded-2xl border border-dark-400 bg-dark-200 p-5">

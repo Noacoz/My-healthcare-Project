@@ -50,7 +50,7 @@ export async function requireDoctor() {
 export async function requireAdmin() {
   const user = await requireUser();
 
-  if (!user.labels.includes("admin")) {
+  if (!user.labels.includes("admin") || user.labels.includes("doctor")) {
     throw new Error("FORBIDDEN");
   }
 

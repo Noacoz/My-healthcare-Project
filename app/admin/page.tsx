@@ -3,11 +3,14 @@ import Link from "next/link";
 
 import { AdminNavigation } from "@/components/admin/AdminNavigation";
 import { LogoutButton } from "@/components/LogoutButton";
+import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 import { PasskeyModal } from "@/components/PasskeyModal";
 import { StatCard } from "@/components/StatCard";
 import { createAppointmentColumns } from "@/components/table/columns";
 import { DataTable } from "@/components/table/DataTable";
 import { getRecentAppointmentList } from "@/lib/actions/appointment.actions";
+import { getAdminServiceCatalog } from "@/lib/actions/catalog.actions";
+import { getMyNotifications } from "@/lib/actions/notification.actions";
 import { requireAdmin } from "@/lib/auth";
 import { getActiveDoctorDirectory } from "@/lib/doctor-directory";
 
@@ -18,11 +21,22 @@ const AdminPage = async () => {
     return <PasskeyModal />;
   }
 
-  const [appointments, doctorDirectory] = await Promise.all([
+  const [appointments, doctorDirectory, notifications, serviceCatalog] = await Promise.all([
     getRecentAppointmentList(),
     getActiveDoctorDirectory(),
+    getMyNotifications(),
+    getAdminServiceCatalog().catch(() => null),
   ]);
-  const columns = createAppointmentColumns(doctorDirectory.doctors);
+  const columns = createAppointmentColumns(
+    doctorDirectory.doctors,
+    (serviceCatalog?.services || []) as Array<{
+      id: string;
+      name: string;
+      description?: string;
+      durationMinutes: number;
+      departmentName?: string;
+    }>
+  );
 
   return (
     <div className="mx-auto flex max-w-7xl flex-col space-y-14">
@@ -52,6 +66,19 @@ const AdminPage = async () => {
         </section>
 
         <AdminNavigation />
+        <NotificationCenter
+          ready={notifications.ready}
+          items={notifications.items as Array<{
+            $id: string;
+            title: string;
+            message: string;
+            type: string;
+            isRead: boolean;
+            $createdAt: string;
+          }>}
+          unreadCount={notifications.unreadCount}
+          reason={notifications.reason}
+        />
 
         <section className="admin-stat">
           <StatCard

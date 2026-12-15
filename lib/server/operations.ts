@@ -1,0 +1,119 @@
+import "server-only";
+
+import { ID } from "node-appwrite";
+
+import {
+  AUDIT_LOG_COLLECTION_ID,
+  DATABASE_ID,
+  NOTIFICATION_COLLECTION_ID,
+  tablesDB,
+} from "@/lib/appwrite.config";
+
+export type CarePulseRole = "patient" | "doctor" | "admin" | "system";
+export type NotificationRole = Exclude<CarePulseRole, "system">;
+export type NotificationType =
+  | "appointment_created"
+  | "appointment_scheduled"
+  | "appointment_cancelled"
+  | "appointment_completed"
+  | "appointment_no_show"
+  | "consultation_signed"
+  | "prescription_issued"
+  | "medical_record_uploaded";
+
+export type NotificationResourceType =
+  | "appointment"
+  | "consultation"
+  | "prescription"
+  | "medical_record";
+
+type NotificationInput = {
+  recipientUserId: string;
+  recipientRole: NotificationRole;
+  type: NotificationType;
+  title: string;
+  message: string;
+  resourceType: NotificationResourceType;
+  resourceId: string;
+};
+
+type AuditInput = {
+  actorUserId: string;
+  actorRole: CarePulseRole;
+  action: string;
+  resourceType: string;
+  resourceId: string;
+  patientId?: string;
+  summary?: string;
+};
+
+export async function createCarePulseNotification(input: NotificationInput) {
+  if (
+    !DATABASE_ID ||
+    !NOTIFICATION_COLLECTION_ID ||
+    !input.recipientUserId ||
+    !input.resourceId ||
+    input.title.length > 150 ||
+    input.message.length > 2000
+  ) {
+    return;
+  }
+
+  try {
+    await tablesDB.createRow({
+      databaseId: DATABASE_ID,
+      tableId: NOTIFICATION_COLLECTION_ID,
+      rowId: ID.unique(),
+      data: {
+        ...input,
+        isRead: false,
+      },
+    });
+  } catch (error: unknown) {
+    const appwriteError = error as { code?: number; type?: string };
+    console.error("CarePulse notification write failed:", {
+      code: appwriteError?.code,
+      type: appwriteError?.type,
+      notificationType: input.type,
+    });
+  }
+}
+
+export async function createCarePulseAuditEvent(input: AuditInput) {
+  if (
+    !DATABASE_ID ||
+    !AUDIT_LOG_COLLECTION_ID ||
+    !input.actorUserId ||
+    !input.resourceId ||
+    input.action.length > 100 ||
+    input.resourceType.length > 50 ||
+    (input.summary?.length || 0) > 1000
+  ) {
+    return;
+  }
+
+  try {
+    await tablesDB.createRow({
+      databaseId: DATABASE_ID,
+      tableId: AUDIT_LOG_COLLECTION_ID,
+      rowId: ID.unique(),
+      data: {
+        actorUserId: input.actorUserId,
+        actorRole: input.actorRole,
+        action: input.action,
+        resourceType: input.resourceType,
+        resourceId: input.resourceId,
+        ...(input.patientId ? { patientId: input.patientId } : {}),
+        ...(input.summary ? { summary: input.summary } : {}),
+      },
+    });
+  } catch (error: unknown) {
+    const appwriteError = error as { code?: number; type?: string };
+    console.error("CarePulse audit event write failed:", {
+      code: appwriteError?.code,
+      type: appwriteError?.type,
+      action: input.action,
+      resourceType: input.resourceType,
+    });
+  }
+}

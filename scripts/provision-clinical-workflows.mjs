@@ -27,6 +27,11 @@ const tableIds = {
   consultations: "consultations",
   prescriptions: "prescriptions",
   medicalRecords: "medical_records",
+  notifications: "notifications",
+  auditLogs: "audit_logs",
+  availability: "doctor_availability",
+  departments: "departments",
+  services: "services",
 };
 
 const client = new Client()
@@ -433,6 +438,213 @@ async function ensureClinicalColumns() {
   );
 }
 
+async function ensureAppointmentDuration() {
+  await ensureColumn(
+    appointmentsTableId,
+    "durationMinutes",
+    "integer",
+    () => tablesDB.createIntegerColumn({
+      databaseId,
+      tableId: appointmentsTableId,
+      key: "durationMinutes",
+      required: false,
+      min: 5,
+      max: 480,
+    })
+  );
+}
+
+async function ensureOperationsColumns() {
+  const n = tableIds.notifications;
+  await ensureColumn(n, "recipientUserId", "varchar", () =>
+    tablesDB.createVarcharColumn({
+      databaseId, tableId: n, key: "recipientUserId", size: 36, required: true,
+    })
+  );
+  await ensureColumn(n, "recipientRole", "enum", () =>
+    tablesDB.createEnumColumn({
+      databaseId, tableId: n, key: "recipientRole",
+      elements: ["patient", "doctor", "admin"], required: true,
+    })
+  );
+  await ensureColumn(n, "type", "enum", () =>
+    tablesDB.createEnumColumn({
+      databaseId, tableId: n, key: "type",
+      elements: [
+        "appointment_created",
+        "appointment_scheduled",
+        "appointment_cancelled",
+        "appointment_completed",
+        "appointment_no_show",
+        "consultation_signed",
+        "prescription_issued",
+        "medical_record_uploaded",
+      ],
+      required: true,
+    })
+  );
+  await ensureColumn(n, "title", "varchar", () =>
+    tablesDB.createVarcharColumn({
+      databaseId, tableId: n, key: "title", size: 150, required: true,
+    })
+  );
+  await ensureColumn(n, "message", "text", () =>
+    tablesDB.createTextColumn({
+      databaseId, tableId: n, key: "message", required: true,
+    })
+  );
+  await ensureColumn(n, "resourceType", "enum", () =>
+    tablesDB.createEnumColumn({
+      databaseId, tableId: n, key: "resourceType",
+      elements: ["appointment", "consultation", "prescription", "medical_record"],
+      required: true,
+    })
+  );
+  await ensureColumn(n, "resourceId", "varchar", () =>
+    tablesDB.createVarcharColumn({
+      databaseId, tableId: n, key: "resourceId", size: 36, required: true,
+    })
+  );
+  await ensureColumn(n, "isRead", "boolean", () =>
+    tablesDB.createBooleanColumn({
+      databaseId, tableId: n, key: "isRead", required: true,
+    })
+  );
+
+  const a = tableIds.auditLogs;
+  await ensureColumn(a, "actorUserId", "varchar", () =>
+    tablesDB.createVarcharColumn({
+      databaseId, tableId: a, key: "actorUserId", size: 36, required: true,
+    })
+  );
+  await ensureColumn(a, "actorRole", "enum", () =>
+    tablesDB.createEnumColumn({
+      databaseId, tableId: a, key: "actorRole",
+      elements: ["patient", "doctor", "admin", "system"], required: true,
+    })
+  );
+  await ensureColumn(a, "action", "varchar", () =>
+    tablesDB.createVarcharColumn({
+      databaseId, tableId: a, key: "action", size: 100, required: true,
+    })
+  );
+  await ensureColumn(a, "resourceType", "varchar", () =>
+    tablesDB.createVarcharColumn({
+      databaseId, tableId: a, key: "resourceType", size: 50, required: true,
+    })
+  );
+  await ensureColumn(a, "resourceId", "varchar", () =>
+    tablesDB.createVarcharColumn({
+      databaseId, tableId: a, key: "resourceId", size: 36, required: true,
+    })
+  );
+  await ensureColumn(a, "patientId", "varchar", () =>
+    tablesDB.createVarcharColumn({
+      databaseId, tableId: a, key: "patientId", size: 36, required: false,
+    })
+  );
+  await ensureColumn(a, "summary", "text", () =>
+    tablesDB.createTextColumn({
+      databaseId, tableId: a, key: "summary", required: false,
+    })
+  );
+
+  const v = tableIds.availability;
+  await ensureColumn(v, "doctorId", "varchar", () =>
+    tablesDB.createVarcharColumn({
+      databaseId, tableId: v, key: "doctorId", size: 36, required: true,
+    })
+  );
+  await ensureColumn(v, "createdByUserId", "varchar", () =>
+    tablesDB.createVarcharColumn({
+      databaseId, tableId: v, key: "createdByUserId", size: 36, required: true,
+    })
+  );
+  await ensureColumn(v, "startAt", "datetime", () =>
+    tablesDB.createDatetimeColumn({
+      databaseId, tableId: v, key: "startAt", required: true,
+    })
+  );
+  await ensureColumn(v, "endAt", "datetime", () =>
+    tablesDB.createDatetimeColumn({
+      databaseId, tableId: v, key: "endAt", required: true,
+    })
+  );
+  await ensureColumn(v, "status", "enum", () =>
+    tablesDB.createEnumColumn({
+      databaseId, tableId: v, key: "status",
+      elements: ["available", "unavailable", "cancelled"], required: true,
+    })
+  );
+  await ensureColumn(v, "note", "varchar", () =>
+    tablesDB.createVarcharColumn({
+      databaseId, tableId: v, key: "note", size: 250, required: false,
+    })
+  );
+
+  const d = tableIds.departments;
+  await ensureColumn(d, "name", "varchar", () =>
+    tablesDB.createVarcharColumn({
+      databaseId, tableId: d, key: "name", size: 100, required: true,
+    })
+  );
+  await ensureColumn(d, "slug", "varchar", () =>
+    tablesDB.createVarcharColumn({
+      databaseId, tableId: d, key: "slug", size: 100, required: true,
+    })
+  );
+  await ensureColumn(d, "description", "text", () =>
+    tablesDB.createTextColumn({
+      databaseId, tableId: d, key: "description", required: false,
+    })
+  );
+  await ensureColumn(d, "isActive", "boolean", () =>
+    tablesDB.createBooleanColumn({
+      databaseId, tableId: d, key: "isActive", required: true,
+    })
+  );
+
+  const s = tableIds.services;
+  await ensureColumn(s, "departmentId", "varchar", () =>
+    tablesDB.createVarcharColumn({
+      databaseId, tableId: s, key: "departmentId", size: 36, required: true,
+    })
+  );
+  await ensureColumn(s, "name", "varchar", () =>
+    tablesDB.createVarcharColumn({
+      databaseId, tableId: s, key: "name", size: 150, required: true,
+    })
+  );
+  await ensureColumn(s, "description", "text", () =>
+    tablesDB.createTextColumn({
+      databaseId, tableId: s, key: "description", required: false,
+    })
+  );
+  await ensureColumn(s, "durationMinutes", "integer", () =>
+    tablesDB.createIntegerColumn({
+      databaseId, tableId: s, key: "durationMinutes", required: true, min: 5, max: 480,
+    })
+  );
+  await ensureColumn(s, "isActive", "boolean", () =>
+    tablesDB.createBooleanColumn({
+      databaseId, tableId: s, key: "isActive", required: true,
+    })
+  );
+
+  await ensureColumn(
+    appointmentsTableId,
+    "serviceId",
+    "varchar",
+    () => tablesDB.createVarcharColumn({
+      databaseId,
+      tableId: appointmentsTableId,
+      key: "serviceId",
+      size: 36,
+      required: false,
+    })
+  );
+}
+
 async function main() {
   console.log("CarePulse clinical workflow schema migration");
   console.log("Existing database:", databaseId);
@@ -475,8 +687,15 @@ async function main() {
   await ensureProtectedTable(tableIds.consultations, "Consultations");
   await ensureProtectedTable(tableIds.prescriptions, "Prescriptions");
   await ensureProtectedTable(tableIds.medicalRecords, "Medical Records");
+  await ensureProtectedTable(tableIds.notifications, "Notifications");
+  await ensureProtectedTable(tableIds.auditLogs, "Audit Logs");
+  await ensureProtectedTable(tableIds.availability, "Doctor Availability");
+  await ensureProtectedTable(tableIds.departments, "Departments");
+  await ensureProtectedTable(tableIds.services, "Services");
 
   await ensureClinicalColumns();
+  await ensureOperationsColumns();
+  await ensureAppointmentDuration();
 
   await ensureIndex(tableIds.consultations, "doctorId_patientId_idx", "key", [
     "doctorId", "patientId",
@@ -510,6 +729,43 @@ async function main() {
   ]);
   await ensureIndex(appointmentsTableId, "doctorId_schedule_idx", "key", [
     "doctorId", "schedule",
+  ]);
+  await ensureIndex(appointmentsTableId, "doctorId_status_idx", "key", [
+    "doctorId", "status",
+  ]);
+  await ensureIndex(tableIds.notifications, "recipientUserId_idx", "key", [
+    "recipientUserId",
+  ]);
+  await ensureIndex(tableIds.notifications, "recipientUserId_isRead_idx", "key", [
+    "recipientUserId", "isRead",
+  ]);
+  await ensureIndex(tableIds.auditLogs, "actorUserId_idx", "key", [
+    "actorUserId",
+  ]);
+  await ensureIndex(tableIds.auditLogs, "patientId_idx", "key", [
+    "patientId",
+  ]);
+  await ensureIndex(tableIds.availability, "doctorId_startAt_idx", "key", [
+    "doctorId", "startAt",
+  ]);
+  await ensureIndex(tableIds.availability, "startAt_idx", "key", [
+    "startAt",
+  ]);
+  await ensureIndex(tableIds.availability, "doctorId_status_startAt_idx", "key", [
+    "doctorId", "status", "startAt",
+  ]);
+  await ensureIndex(tableIds.departments, "slug_unique", "unique", ["slug"]);
+  await ensureIndex(tableIds.departments, "isActive_idx", "key", [
+    "isActive",
+  ]);
+  await ensureIndex(tableIds.services, "departmentId_isActive_idx", "key", [
+    "departmentId", "isActive",
+  ]);
+  await ensureIndex(tableIds.services, "isActive_idx", "key", [
+    "isActive",
+  ]);
+  await ensureIndex(appointmentsTableId, "serviceId_idx", "key", [
+    "serviceId",
   ]);
 
   await ensureAppointmentOutcomes();
