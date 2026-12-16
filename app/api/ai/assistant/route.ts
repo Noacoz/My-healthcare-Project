@@ -180,6 +180,16 @@ function instructionsFor(role: AssistantRole, metrics: unknown) {
 }
 
 export async function POST(request: Request) {
+  const origin = request.headers.get("origin");
+  if (origin && origin !== new URL(request.url).origin) {
+    return Response.json({ error: "This request is not allowed." }, { status: 403 });
+  }
+
+  const contentLength = Number(request.headers.get("content-length") || 0);
+  if (contentLength > 12000) {
+    return Response.json({ error: "The message is too large." }, { status: 413 });
+  }
+
   const identity = await resolveRole();
   const body = await request.json().catch(() => null);
   const messages = validMessages(body?.messages);
