@@ -1,7 +1,7 @@
-import { PasskeyModal } from "@/components/PasskeyModal";
 import { WaitlistOperationsTable } from "@/components/appointments/WaitlistOperationsTable";
-import { requireAdmin } from "@/lib/auth";
+import { PasskeyModal } from "@/components/PasskeyModal";
 import { getAdminAppointmentWaitlist } from "@/lib/actions/waitlist.actions";
+import { requireAdmin } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
