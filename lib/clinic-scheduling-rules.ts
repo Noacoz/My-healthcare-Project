@@ -24,7 +24,21 @@ export const DEFAULT_CLINIC_RULES = {
   remindersEnabled: true,
 };
 
-export type ClinicSchedulingRules = typeof DEFAULT_CLINIC_RULES;
+export type ClinicSchedulingRules = {
+  ruleKey: string;
+  timezone: string;
+  minLeadMinutes: number;
+  maxAdvanceDays: number;
+  cancellationCutoffHours: number;
+  slotIntervalMinutes: number;
+  defaultDurationMinutes: number;
+  bufferMinutes: number;
+  maxDailyAppointments: number;
+  allowPatientCancellation: boolean;
+  allowPatientReschedule: boolean;
+  waitlistEnabled: boolean;
+  remindersEnabled: boolean;
+};
 
 export async function getClinicSchedulingRules(): Promise<ClinicSchedulingRules> {
   if (!DATABASE_ID) return DEFAULT_CLINIC_RULES;
