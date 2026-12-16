@@ -293,7 +293,7 @@ export const AppointmentForm = ({
                     </span>
                   )}
                 </div>
-                {availability.truncated && <p className="mt-2 text-xs text-amber-300">Showing the first 200 available slots. Narrow the booking period by contacting the clinic if needed.</p>}
+                {availability.truncated && <p className="mt-2 text-xs text-amber-300">The availability search reached its result limit. The earliest matching slots are shown; narrow the date range to see more options.</p>}
                 {!availability.ready ? (
                   <p className="mt-2 text-xs leading-5 text-dark-700">
                     {availability.reason || "Availability is being loaded. The clinic may confirm your requested time manually."}
