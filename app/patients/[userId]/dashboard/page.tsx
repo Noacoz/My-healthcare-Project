@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { LogoutButton } from "@/components/LogoutButton";
+import { DashboardAnalytics } from "@/components/dashboard/DashboardAnalytics";
 import { MedicalRecordUploadForm } from "@/components/MedicalRecordUploadForm";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 import { PatientAppointmentControls } from "@/components/PatientAppointmentControls";
@@ -13,6 +14,7 @@ import { getMyNotifications } from "@/lib/actions/notification.actions";
 import { getPatientPortalData } from "@/lib/actions/portal.actions";
 import { requirePatient } from "@/lib/auth";
 import { formatDateTime } from "@/lib/utils";
+import { appointmentStatusFromRows, monthlyRecordChartData } from "@/lib/dashboard-analytics";
 
 export const dynamic = "force-dynamic";
 
@@ -83,6 +85,9 @@ export default async function PatientDashboard({
       appointment.status !== "cancelled"
     );
   }).length;
+
+  const statusChart = appointmentStatusFromRows(appointments);
+  const appointmentTrend = monthlyRecordChartData(appointments, "schedule");
 
   const activeCount = appointments.filter((appointment) => {
     return appointment.status === "pending" || appointment.status === "scheduled";
@@ -170,6 +175,18 @@ export default async function PatientDashboard({
             <p className="mt-2 text-xs text-dark-700">Pending and scheduled requests</p>
           </article>
         </section>
+
+        {data.ready && (
+          <DashboardAnalytics
+            title="Your care activity"
+            description="A private overview of your appointment outcomes and recent visit activity."
+            statusData={statusChart}
+            trendTitle="Your appointments by month"
+            trendData={appointmentTrend}
+            statusNote="Based only on appointments associated with your signed-in patient account."
+            trendNote="Shows up to the latest 50 appointments available in your patient portal."
+          />
+        )}
 
         <section className="grid gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(280px,0.8fr)]">
           <div id="appointments" className="rounded-2xl border border-dark-400 bg-dark-200 p-5 md:p-6">
