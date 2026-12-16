@@ -46,6 +46,9 @@ jobs:
           node --check scripts/provision-appointment-negotiation.mjs
           node --check scripts/provision-operations-suite.mjs
 
+      - name: Test scheduling and timezone edge cases
+        run: npm run test:unit
+
       - name: Run ESLint
         run: npm run lint
 
