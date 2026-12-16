@@ -15,13 +15,13 @@ export function AppointmentOutcomeControls({
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-  const [canRecordOutcome, setCanRecordOutcome] = useState(false);
+  const [eligibleSchedule, setEligibleSchedule] = useState<string | null>(null);
 
   useEffect(() => {
+    const scheduleKey = String(schedule);
     const scheduledAt = new Date(schedule).getTime();
 
     if (!Number.isFinite(scheduledAt)) {
-      setCanRecordOutcome(false);
       return;
     }
 
@@ -31,7 +31,7 @@ export function AppointmentOutcomeControls({
       const remaining = scheduledAt - Date.now();
 
       if (remaining <= 0) {
-        setCanRecordOutcome(true);
+        setEligibleSchedule(scheduleKey);
         return;
       }
 
@@ -41,7 +41,10 @@ export function AppointmentOutcomeControls({
       );
     };
 
-    updateAvailability();
+    timeoutId = window.setTimeout(
+      updateAvailability,
+      Math.max(0, Math.min(scheduledAt - Date.now(), 2_147_483_647))
+    );
 
     return () => {
       if (timeoutId !== undefined) {
@@ -50,7 +53,7 @@ export function AppointmentOutcomeControls({
     };
   }, [schedule]);
 
-  if (!canRecordOutcome) {
+  if (eligibleSchedule !== String(schedule)) {
     return null;
   }
 

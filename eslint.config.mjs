@@ -1,5 +1,5 @@
-import nextCoreWebVitals from "eslint-config-next/core-web-vitals";
 import { defineConfig, globalIgnores } from "eslint/config";
+import nextCoreWebVitals from "eslint-config-next/core-web-vitals";
 import nextTypeScript from "eslint-config-next/typescript";
 import prettier from "eslint-config-prettier/flat";
 import importX from "eslint-plugin-import-x";
@@ -36,7 +36,7 @@ const eslintConfig = defineConfig([
     files: [
       "app/admin/reports/page.tsx",
       "app/doctor/page.tsx",
-      "app/patients/[userId]/dashboard/page.tsx",
+      "app/patients/**/dashboard/page.tsx",
     ],
     rules: {
       // These are request-scoped Server Components, not client render functions.
