@@ -36,7 +36,7 @@ export default async function PatientAppointmentsPage({ params }: SearchParamPro
       {data.appointmentsTruncated && <p role="status" className="rounded-lg border border-amber-800 bg-amber-950/20 p-3 text-sm text-amber-100">Your portal is showing the latest 500 appointments. Contact the clinic if you need an older record not shown here.</p>}
       <AppointmentCalendar appointments={rows} heading="Your appointment calendar" timezone={rules.timezone} />
       <PatientAppointmentTimeline appointments={rows} timezone={rules.timezone} />
-      <PatientWaitlistPanel entries={waitlist.entries as Array<{ $id: string; status: string; primaryPhysician: string; preferredStartAt: string | Date; preferredEndAt: string | Date; offeredSchedule?: string | Date | null; offerExpiresAt?: string | Date | null }>} cancelledAppointmentIds={rows.filter(row => row.status === "cancelled").map(row => row.$id)} ready={waitlist.ready} timezone={rules.timezone} enabled={rules.waitlistEnabled} />
+      <PatientWaitlistPanel entries={waitlist.entries as Array<{ $id: string; status: string; primaryPhysician: string; preferredStartAt: string | Date; preferredEndAt: string | Date; offeredSchedule?: string | Date | null; offerExpiresAt?: string | Date | null }>} cancelledAppointmentIds={waitlist.cancelledAppointmentIds} ready={waitlist.ready} timezone={rules.timezone} enabled={rules.waitlistEnabled} />
       <section className="space-y-4">
         {rows.length === 0 ? <div className="rounded-2xl border border-dashed border-dark-500 p-10 text-center"><h2 className="font-semibold">No appointments yet</h2><p className="mt-2 text-sm text-dark-700">Your booking requests and confirmed visits will appear here.</p></div> :
           rows.map(row => {
