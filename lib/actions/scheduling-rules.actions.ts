@@ -74,8 +74,8 @@ export async function getClinicSchedulingRulesForAdmin() {
   await requireAdmin();
   if (!DATABASE_ID) return { ready: false as const, rules: DEFAULT_CLINIC_RULES, reason: "Clinic database is not configured." };
   try {
-    const row = await tablesDB.getRow({ databaseId: DATABASE_ID, tableId, rowId: "default" });
-    return { ready: true as const, rules: { ...DEFAULT_CLINIC_RULES, ...row } };
+    await tablesDB.getRow({ databaseId: DATABASE_ID, tableId, rowId: "default" });
+    return { ready: true as const, rules: await getClinicSchedulingRules() };
   } catch (error) {
     const appwriteError = error as { code?: number };
     if (appwriteError?.code === 404) return { ready: false as const, rules: DEFAULT_CLINIC_RULES, reason: "Scheduling rules have not been provisioned. Run the operations schema migration before saving." };
