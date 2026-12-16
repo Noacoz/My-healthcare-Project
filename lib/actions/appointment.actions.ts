@@ -382,6 +382,23 @@ export const getRecentAppointmentList = async () => {
   }
 };
 
+export async function getAdminAppointmentCalendar() {
+  await requireAdmin();
+  const result = await tablesDB.listRows({
+    ...tableConfig(APPOINTMENT_COLLECTION_ID),
+    queries: [
+      Query.orderAsc("schedule"),
+      Query.limit(500),
+      Query.select(["$id", "$createdAt", "userId", "doctorId", "schedule", "status", "primaryPhysician", "durationMinutes", "reason", "rescheduleStatus", "proposedSchedule", "rescheduleReason", "patient.$id", "patient.name"]),
+    ],
+  });
+  return parseStringify({
+    appointments: result.rows,
+    total: result.total,
+    truncated: result.total > result.rows.length,
+  });
+}
+
 // Only administrators can schedule or cancel appointments.
 // The recipient is read from the stored appointment, never from the browser.
 export const updateAppointment = async (input: UpdateAppointmentParams) => {
