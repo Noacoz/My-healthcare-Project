@@ -120,7 +120,6 @@ export async function GET(request: Request) {
 
   try {
     const rules = await getClinicSchedulingRules();
-    if (!rules.remindersEnabled) return NextResponse.json({ success: true, disabled: true, sent: 0 });
     const now = new Date();
     const expiredOffers = await tablesDB.listRows({
       databaseId: DATABASE_ID,
@@ -137,6 +136,8 @@ export async function GET(request: Request) {
       });
       await offerWaitlistForCancelledSlot(String(offer.offeredAppointmentId || "")).catch(() => false);
     }
+    if (!rules.remindersEnabled) return NextResponse.json({ success: true, disabled: true, waitlistOffersExpired: expiredOffers.rows.length, sent: 0 });
+
     const appointments = await tablesDB.listRows({
       databaseId: DATABASE_ID,
       tableId: APPOINTMENT_COLLECTION_ID,
