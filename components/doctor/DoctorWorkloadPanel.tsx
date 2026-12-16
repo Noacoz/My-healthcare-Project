@@ -25,7 +25,6 @@ export function DoctorWorkloadPanel({
   timezone?: string;
   dailyCap?: number;
 }) {
-  const todayKey = dateKey(new Date(), timezone);
   const days = useMemo(() => {
     const today = clinicToday(timezone);
     return Array.from({ length: 7 }, (_, index) => {
@@ -43,7 +42,7 @@ export function DoctorWorkloadPanel({
       }, 0);
       return { date, items, minutes };
     });
-  }, [appointments, timezone, todayKey]);
+  }, [appointments, timezone]);
 
   const active = appointments.filter(item => ["pending", "scheduled"].includes(item.status));
   const pending = active.filter(item => item.status === "pending").length;
@@ -70,7 +69,7 @@ export function DoctorWorkloadPanel({
           </div>;
         })}
       </div>
-      <p className="border-t border-dark-400 pt-3 text-[11px] leading-5 text-dark-600">Duration uses each appointment's saved duration; records without a valid duration are estimated at 30 minutes. Pending requests are included because they occupy potential capacity. The dashboard uses the latest 100 appointment records returned for this doctor.</p>
+      <p className="border-t border-dark-400 pt-3 text-[11px] leading-5 text-dark-600">Duration uses each appointment&apos;s saved duration; records without a valid duration are estimated at 30 minutes. Pending requests are included because they occupy potential capacity. The dashboard uses the latest 100 appointment records returned for this doctor.</p>
     </section>
   );
 }
