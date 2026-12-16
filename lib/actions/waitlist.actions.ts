@@ -32,7 +32,7 @@ export async function joinAppointmentWaitlist(input: unknown) {
   if (!parsed.success) return { success: false as const, error: "Choose a valid preferred date range." };
   const rules = await getClinicSchedulingRules();
   if (!rules.waitlistEnabled) return { success: false as const, error: "The clinic waitlist is currently disabled." };
-  if (!DATABASE_ID || !APPOINTMENT_COLLECTION_ID || !PATIENT_COLLECTION_ID) return { success: false as const, error: "Waitlist storage is not configured." };
+  if (!DATABASE_ID || !APPOINTMENT_COLLECTION_ID || !PATIENT_COLLECTION_ID || !DOCTOR_COLLECTION_ID) return { success: false as const, error: "Waitlist storage is not configured." };
 
   const { appointmentId, preferredStartAt, preferredEndAt } = parsed.data;
   if (preferredStartAt.getTime() <= Date.now() || preferredEndAt.getTime() <= preferredStartAt.getTime() || preferredEndAt.getTime() - preferredStartAt.getTime() > 90 * 24 * 60 * 60 * 1000) {
