@@ -1,7 +1,7 @@
 import { AdminAppointmentsTable } from "@/components/admin/AdminAppointmentsTable";
 import { AppointmentCalendar } from "@/components/appointments/AppointmentCalendar";
 import { PasskeyModal } from "@/components/PasskeyModal";
-import { getRecentAppointmentList } from "@/lib/actions/appointment.actions";
+import { getAdminAppointmentCalendar, getRecentAppointmentList } from "@/lib/actions/appointment.actions";
 import { getAdminServiceCatalog } from "@/lib/actions/catalog.actions";
 import { requireAdmin } from "@/lib/auth";
 import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
@@ -17,14 +17,15 @@ export default async function AdminAppointmentsPage() {
     return <PasskeyModal />;
   }
 
-  const [appointments, directory, catalog, rules] = await Promise.all([
+  const [appointments, calendar, directory, catalog, rules] = await Promise.all([
     getRecentAppointmentList(),
+    getAdminAppointmentCalendar(),
     getActiveDoctorDirectory(),
     getAdminServiceCatalog().catch(() => null),
     getClinicSchedulingRules(),
   ]);
 
-  const negotiationRows = appointments.documents as unknown as Array<{
+  const negotiationRows = calendar.appointments as unknown as Array<{
     $id: string;
     schedule: string | Date;
     primaryPhysician: string;
@@ -44,7 +45,8 @@ export default async function AdminAppointmentsPage() {
           Review new requests, confirm bookings, resolve schedule changes and monitor cancellations. Doctors handle their own appointment acceptance and proposed times; administrators retain clinic-wide oversight.
         </p>
       </header>
-      <AppointmentCalendar appointments={appointments.documents as unknown as Array<{ $id: string; schedule: string | Date; status: string; primaryPhysician: string; patient?: { name?: string } | string | null }>} heading="Clinic appointment calendar" timezone={rules.timezone} />
+      <AppointmentCalendar appointments={calendar.appointments as unknown as Array<{ $id: string; schedule: string | Date; status: string; primaryPhysician: string; patient?: { name?: string } | string | null; rescheduleStatus?: string | null }>} heading="Clinic appointment calendar" timezone={rules.timezone} />
+      {calendar.truncated && <p role="status" className="rounded-lg border border-amber-800 bg-amber-950/20 p-3 text-sm text-amber-100">The calendar is showing the first 500 appointments. Use date filters or archive older records to keep the operational view responsive.</p>}
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <article className="rounded-2xl border border-dark-400 bg-dark-200 p-5"><p className="text-sm text-dark-700">Pending requests</p><p className="mt-3 text-3xl font-bold tabular-nums">{appointments.pendingCount}</p></article>
         <article className="rounded-2xl border border-dark-400 bg-dark-200 p-5"><p className="text-sm text-dark-700">Confirmed</p><p className="mt-3 text-3xl font-bold tabular-nums">{appointments.scheduledCount}</p></article>
