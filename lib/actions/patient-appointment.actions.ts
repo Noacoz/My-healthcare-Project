@@ -87,14 +87,6 @@ async function getAssignedDoctorUserId(doctorId: unknown) {
   }
 }
 
-function getAppointmentDuration(appointment: Record<string, unknown>) {
-  const duration = Number(appointment.durationMinutes);
-
-  return Number.isInteger(duration) && duration >= 5 && duration <= 480
-    ? duration
-    : 30;
-}
-
 export async function updatePatientAppointment(
   input: PatientAppointmentUpdate
 ) {
