@@ -46,7 +46,13 @@ jobs:
           node --check scripts/provision-appointment-negotiation.mjs
           node --check scripts/provision-operations-suite.mjs
 
-      - name: Test scheduling and timezone edge cases
+      - name: Validate Cloudflare scheduler source and configuration
+        run: |
+          node --check scheduler/cloudflare/src/index.mjs
+          node --check scheduler/cloudflare/test/worker.test.mjs
+          node -e "const c = JSON.parse(require('node:fs').readFileSync('scheduler/cloudflare/wrangler.jsonc', 'utf8')); if (c.triggers?.crons?.length !== 1 || c.triggers.crons[0] !== '*/15 * * * *') process.exit(1); if (c.main !== 'src/index.mjs') process.exit(1);"
+
+      - name: Test scheduling, timezone and reminder dispatcher edge cases
         run: npm run test:unit
 
       - name: Run ESLint
