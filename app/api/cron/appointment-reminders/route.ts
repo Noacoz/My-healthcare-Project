@@ -131,7 +131,7 @@ async function runReminders() {
     databaseId: DATABASE_ID,
     tableId: REMINDERS_TABLE,
     queries: [
-      Query.equal("status", ["pending", "failed"]),
+      Query.equal("status", ["pending", "failed", "processing"]),
       Query.lessThanEqual("scheduledFor", now.toISOString()),
       Query.limit(100),
     ],
@@ -141,7 +141,7 @@ async function runReminders() {
   let failed = 0;
   let skipped = 0;
   for (const reminder of due.rows) {
-    const attempts = Number(reminder.attempts) || 0;
+    if (reminder.status === "processing" && reminder.lockedUntil && new Date(String(reminder.lockedUntil)).getTime() > Date.now()) continue;\n    const attempts = Number(reminder.attempts) || 0;
     if (attempts >= 3) {
       await tablesDB.updateRow({ databaseId: DATABASE_ID, tableId: REMINDERS_TABLE, rowId: reminder.$id, data: { status: "skipped", lastError: "Maximum delivery attempts reached." } });
       skipped += 1;
