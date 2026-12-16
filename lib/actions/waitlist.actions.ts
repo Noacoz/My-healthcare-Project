@@ -44,13 +44,21 @@ export async function joinAppointmentWaitlist(input: unknown) {
     if (appointment.userId !== account.$id || appointment.status !== "cancelled" || typeof appointment.doctorId !== "string") {
       return { success: false as const, error: "Only your cancelled appointment with an assigned doctor can be added to the waitlist." };
     }
+    const cancelledSchedule = new Date(String(appointment.schedule));
+    if (!Number.isFinite(cancelledSchedule.getTime()) || cancelledSchedule.getTime() <= Date.now()) {
+      return { success: false as const, error: "The cancelled appointment time has already passed. Choose a future appointment to join its waitlist." };
+    }
+    const doctor = await tablesDB.getRow({ databaseId: DATABASE_ID, tableId: DOCTOR_COLLECTION_ID!, rowId: appointment.doctorId });
+    if (doctor.isActive !== true) {
+      return { success: false as const, error: "The doctor is no longer active. Contact the clinic to find another provider." };
+    }
     const existing = await tablesDB.listRows({
       databaseId: DATABASE_ID,
       tableId: WAITLIST_TABLE,
       queries: [Query.equal("userId", [account.$id]), Query.equal("doctorId", [appointment.doctorId]), Query.equal("status", ["waiting", "offered"]), Query.limit(20)],
     });
     if (existing.rows.some(row => row.status === "waiting" || row.status === "offered")) {
-      return { success: false as const, error: "You already have an active waitlist request for this doctor. Update or cancel that request first." };
+      return { success: false as const, error: "You already have an active waitlist request for this doctor. Cancel that request before joining again." };
     }
 
     const patientRows = await tablesDB.listRows({
@@ -70,7 +78,7 @@ export async function joinAppointmentWaitlist(input: unknown) {
         doctorId: appointment.doctorId,
         primaryPhysician: String(appointment.primaryPhysician),
         serviceId: typeof appointment.serviceId === "string" ? appointment.serviceId : "",
-        durationMinutes: Number(appointment.durationMinutes) || 30,
+        durationMinutes: Number.isInteger(Number(appointment.durationMinutes)) && Number(appointment.durationMinutes) >= 5 && Number(appointment.durationMinutes) <= 480 ? Number(appointment.durationMinutes) : 30,
         preferredStartAt: preferredStartAt.toISOString(),
         preferredEndAt: preferredEndAt.toISOString(),
         reason: parsed.data.reason || "",
