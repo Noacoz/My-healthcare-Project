@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 
 import { saveClinicSchedulingRules } from "@/lib/actions/scheduling-rules.actions";
 import type { ClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
