@@ -132,6 +132,9 @@ export const AppointmentForm = ({
   }, [type, selectedDoctorName, selectedDurationMinutes]);
 
   const bookableWindows = availability.windows;
+  const selectedBookableSlot = selectedSchedule instanceof Date
+    ? bookableWindows.find(slot => new Date(slot.startAt).getTime() === selectedSchedule.getTime())
+    : undefined;
 
   const onSubmit = async (
     values: z.infer<typeof AppointmentFormValidation>
@@ -277,10 +280,11 @@ export const AppointmentForm = ({
                   <h3 className="text-sm font-semibold">Available appointment slots ({timezone})</h3>
                   {availability.ready && (
                     <span className="text-xs text-dark-600">
-                      {bookableWindows.length} matching windows
+                      {bookableWindows.length} available slots
                     </span>
                   )}
                 </div>
+                {availability.truncated && <p className="mt-2 text-xs text-amber-300">Showing the first 200 available slots. Narrow the booking period by contacting the clinic if needed.</p>}
                 {!availability.ready ? (
                   <p className="mt-2 text-xs leading-5 text-dark-700">
                     {availability.reason || "Availability is being loaded. The clinic may confirm your requested time manually."}
@@ -343,8 +347,8 @@ export const AppointmentForm = ({
               <div className="rounded-xl border border-dark-500 bg-dark-300 p-4">
                 <p className="text-xs font-semibold uppercase tracking-wide text-dark-600">Selected appointment time · {timezone}</p>
                 <p className="mt-2 text-sm font-semibold text-white">
-                  {selectedSchedule instanceof Date && Number.isFinite(selectedSchedule.getTime())
-                    ? formatInTimeZone(selectedSchedule, timezone, { weekday: "long", month: "long", day: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit" })
+                  {selectedBookableSlot
+                    ? formatInTimeZone(selectedBookableSlot.startAt, timezone, { weekday: "long", month: "long", day: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit" })
                     : "Choose an available slot above."}
                 </p>
               </div>
