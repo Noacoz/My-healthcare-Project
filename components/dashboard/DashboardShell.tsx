@@ -55,8 +55,12 @@ function SidebarLinks({ items, pathname, role }: {
             ? item.href === "/doctor" && pathname === "/doctor"
             : pathname === targetPath;
         const Icon = item.icon;
+        const href =
+          role === "patient" && item.href.startsWith("#")
+            ? `${pathname}${item.href}`
+            : item.href;
         return (
-          <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined}
+          <Link key={item.href} href={href} aria-current={active ? "page" : undefined}
             className={active ? "cp-nav-link cp-nav-link-active" : "cp-nav-link"}>
             <Icon aria-hidden="true" size={18} strokeWidth={1.8} />
             <span>{item.label}</span>
