@@ -22,6 +22,7 @@ export async function offerWaitlistForCancelledSlot(appointmentId: string) {
     new Date(String(a.createdAt)).getTime() - new Date(String(b.createdAt)).getTime()
   );
   const rules = await getClinicSchedulingRules();
+  if (schedule.getTime() <= Date.now() + rules.minLeadMinutes * 60_000) return false;
   const slotDate = schedule.toLocaleDateString("en-CA", { timeZone: rules.timezone });
   const candidate = candidates.find(entry => {
     if (entry.doctorId && entry.doctorId !== appointment.doctorId) return false;
@@ -29,14 +30,17 @@ export async function offerWaitlistForCancelledSlot(appointmentId: string) {
     const start = new Date(String(entry.preferredStart));
     const end = new Date(String(entry.preferredEnd));
     if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime())) return false;
+    const duration = Number(entry.durationMinutes) >= 5 && Number(entry.durationMinutes) <= 480 ? Number(entry.durationMinutes) : 30;
+    const slotEnd = schedule.getTime() + duration * 60_000;
     if (entry.flexibility === "same_day") {
-      return start.toLocaleDateString("en-CA", { timeZone: rules.timezone }) === slotDate;
+      return start.toLocaleDateString("en-CA", { timeZone: rules.timezone }) === slotDate &&
+        slotEnd.toLocaleDateString("en-CA", { timeZone: rules.timezone }) === slotDate;
     }
     if (entry.flexibility === "same_week") {
       const diff = Math.abs(schedule.getTime() - start.getTime());
-      return diff <= 7 * 24 * 60 * 60_000;
+      return diff <= 7 * 24 * 60 * 60_000 && schedule.getTime() >= start.getTime() && slotEnd <= end.getTime();
     }
-    return start.getTime() <= schedule.getTime() && end.getTime() >= schedule.getTime();
+    return start.getTime() <= schedule.getTime() && end.getTime() >= slotEnd;
   });
   if (!candidate) return false;
 
@@ -65,4 +69,22 @@ export async function offerWaitlistForCancelledSlot(appointmentId: string) {
     resourceId: appointmentId,
   });
   return Boolean(updated.$id);
+}
+
+export async function offerExistingCancelledSlots() {
+  if (!DATABASE_ID || !APPOINTMENT_COLLECTION_ID) return 0;
+  const result = await tablesDB.listRows({
+    databaseId: DATABASE_ID,
+    tableId: APPOINTMENT_COLLECTION_ID,
+    queries: [Query.equal("status", ["cancelled"]), Query.limit(500)],
+  });
+  const slots = [...result.rows].sort((a,b) =>
+    new Date(String(a.schedule)).getTime() - new Date(String(b.schedule)).getTime()
+  );
+  let offers = 0;
+  for (const slot of slots) {
+    if (new Date(String(slot.schedule)).getTime() <= Date.now()) continue;
+    if (await offerWaitlistForCancelledSlot(String(slot.$id))) offers += 1;
+  }
+  return offers;
 }
