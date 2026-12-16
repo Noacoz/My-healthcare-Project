@@ -106,9 +106,19 @@ async function resolveAppointmentService(serviceId?: string) {
     throw new Error("INVALID_SERVICE");
   }
 
+  const durationMinutes = Number(service.durationMinutes);
+
+  if (
+    !Number.isInteger(durationMinutes) ||
+    durationMinutes < 5 ||
+    durationMinutes > 480
+  ) {
+    throw new Error("INVALID_SERVICE");
+  }
+
   return {
     serviceId: String(service.$id),
-    durationMinutes: Number(service.durationMinutes) || 30,
+    durationMinutes,
   };
 }
 
