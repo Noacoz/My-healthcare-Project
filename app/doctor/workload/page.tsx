@@ -27,9 +27,10 @@ export default async function DoctorWorkloadPage() {
     .filter(row => Number.isFinite(row.at.getTime()));
   const dateKey = (date: Date) => date.toLocaleDateString("en-CA", { timeZone: clinicRules.timezone });
   const todayKey = dateKey(now);
+  const weekEndKey = dateKey(weekEnd);
   const active = valid.filter(row => ["pending", "scheduled"].includes(row.status));
   const today = active.filter(row => dateKey(row.at) === todayKey);
-  const nextWeek = active.filter(row => row.at >= tomorrow && row.at < weekEnd);
+  const nextWeek = active.filter(row => dateKey(row.at) > todayKey && dateKey(row.at) <= weekEndKey);
   const cancelled = (data.appointments as unknown as Array<{ status: string }>).filter(row => row.status === "cancelled").length;
   const duration = (row: typeof active[number]) => Number.isInteger(row.durationMinutes) && Number(row.durationMinutes) >= 5 && Number(row.durationMinutes) <= 480 ? Number(row.durationMinutes)  : clinicRules.defaultDurationMinutes;
   const bookedMinutes = today.reduce((sum, row) => sum + duration(row), 0);
