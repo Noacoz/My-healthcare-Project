@@ -32,7 +32,7 @@ async function listValidationRows(tableId: string, filters: string[]): Promise<V
     });
     rows.push(...page.rows);
     total = page.total;
-    if (rows.length >= total) return rows;
+    if (rows.length >= total) return rows as unknown as ValidationRow[];
     if (page.rows.length < 500) break;
   }
   if (rows.length < total) throw new Error("APPOINTMENT_VALIDATION_LIMIT_EXCEEDED");
