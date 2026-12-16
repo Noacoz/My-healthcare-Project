@@ -68,7 +68,7 @@ export default async function PatientDashboard({
     prescribedAt: string;
   }>;
 
-  const appointments = data.appointments as Array<{
+  const appointments = data.appointments as unknown as Array<{
     $id: string;
     schedule: string | Date;
     status: Status;
@@ -150,7 +150,7 @@ export default async function PatientDashboard({
             $createdAt: string;
           }>}
           unreadCount={notifications.unreadCount}
-          reason={notifications.reason}
+          reason={notifications.ready ? undefined : notifications.reason}
         />
 
         <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -234,7 +234,7 @@ export default async function PatientDashboard({
 
           <aside className="space-y-6">
             <PatientProfileEditor
-              patient={data.patient as {
+              patient={data.patient as unknown as {
                 name: string;
                 email: string;
                 phone: string;

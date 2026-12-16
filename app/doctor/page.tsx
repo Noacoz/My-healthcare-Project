@@ -55,7 +55,7 @@ export default async function DoctorDashboard() {
   const clinicalNotes = clinicalData.notes as Array<{ $id: string }>;
   const prescriptions = clinicalData.prescriptions as Array<{ $id: string }>;
 
-  const appointments = data.appointments as Array<{
+  const appointments = data.appointments as unknown as Array<{
     $id: string;
     schedule: string | Date;
     status: Status;
@@ -99,7 +99,7 @@ export default async function DoctorDashboard() {
             $createdAt: string;
           }>}
           unreadCount={notifications.unreadCount}
-          reason={notifications.reason}
+          reason={notifications.ready ? undefined : notifications.reason}
         />
 
         <section className="grid gap-4 sm:grid-cols-3 xl:grid-cols-5">
