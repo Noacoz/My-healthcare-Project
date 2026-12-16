@@ -176,17 +176,18 @@ export const createAppointment = async (input: CreateAppointmentParams) => {
       throw new Error("DOCTOR_PROFILE_NOT_FOUND");
     }
 
-    const service = await resolveAppointmentService(values.serviceId);
     const clinicRules = await getClinicSchedulingRules();
+    const service = await resolveAppointmentService(values.serviceId);
+    const durationMinutes = service.serviceId ? service.durationMinutes : clinicRules.defaultDurationMinutes;
     if (values.schedule.getTime() <= Date.now() + clinicRules.minLeadMinutes * 60_000) throw new Error("CLINIC_MINIMUM_LEAD_TIME");
     if (values.schedule.getTime() > Date.now() + clinicRules.maxAdvanceDays * 24 * 60 * 60_000) throw new Error("CLINIC_MAX_ADVANCE");
 
     if (doctorAssignment.doctorId) {
-      await assertClinicAppointmentPolicy({ doctorId: doctorAssignment.doctorId, schedule: values.schedule, durationMinutes: service.durationMinutes });
+      await assertClinicAppointmentPolicy({ doctorId: doctorAssignment.doctorId, schedule: values.schedule, durationMinutes });
       await assertDoctorAvailability(
         doctorAssignment.doctorId,
         values.schedule,
-        service.durationMinutes
+        durationMinutes
       );
     }
 
@@ -197,7 +198,7 @@ export const createAppointment = async (input: CreateAppointmentParams) => {
       schedule: values.schedule.toISOString(),
       reason: values.reason,
       status: "pending",
-      durationMinutes: service.durationMinutes,
+      durationMinutes,
       ...(service.serviceId ? { serviceId: service.serviceId } : {}),
       ...(doctorAssignment.doctorId
         ? { doctorId: doctorAssignment.doctorId }
