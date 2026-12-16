@@ -35,7 +35,8 @@ export function PatientAppointmentTimeline({ appointments, timezone }: { appoint
   const [now, setNow] = useState(0);
 
   useEffect(() => {
-    setNow(Date.now());
+    const timer = window.setTimeout(() => setNow(Date.now()), 0);
+    return () => window.clearTimeout(timer);
   }, []);
 
   const rows = useMemo(() => [...appointments]
