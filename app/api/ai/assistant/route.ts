@@ -271,6 +271,17 @@ export async function POST(request: Request) {
       console.error("CarePulse AI Gateway request failed:", {
         status: response.status,
       });
+
+      if (response.status === 403) {
+        return jsonResponse(
+          {
+            error:
+              "CarePulse AI is not enabled for this Vercel team yet. A team owner must add a payment method to activate AI Gateway credits, or configure an approved provider credential.",
+          },
+          503
+        );
+      }
+
       return jsonResponse(
         { error: "The AI assistant is temporarily unavailable. Please try again." },
         502
