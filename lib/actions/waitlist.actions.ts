@@ -216,7 +216,7 @@ export async function respondToWaitlistOffer(entryId: string, response: "accept"
             doctorId: String(entry.doctorId),
             schedule: schedule.toISOString(),
             status: "pending",
-            reason: String(entry.reason || "Appointment requested from cancellation waitlist"),
+            reason: String(slotAppointment.reason || "Appointment requested from cancellation waitlist"),
             durationMinutes: Number(entry.durationMinutes) || 30,
             ...(entry.serviceId ? { serviceId: String(entry.serviceId) } : {}),
           },
