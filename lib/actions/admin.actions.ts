@@ -11,7 +11,7 @@ import {
   tablesDB,
   users,
 } from "@/lib/appwrite.config";
-import { requireAdmin } from "@/lib/auth";
+import { isCrossRoleAccount, requireAdmin } from "@/lib/auth";
 import { createCarePulseAuditEvent } from "@/lib/server/operations";
 import { parseStringify } from "@/lib/utils";
 
@@ -206,7 +206,7 @@ export async function linkExistingDoctorAccount(input: unknown) {
     targetUserId = account.$id;
     originalLabels = [...account.labels];
 
-    if (account.labels.includes("admin")) {
+    if (account.labels.includes("admin") && !isCrossRoleAccount(account)) {
       return {
         success: false as const,
         error: "An administrator account cannot also be assigned as a doctor.",
@@ -229,7 +229,7 @@ export async function linkExistingDoctorAccount(input: unknown) {
       ],
     });
 
-    if (patientProfiles.rows.length > 0) {
+    if (patientProfiles.rows.length > 0 && !isCrossRoleAccount(account)) {
       return {
         success: false as const,
         error: "This account already owns a patient profile and cannot be converted into a doctor account.",
@@ -365,7 +365,7 @@ export async function setDoctorAccountActive(
     originalLabels = [...account.labels];
     originalActive = doctor.isActive === true;
 
-    if (isActive && account.labels.includes("admin")) {
+    if (isActive && account.labels.includes("admin") && !isCrossRoleAccount(account)) {
       return {
         success: false as const,
         error: "An administrator account cannot be activated as a doctor.",
@@ -389,7 +389,7 @@ export async function setDoctorAccountActive(
         ],
       });
 
-      if (patientProfiles.rows.length > 0) {
+      if (patientProfiles.rows.length > 0 && !isCrossRoleAccount(account)) {
         return {
           success: false as const,
           error: "This account already owns a patient profile.",
