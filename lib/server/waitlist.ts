@@ -1,0 +1,65 @@
+import "server-only";
+
+import { ID, Query } from "node-appwrite";
+
+import { APPOINTMENT_COLLECTION_ID, DATABASE_ID, tablesDB } from "@/lib/appwrite.config";
+import { createCarePulseNotification } from "@/lib/server/operations";
+
+export async function offerWaitlistForCancelledSlot(appointmentId: string) {
+  if (!DATABASE_ID || !APPOINTMENT_COLLECTION_ID || !appointmentId) return false;
+  const appointment = await tablesDB.getRow({ databaseId: DATABASE_ID, tableId: APPOINTMENT_COLLECTION_ID, rowId: appointmentId }).catch(() => null);
+  if (!appointment || appointment.status !== "cancelled") return false;
+  const schedule = new Date(String(appointment.schedule));
+  if (!Number.isFinite(schedule.getTime()) || schedule.getTime() <= Date.now()) return false;
+
+  const result = await tablesDB.listRows({
+    databaseId: DATABASE_ID,
+    tableId: "appointment_waitlist",
+    queries: [Query.equal("status", ["active"]), Query.limit(100)],
+  });
+  const candidates = [...result.rows].sort((a,b) =>
+    new Date(String(a.createdAt)).getTime() - new Date(String(b.createdAt)).getTime()
+  );
+  const slotDate = schedule.toLocaleDateString("en-CA", { timeZone: "Africa/Nairobi" });
+  const candidate = candidates.find(entry => {
+    if (entry.doctorName && entry.doctorName !== appointment.primaryPhysician) return false;
+    const start = new Date(String(entry.preferredStart));
+    const end = new Date(String(entry.preferredEnd));
+    if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime())) return false;
+    if (entry.flexibility === "same_day") {
+      return start.toLocaleDateString("en-CA", { timeZone: "Africa/Nairobi" }) === slotDate;
+    }
+    if (entry.flexibility === "same_week") {
+      const diff = Math.abs(schedule.getTime() - start.getTime());
+      return diff <= 7 * 24 * 60 * 60_000;
+    }
+    return start.getTime() <= schedule.getTime() && end.getTime() >= schedule.getTime();
+  });
+  if (!candidate) return false;
+
+  const expiresAt = new Date(Date.now() + 30 * 60_000);
+  const duration = Number(candidate.durationMinutes) >= 5 && Number(candidate.durationMinutes) <= 480 ? Number(candidate.durationMinutes) : 30;
+  const updated = await tablesDB.updateRow({
+    databaseId: DATABASE_ID,
+    tableId: "appointment_waitlist",
+    rowId: String(candidate.$id),
+    data: {
+      status: "offered",
+      offeredAppointmentId: appointmentId,
+      offeredStart: schedule.toISOString(),
+      offeredEnd: new Date(schedule.getTime() + duration * 60_000).toISOString(),
+      offerExpiresAt: expiresAt.toISOString(),
+      updatedAt: new Date().toISOString(),
+    },
+  });
+  await createCarePulseNotification({
+    recipientUserId: String(candidate.patientUserId),
+    recipientRole: "patient",
+    type: "appointment_scheduled",
+    title: "An earlier appointment slot is available",
+    message: "A slot matching your waitlist preferences is available. Open your appointments page within 30 minutes to accept or decline it.",
+    resourceType: "appointment",
+    resourceId: appointmentId,
+  });
+  return Boolean(updated.$id);
+}
