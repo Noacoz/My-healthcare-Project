@@ -39,8 +39,7 @@ const waitlistSchema = z.object({
   preferredEnd: z.coerce.date(),
   flexibility: z.enum(["exact", "same_day", "same_week"]),
   reason: z.string().trim().min(2).max(500),
-  durationMinutes: z.number().int().min(5).max(480).default(30),
-  serviceId: z.string().trim().max(36).optional(),
+  durationMinutes: z.number().int().min(5).max(480).optional(),
   notes: z.string().trim().max(1000).optional(),
 }).strict();
 
@@ -103,8 +102,8 @@ export async function joinAppointmentWaitlist(input: unknown) {
       preferredStart: value.preferredStart.toISOString(), preferredEnd: value.preferredEnd.toISOString(),
       flexibility: value.flexibility, status: "active", offeredAppointmentId: "",
       offerExpiresAt: null, offeredStart: null, offeredEnd: null,
-      reason: value.reason, durationMinutes: value.durationMinutes,
-      serviceId: value.serviceId || "", notes: value.notes || "",
+      reason: value.reason, durationMinutes: value.durationMinutes ?? rules.defaultDurationMinutes,
+      serviceId: "", notes: value.notes || "",
       createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
     },
   });
