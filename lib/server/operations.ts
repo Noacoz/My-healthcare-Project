@@ -17,6 +17,7 @@ export type NotificationType =
   | "appointment_cancelled"
   | "appointment_completed"
   | "appointment_no_show"
+  | "appointment_reminder"
   | "consultation_signed"
   | "prescription_issued"
   | "medical_record_uploaded";
@@ -56,7 +57,7 @@ export async function createCarePulseNotification(input: NotificationInput): Pro
     input.title.length > 150 ||
     input.message.length > 2000
   ) {
-    return;
+    return false;
   }
 
   try {
