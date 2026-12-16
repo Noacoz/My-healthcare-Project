@@ -103,6 +103,11 @@ async function main() {
   await ensureColumn(waitlist, "offeredAppointmentId", "varchar", () => db.createVarcharColumn({ databaseId, tableId: waitlist, key: "offeredAppointmentId", size: 36, required: false }));
   await ensureColumn(waitlist, "offerExpiresAt", "datetime", () => db.createDatetimeColumn({ databaseId, tableId: waitlist, key: "offerExpiresAt", required: false }));
   await ensureColumn(waitlist, "notes", "text", () => db.createTextColumn({ databaseId, tableId: waitlist, key: "notes", required: false }));
+  await ensureColumn(waitlist, "reason", "varchar", () => db.createVarcharColumn({ databaseId, tableId: waitlist, key: "reason", size: 500, required: true }));
+  await ensureColumn(waitlist, "durationMinutes", "integer", () => db.createIntegerColumn({ databaseId, tableId: waitlist, key: "durationMinutes", min: 5, max: 480, required: true }));
+  await ensureColumn(waitlist, "serviceId", "varchar", () => db.createVarcharColumn({ databaseId, tableId: waitlist, key: "serviceId", size: 36, required: false }));
+  await ensureColumn(waitlist, "offeredStart", "datetime", () => db.createDatetimeColumn({ databaseId, tableId: waitlist, key: "offeredStart", required: false }));
+  await ensureColumn(waitlist, "offeredEnd", "datetime", () => db.createDatetimeColumn({ databaseId, tableId: waitlist, key: "offeredEnd", required: false }));
   await ensureColumn(waitlist, "createdAt", "datetime", () => db.createDatetimeColumn({ databaseId, tableId: waitlist, key: "createdAt", required: true }));
   await ensureColumn(waitlist, "updatedAt", "datetime", () => db.createDatetimeColumn({ databaseId, tableId: waitlist, key: "updatedAt", required: true }));
   await ensureIndex(waitlist, "waitlist_patient_status_idx", "key", ["patientUserId", "status"]);
