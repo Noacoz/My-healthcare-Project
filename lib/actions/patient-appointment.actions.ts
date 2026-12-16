@@ -162,6 +162,9 @@ export async function updatePatientAppointment(
       data = {
         status: "cancelled",
         cancellationReason: values.cancellationReason,
+        proposedSchedule: null,
+        rescheduleStatus: null,
+        rescheduleReason: "",
       };
       notificationType = "appointment_cancelled";
       notificationTitle = "Appointment cancelled";
@@ -228,6 +231,7 @@ export async function updatePatientAppointment(
     revalidatePath("/admin");
     revalidatePath("/doctor");
     revalidatePath("/patients/" + account.$id + "/dashboard");
+    revalidatePath("/patients/" + account.$id + "/dashboard/appointments");
     revalidatePath("/patients/" + account.$id + "/new-appointment");
 
     return {
