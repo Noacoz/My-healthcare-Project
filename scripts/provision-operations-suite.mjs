@@ -1,0 +1,256 @@
+import { Client, TablesDB } from "node-appwrite";
+
+const required = ["NEXT_PUBLIC_ENDPOINT", "PROJECT_ID", "API_KEY", "DATABASE_ID", "APPOINTMENT_COLLECTION_ID", "DOCTOR_COLLECTION_ID"];
+for (const key of required) if (!process.env[key]) throw new Error("Missing required environment variable: " + key);
+
+const databaseId = process.env.DATABASE_ID;
+const appointmentsTable = process.env.APPOINTMENT_COLLECTION_ID;
+const client = new Client().setEndpoint(process.env.NEXT_PUBLIC_ENDPOINT).setProject(process.env.PROJECT_ID).setKey(process.env.API_KEY);
+const tablesDB = new TablesDB(client);
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+const notFound = error => error && typeof error === "object" && error.code === 404;
+
+async function ensureTable(tableId, name) {
+  try {
+    const table = await tablesDB.getTable({ databaseId, tableId });
+    if (table.rowSecurity !== true) throw new Error("Refusing to use " + tableId + ": rowSecurity must be enabled.");
+    const permissions = table.$permissions || table.permissions || [];
+    if (Array.isArray(permissions) && permissions.length) throw new Error("Refusing to use " + tableId + ": unexpected table-level permissions.");
+    console.log("Verified protected table:", tableId);
+    return;
+  } catch (error) {
+    if (!notFound(error)) throw error;
+  }
+  await tablesDB.createTable({ databaseId, tableId, name, enabled: true, rowSecurity: true, permissions: [], columns: [], indexes: [] });
+  console.log("Created protected table:", tableId);
+}
+
+function matchesType(column, expected) {
+  if (expected === "enum") return column.type === "enum" || column.format === "enum";
+  return column.type === expected;
+}
+
+async function ensureColumn(tableId, key, expectedType, create) {
+  try {
+    const column = await tablesDB.getColumn({ databaseId, tableId, key });
+    if (!matchesType(column, expectedType)) throw new Error("Schema mismatch at " + tableId + "." + key + ": expected " + expectedType + ", found " + column.type + "/" + (column.format || "") + ".");
+    if (column.status !== "available") throw new Error("Column is not available: " + tableId + "." + key + " (" + column.status + ").");
+    return column;
+  } catch (error) {
+    if (!notFound(error)) throw error;
+  }
+  await create();
+  for (let attempt = 0; attempt < 120; attempt += 1) {
+    try {
+      const column = await tablesDB.getColumn({ databaseId, tableId, key });
+      if (!matchesType(column, expectedType)) throw new Error("Unexpected column type at " + tableId + "." + key + ".");
+      if (column.status === "available") return column;
+      if (column.status === "failed") throw new Error("Column creation failed: " + tableId + "." + key);
+    } catch (error) {
+      if (!notFound(error)) throw error;
+    }
+    await wait(1000);
+  }
+  throw new Error("Timed out waiting for " + tableId + "." + key);
+}
+
+async function ensureEnumElements(tableId, key, additions, options = {}) {
+  const column = await tablesDB.getColumn({ databaseId, tableId, key });
+  if (!matchesType(column, "enum") || column.status !== "available") throw new Error("Expected an available enum at " + tableId + "." + key);
+  const existing = Array.isArray(column.elements) ? column.elements : [];
+  const elements = [...new Set([...existing, ...additions])];
+  const required = options.required ?? column.required;
+  const defaultValue = options.default ?? column.default ?? null;
+  const schemaChanged = elements.length !== existing.length || required !== column.required || (!required && defaultValue !== column.default);
+  if (!schemaChanged) return;
+  await tablesDB.updateEnumColumn({
+    databaseId, tableId, key, elements, required,
+    ...(!required ? { xdefault: defaultValue } : {}),
+  });
+  for (let attempt = 0; attempt < 90; attempt += 1) {
+    const updated = await tablesDB.getColumn({ databaseId, tableId, key });
+    if (updated.status === "available" && additions.every(value => updated.elements?.includes(value)) && updated.required === required && (required || updated.default === defaultValue)) return;
+    if (updated.status === "failed") throw new Error("Enum update failed at " + tableId + "." + key);
+    await wait(1000);
+  }
+  throw new Error("Timed out waiting for enum update at " + tableId + "." + key);
+}
+
+async function ensureIndex(tableId, key, type, columns) {
+  let create = false;
+  try {
+    const existing = await tablesDB.getIndex({ databaseId, tableId, key });
+    if (existing.status === "available") {
+      const matches = existing.type === type && existing.columns?.join("|") === columns.join("|");
+      if (matches) return;
+      const legacyReminderIndex = tableId === "appointment_reminders" &&
+        key === "appointment_recipient_offset_unique" &&
+        existing.type === "unique" &&
+        existing.columns?.join("|") === ["appointmentId", "recipientUserId", "reminderOffsetMinutes"].join("|");
+      if (!legacyReminderIndex) throw new Error("Index definition mismatch at " + tableId + "." + key);
+      await tablesDB.deleteIndex({ databaseId, tableId, key });
+      create = true;
+    }
+  } catch (error) {
+    if (!notFound(error)) throw error;
+    create = true;
+  }
+  if (create) {
+    await tablesDB.createIndex({ databaseId, tableId, key, type, columns });
+  }
+  for (let attempt = 0; attempt < 180; attempt += 1) {
+    try {
+      const index = await tablesDB.getIndex({ databaseId, tableId, key });
+      if (index.status === "available") {
+        if (index.type !== type || index.columns?.join("|") !== columns.join("|")) throw new Error("Index definition mismatch at " + tableId + "." + key);
+        return;
+      }
+      if (index.status === "failed") throw new Error("Index creation failed at " + tableId + "." + key);
+    } catch (error) {
+      if (!notFound(error)) throw error;
+    }
+    await wait(1000);
+  }
+  throw new Error("Timed out waiting for index " + tableId + "." + key);
+}
+
+const columnCreators = {
+  varchar: (tableId, key, size, required = false, description) => () => tablesDB.createVarcharColumn({ databaseId, tableId, key, size, required, ...(description ? { description } : {}) }),
+  text: (tableId, key, required = false) => () => tablesDB.createTextColumn({ databaseId, tableId, key, required }),
+  datetime: (tableId, key, required = false) => () => tablesDB.createDatetimeColumn({ databaseId, tableId, key, required }),
+  integer: (tableId, key, required = false, min, max, defaultValue) => () => tablesDB.createIntegerColumn({ databaseId, tableId, key, required, ...(min !== undefined ? { min } : {}), ...(max !== undefined ? { max } : {}), ...(!required && defaultValue !== undefined ? { default: defaultValue } : {}) }),
+  boolean: (tableId, key, required = false, defaultValue) => () => tablesDB.createBooleanColumn({ databaseId, tableId, key, required, ...(!required && defaultValue !== undefined ? { default: defaultValue } : {}) }),
+  enum: (tableId, key, elements, required = false) => () => tablesDB.createEnumColumn({ databaseId, tableId, key, elements, required }),
+};
+
+async function provisionTable(tableId, name, columns, indexes = []) {
+  await ensureTable(tableId, name);
+  for (const column of columns) await ensureColumn(tableId, column.key, column.type, column.create);
+  for (const index of indexes) await ensureIndex(tableId, index.key, index.type || "key", index.columns);
+}
+
+async function main() {
+  console.log("CarePulse operations suite migration: schema-only changes; no existing patient or appointment rows are modified.");
+
+  const notifications = "notifications";
+  await provisionTable(notifications, "Notifications", [
+    { key: "recipientUserId", type: "varchar", create: columnCreators.varchar(notifications, "recipientUserId", 36, true) },
+    { key: "recipientRole", type: "enum", create: columnCreators.enum(notifications, "recipientRole", ["patient", "doctor", "admin"], true) },
+    { key: "type", type: "enum", create: columnCreators.enum(notifications, "type", ["appointment_created", "appointment_scheduled", "appointment_cancelled", "appointment_completed", "appointment_no_show", "appointment_reminder", "consultation_signed", "prescription_issued", "medical_record_uploaded"], true) },
+    { key: "title", type: "varchar", create: columnCreators.varchar(notifications, "title", 150, true) },
+    { key: "message", type: "text", create: columnCreators.text(notifications, "message", true) },
+    { key: "resourceType", type: "enum", create: columnCreators.enum(notifications, "resourceType", ["appointment", "consultation", "prescription", "medical_record"], true) },
+    { key: "resourceId", type: "varchar", create: columnCreators.varchar(notifications, "resourceId", 36, true) },
+    { key: "isRead", type: "boolean", create: columnCreators.boolean(notifications, "isRead", true) },
+  ], [
+    { key: "recipientUserId_idx", columns: ["recipientUserId"] },
+    { key: "recipientUserId_isRead_idx", columns: ["recipientUserId", "isRead"] },
+  ]);
+  await ensureEnumElements(notifications, "type", ["appointment_reminder"]);
+
+  const availability = "doctor_availability";
+  await provisionTable(availability, "Doctor Availability", [
+    { key: "doctorId", type: "varchar", create: columnCreators.varchar(availability, "doctorId", 36, true) },
+    { key: "createdByUserId", type: "varchar", create: columnCreators.varchar(availability, "createdByUserId", 36, true) },
+    { key: "startAt", type: "datetime", create: columnCreators.datetime(availability, "startAt", true) },
+    { key: "endAt", type: "datetime", create: columnCreators.datetime(availability, "endAt", true) },
+    { key: "status", type: "enum", create: columnCreators.enum(availability, "status", ["available", "unavailable", "cancelled"], true) },
+    { key: "note", type: "varchar", create: columnCreators.varchar(availability, "note", 250, false) },
+  ], [
+    { key: "doctorId_status_idx", columns: ["doctorId", "status"] },
+    { key: "doctorId_startAt_idx", columns: ["doctorId", "startAt"] },
+  ]);
+
+  const waitlist = "appointment_waitlist";
+  await provisionTable(waitlist, "Appointment Waitlist", [
+    { key: "userId", type: "varchar", create: columnCreators.varchar(waitlist, "userId", 36, true) },
+    { key: "patientId", type: "varchar", create: columnCreators.varchar(waitlist, "patientId", 36, true) },
+    { key: "doctorId", type: "varchar", create: columnCreators.varchar(waitlist, "doctorId", 36, true) },
+    { key: "primaryPhysician", type: "varchar", create: columnCreators.varchar(waitlist, "primaryPhysician", 255, true) },
+    { key: "serviceId", type: "varchar", create: columnCreators.varchar(waitlist, "serviceId", 36, false) },
+    { key: "durationMinutes", type: "integer", create: columnCreators.integer(waitlist, "durationMinutes", true, 5, 480) },
+    { key: "preferredStartAt", type: "datetime", create: columnCreators.datetime(waitlist, "preferredStartAt", true) },
+    { key: "preferredEndAt", type: "datetime", create: columnCreators.datetime(waitlist, "preferredEndAt", true) },
+    { key: "reason", type: "text", create: columnCreators.text(waitlist, "reason", false) },
+    { key: "status", type: "enum", create: columnCreators.enum(waitlist, "status", ["waiting", "offered", "accepted", "declined", "expired", "cancelled"], true) },
+    { key: "offeredAppointmentId", type: "varchar", create: columnCreators.varchar(waitlist, "offeredAppointmentId", 36, false) },
+    { key: "offeredSchedule", type: "datetime", create: columnCreators.datetime(waitlist, "offeredSchedule", false) },
+    { key: "offerExpiresAt", type: "datetime", create: columnCreators.datetime(waitlist, "offerExpiresAt", false) },
+    { key: "acceptedAppointmentId", type: "varchar", create: columnCreators.varchar(waitlist, "acceptedAppointmentId", 36, false) },
+  ], [
+    { key: "doctorId_status_idx", columns: ["doctorId", "status"] },
+    { key: "userId_status_idx", columns: ["userId", "status"] },
+    { key: "userId_doctorId_status_idx", columns: ["userId", "doctorId", "status"] },
+    { key: "status_offerExpiresAt_idx", columns: ["status", "offerExpiresAt"] },
+    { key: "offeredAppointmentId_idx", columns: ["offeredAppointmentId"] },
+    { key: "offeredAppointmentId_status_idx", columns: ["offeredAppointmentId", "status"] },
+  ]);
+
+  const reminders = "appointment_reminders";
+  await provisionTable(reminders, "Appointment Reminders", [
+    { key: "appointmentId", type: "varchar", create: columnCreators.varchar(reminders, "appointmentId", 36, true) },
+    { key: "appointmentSchedule", type: "datetime", create: columnCreators.datetime(reminders, "appointmentSchedule", true) },
+    { key: "recipientUserId", type: "varchar", create: columnCreators.varchar(reminders, "recipientUserId", 36, true) },
+    { key: "recipientRole", type: "enum", create: columnCreators.enum(reminders, "recipientRole", ["patient", "doctor"], true) },
+    { key: "reminderOffsetMinutes", type: "integer", create: columnCreators.integer(reminders, "reminderOffsetMinutes", true, 5, 10080) },
+    { key: "scheduledFor", type: "datetime", create: columnCreators.datetime(reminders, "scheduledFor", true) },
+    { key: "status", type: "enum", create: columnCreators.enum(reminders, "status", ["pending", "processing", "sent", "failed", "skipped"], true) },
+    { key: "attempts", type: "integer", create: columnCreators.integer(reminders, "attempts", false, 0, 20, 0) },
+    { key: "lockedUntil", type: "datetime", create: columnCreators.datetime(reminders, "lockedUntil", false) },
+    { key: "sentAt", type: "datetime", create: columnCreators.datetime(reminders, "sentAt", false) },
+    { key: "lastError", type: "text", create: columnCreators.text(reminders, "lastError", false) },
+    { key: "smsStatus", type: "enum", create: columnCreators.enum(reminders, "smsStatus", ["not_requested", "sent", "failed"], false) },
+  ], [
+    { key: "appointment_recipient_offset_unique", type: "unique", columns: ["appointmentId", "recipientUserId", "reminderOffsetMinutes", "appointmentSchedule"] },
+    { key: "status_scheduledFor_idx", columns: ["status", "scheduledFor"] },
+  ]);
+
+  const rules = "clinic_scheduling_rules";
+  await provisionTable(rules, "Clinic Scheduling Rules", [
+    { key: "timezone", type: "varchar", create: columnCreators.varchar(rules, "timezone", 80, true) },
+    { key: "minNoticeMinutes", type: "integer", create: columnCreators.integer(rules, "minNoticeMinutes", true, 0, 10080) },
+    { key: "maxAdvanceDays", type: "integer", create: columnCreators.integer(rules, "maxAdvanceDays", true, 1, 730) },
+    { key: "slotIntervalMinutes", type: "integer", create: columnCreators.integer(rules, "slotIntervalMinutes", true, 5, 120) },
+    { key: "bufferMinutes", type: "integer", create: columnCreators.integer(rules, "bufferMinutes", true, 0, 120) },
+    { key: "maxDailyAppointments", type: "integer", create: columnCreators.integer(rules, "maxDailyAppointments", true, 0, 100) },
+    { key: "cancellationNoticeHours", type: "integer", create: columnCreators.integer(rules, "cancellationNoticeHours", true, 0, 720) },
+    { key: "remindersEnabled", type: "boolean", create: columnCreators.boolean(rules, "remindersEnabled", true) },
+    { key: "reminder24hEnabled", type: "boolean", create: columnCreators.boolean(rules, "reminder24hEnabled", true) },
+    { key: "reminder2hEnabled", type: "boolean", create: columnCreators.boolean(rules, "reminder2hEnabled", true) },
+    { key: "waitlistEnabled", type: "boolean", create: columnCreators.boolean(rules, "waitlistEnabled", true) },
+    { key: "waitlistOfferMinutes", type: "integer", create: columnCreators.integer(rules, "waitlistOfferMinutes", true, 15, 1440) },
+  ]);
+
+  await ensureIndex(appointmentsTable, "doctorId_schedule_idx", "key", ["doctorId", "schedule"]);
+  await ensureIndex(appointmentsTable, "schedule_idx", "key", ["schedule"]);
+  await ensureIndex(appointmentsTable, "status_schedule_idx", "key", ["status", "schedule"]);
+  await ensureIndex(appointmentsTable, "userId_status_idx", "key", ["userId", "status"]);
+  await ensureIndex(appointmentsTable, "userId_schedule_idx", "key", ["userId", "schedule"]);
+  await ensureEnumElements(appointmentsTable, "status", ["completed", "no_show"], { required: false, default: "pending" });
+
+  try {
+    await tablesDB.getRow({ databaseId, tableId: rules, rowId: "default" });
+  } catch (error) {
+    if (!notFound(error)) throw error;
+    await tablesDB.createRow({
+      databaseId, tableId: rules, rowId: "default",
+      data: {
+        timezone: "Africa/Nairobi", minNoticeMinutes: 0, maxAdvanceDays: 365,
+        slotIntervalMinutes: 5, bufferMinutes: 0, maxDailyAppointments: 0,
+        cancellationNoticeHours: 0, remindersEnabled: true, reminder24hEnabled: true,
+        reminder2hEnabled: true, waitlistEnabled: true, waitlistOfferMinutes: 120,
+      },
+    });
+    console.log("Created default clinic scheduling rules. Existing appointments were not changed.");
+  }
+
+  console.log("Operations suite schema verified. No existing patient or appointment rows were modified.");
+}
+
+main().catch(error => {
+  console.error("Operations suite migration failed:", {
+    code: error?.code, type: error?.type,
+    message: error instanceof Error ? error.message : "Unknown error",
+  });
+  process.exitCode = 1;
+});
