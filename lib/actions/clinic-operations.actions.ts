@@ -150,7 +150,7 @@ export async function respondToWaitlistOffer(entryId: string, response: "accept"
   const sourceAppointmentId = String(row.offeredAppointmentId || "");
   const source = await tablesDB.getRow({ databaseId: DATABASE_ID!, tableId: APPOINTMENT_COLLECTION_ID!, rowId: sourceAppointmentId }).catch(() => null);
   const schedule = new Date(String(row.offeredStart || source?.schedule || ""));
-  if (!source || source.status !== "cancelled" || !source.doctorId || !Number.isFinite(schedule.getTime()) || schedule.getTime() <= Date.now()) {
+  if (!source || source.status !== "cancelled" || source.cancelledFromStatus !== "scheduled" || !source.doctorId || !Number.isFinite(schedule.getTime()) || schedule.getTime() <= Date.now()) {
     await tablesDB.updateRow({ databaseId: DATABASE_ID!, tableId: "appointment_waitlist", rowId: entryId, data: { status: "expired", updatedAt: new Date().toISOString() } });
     return { success: false as const, error: "That slot is no longer available. Your waitlist offer has expired." };
   }
