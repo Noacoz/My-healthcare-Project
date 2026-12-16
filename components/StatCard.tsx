@@ -1,4 +1,3 @@
-import clsx from "clsx";
 import Image from "next/image";
 
 type StatCardProps = {
@@ -10,25 +9,14 @@ type StatCardProps = {
 
 export const StatCard = ({ count = 0, label, icon, type }: StatCardProps) => {
   return (
-    <div
-      className={clsx("stat-card", {
-        "bg-appointments": type === "appointments" || type === "completed",
-        "bg-pending": type === "pending",
-        "bg-cancelled": type === "cancelled" || type === "no_show",
-      })}
-    >
-      <div className="flex items-center gap-4">
-        <Image
-          src={icon}
-          height={32}
-          width={32}
-          alt="appointments"
-          className="size-8 w-fit"
-        />
-        <h2 className="text-32-bold text-white">{count}</h2>
-      </div>
-
-      <p className="text-14-regular">{label}</p>
-    </div>
+    <article className="cp-stat-card">
+      <span className={`cp-stat-icon cp-stat-icon-${type}`}>
+        <Image src={icon} height={22} width={22} alt="" aria-hidden="true" />
+      </span>
+      <span className="cp-stat-copy">
+        <span className="cp-stat-label">{label}</span>
+        <span className="cp-stat-value">{count.toLocaleString()}</span>
+      </span>
+    </article>
   );
 };

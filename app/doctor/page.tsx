@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { AssignedPatientClinicalContext } from "@/components/doctor/AssignedPatientClinicalContext";
+import { DashboardShell } from "@/components/dashboard/DashboardShell";
 import { DoctorAvailabilityManager } from "@/components/doctor/DoctorAvailabilityManager";
 import { DoctorEncounterForms } from "@/components/doctor/DoctorEncounterForms";
 import { DoctorOutcomeControls } from "@/components/doctor/DoctorOutcomeControls";
@@ -23,6 +24,7 @@ export default async function DoctorDashboard() {
 
   if (!data.ready) {
     return (
+      <DashboardShell role="doctor">
       <main className="flex min-h-screen flex-col bg-dark-300 text-white">
         <header className="border-b border-dark-400 px-5 py-4 md:px-10">
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-4">
@@ -44,6 +46,7 @@ export default async function DoctorDashboard() {
           </p>
         </section>
       </main>
+      </DashboardShell>
     );
   }
 
@@ -55,7 +58,7 @@ export default async function DoctorDashboard() {
   const clinicalNotes = clinicalData.notes as Array<{ $id: string }>;
   const prescriptions = clinicalData.prescriptions as Array<{ $id: string }>;
 
-  const appointments = data.appointments as unknown as Array<{
+  const appointments = data.appointments as Array<{
     $id: string;
     schedule: string | Date;
     status: Status;
@@ -64,6 +67,7 @@ export default async function DoctorDashboard() {
   }>;
 
   return (
+    <DashboardShell role="doctor">
     <main className="min-h-screen bg-dark-300 text-white">
       <header className="sticky top-0 z-20 border-b border-dark-400 bg-dark-300/95 px-5 py-4 backdrop-blur md:px-10">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4">
@@ -99,10 +103,10 @@ export default async function DoctorDashboard() {
             $createdAt: string;
           }>}
           unreadCount={notifications.unreadCount}
-          reason={notifications.ready ? undefined : notifications.reason}
+          reason={notifications.reason}
         />
 
-        <section className="grid gap-4 sm:grid-cols-3 xl:grid-cols-5">
+        <section id="overview" className="grid gap-4 sm:grid-cols-3 xl:grid-cols-5">
           <article className="rounded-2xl border border-dark-400 bg-dark-200 p-5">
             <p className="text-sm text-dark-700">Assigned appointments</p>
             <p className="mt-3 text-3xl font-bold tabular-nums">{data.totalAppointments}</p>
@@ -144,7 +148,7 @@ export default async function DoctorDashboard() {
           reason={availability.reason}
         />
 
-        <section className="rounded-2xl border border-dark-400 bg-dark-200 p-5 md:p-6">
+        <section id="appointments" className="rounded-2xl border border-dark-400 bg-dark-200 p-5 md:p-6">
           <div className="mb-6">
             <h2 className="text-xl font-semibold">Appointment schedule</h2>
             <p className="mt-1 text-sm text-dark-700">
@@ -208,5 +212,6 @@ export default async function DoctorDashboard() {
         </section>
       </div>
     </main>
+    </DashboardShell>
   );
 }
