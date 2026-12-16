@@ -9,7 +9,7 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { getDoctorPortalData } from "@/lib/actions/portal.actions";
 import { requireDoctor, isCrossRoleAccount } from "@/lib/auth";
 import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
-import { formatDateTime } from "@/lib/utils";
+import { formatInTimeZone } from "@/lib/timezone";
 
 export const dynamic = "force-dynamic";
 
@@ -44,8 +44,8 @@ export default async function DoctorAppointmentsPage() {
         <div className="flex items-center justify-between"><h2 className="text-xl font-semibold">{section.title}</h2><span className="text-xs text-dark-600">{section.items.length} records</span></div>
         {section.items.length === 0 ? <p className="rounded-xl border border-dashed border-dark-500 p-6 text-center text-sm text-dark-700">No appointments in this section.</p> :
           section.items.map(row => <article key={row.$id} className="space-y-3 rounded-xl border border-dark-400 bg-dark-300 p-4">
-            <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start"><div><p className="font-semibold">{row.patient && typeof row.patient === "object" ? row.patient.name : "Patient details unavailable"}</p><p className="mt-1 text-sm text-dark-700">{formatDateTime(row.schedule).dateTime}</p><p className="mt-2 text-sm">{row.reason}</p>{row.rescheduleStatus === "doctor_proposed" && row.proposedSchedule && <p className="mt-2 text-sm text-amber-300">Awaiting patient response: {formatDateTime(row.proposedSchedule).dateTime}</p>}{row.rescheduleReason && <p className="mt-1 text-xs text-dark-600">Reason: {row.rescheduleReason}</p>}</div><StatusBadge status={row.status} /></div>
-            {["pending", "scheduled"].includes(row.status) && <DoctorAppointmentControls appointmentId={row.$id} status={row.status} rescheduleStatus={row.rescheduleStatus} />}
+            <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start"><div><p className="font-semibold">{row.patient && typeof row.patient === "object" ? row.patient.name : "Patient details unavailable"}</p><p className="mt-1 text-sm text-dark-700">{formatInTimeZone(row.schedule, rules.timezone)}</p><p className="mt-2 text-sm">{row.reason}</p>{row.rescheduleStatus === "doctor_proposed" && row.proposedSchedule && <p className="mt-2 text-sm text-amber-300">Awaiting patient response: {formatInTimeZone(row.proposedSchedule, rules.timezone)}</p>}{row.rescheduleReason && <p className="mt-1 text-xs text-dark-600">Reason: {row.rescheduleReason}</p>}</div><StatusBadge status={row.status} /></div>
+            {["pending", "scheduled"].includes(row.status) && <DoctorAppointmentControls appointmentId={row.$id} status={row.status} rescheduleStatus={row.rescheduleStatus} timezone={rules.timezone} />}
             {row.status === "scheduled" && <DoctorOutcomeControls appointmentId={row.$id} schedule={row.schedule} />}
             {!["cancelled", "no_show"].includes(row.status) && <AssignedPatientClinicalContext appointmentId={row.$id} />}
           </article>)}
