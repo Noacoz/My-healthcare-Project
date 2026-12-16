@@ -2,6 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { Query } from "node-appwrite";
 import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
+import { offerWaitlistForCancelledSlot } from "@/lib/server/waitlist";
 
 import {
   APPOINTMENT_COLLECTION_ID,
@@ -120,6 +121,21 @@ export async function GET(request: Request) {
     const rules = await getClinicSchedulingRules();
     if (!rules.remindersEnabled) return NextResponse.json({ success: true, disabled: true, sent: 0 });
     const now = new Date();
+    const expiredOffers = await tablesDB.listRows({
+      databaseId: DATABASE_ID,
+      tableId: "appointment_waitlist",
+      queries: [Query.equal("status", ["offered"]), Query.limit(100)],
+    }).catch(() => ({ rows: [] }));
+    for (const offer of expiredOffers.rows) {
+      if (!offer.offerExpiresAt || new Date(String(offer.offerExpiresAt)).getTime() > now.getTime()) continue;
+      await tablesDB.updateRow({
+        databaseId: DATABASE_ID,
+        tableId: "appointment_waitlist",
+        rowId: String(offer.$id),
+        data: { status: "expired", updatedAt: now.toISOString() },
+      });
+      await offerWaitlistForCancelledSlot(String(offer.offeredAppointmentId || "")).catch(() => false);
+    }
     const appointments = await tablesDB.listRows({
       databaseId: DATABASE_ID,
       tableId: APPOINTMENT_COLLECTION_ID,
