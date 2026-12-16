@@ -32,7 +32,20 @@ const toggles: Array<{ key: keyof Rules; label: string; detail: string }> = [
 
 export function ClinicSchedulingRulesForm({ initial }: { initial: Rules }) {
   const router = useRouter();
-  const [rules, setRules] = useState(initial);
+  const [rules, setRules] = useState<Rules>({
+    timezone: initial.timezone,
+    minLeadMinutes: initial.minLeadMinutes,
+    maxAdvanceDays: initial.maxAdvanceDays,
+    cancellationCutoffHours: initial.cancellationCutoffHours,
+    slotIntervalMinutes: initial.slotIntervalMinutes,
+    defaultDurationMinutes: initial.defaultDurationMinutes,
+    bufferMinutes: initial.bufferMinutes,
+    maxDailyAppointments: initial.maxDailyAppointments,
+    allowPatientCancellation: initial.allowPatientCancellation,
+    allowPatientReschedule: initial.allowPatientReschedule,
+    waitlistEnabled: initial.waitlistEnabled,
+    remindersEnabled: initial.remindersEnabled,
+  });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
