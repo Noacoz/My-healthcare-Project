@@ -159,6 +159,7 @@ export default async function DoctorDashboard() {
             note?: string;
           }>}
           reason={availability.reason}
+          timezone={schedulingRules.timezone}
         />
 
         <section id="appointments" className="rounded-2xl border border-dark-400 bg-dark-200 p-5 md:p-6">
@@ -207,6 +208,7 @@ export default async function DoctorDashboard() {
                             appointmentId={appointment.$id}
                             status={appointment.status}
                             rescheduleStatus={appointment.rescheduleStatus}
+                            timezone={schedulingRules.timezone}
                           />
                         )}
                         {appointment.rescheduleStatus === "doctor_proposed" && appointment.proposedSchedule && (
