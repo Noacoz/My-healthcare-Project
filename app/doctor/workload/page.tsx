@@ -15,7 +15,7 @@ export default async function DoctorWorkloadPage() {
     </DashboardShell>;
   }
 
-  const appointments = data.appointments as unknown as Array<{
+  const appointments = data.calendarAppointments as unknown as Array<{
     $id: string; schedule: string | Date; status: string; durationMinutes?: number;
   }>;
   const now = new Date();
@@ -27,7 +27,7 @@ export default async function DoctorWorkloadPage() {
   const active = valid.filter(row => ["pending", "scheduled"].includes(row.status));
   const today = active.filter(row => row.at >= todayStart && row.at < tomorrow);
   const nextWeek = active.filter(row => row.at >= tomorrow && row.at < weekEnd);
-  const cancelled = valid.filter(row => row.status === "cancelled").length;
+  const cancelled = (data.appointments as unknown as Array<{ status: string }>).filter(row => row.status === "cancelled").length;
   const duration = (row: typeof active[number]) => Number.isInteger(row.durationMinutes) && Number(row.durationMinutes) >= 5 && Number(row.durationMinutes) <= 480 ? Number(row.durationMinutes) : 30;
   const bookedMinutes = today.reduce((sum, row) => sum + duration(row), 0);
   const weekdays = Array.from({ length: 7 }, (_, index) => {
