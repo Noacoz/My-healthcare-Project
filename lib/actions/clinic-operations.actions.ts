@@ -8,10 +8,9 @@ import { z } from "zod";
 
 import { APPOINTMENT_COLLECTION_ID, AUDIT_LOG_COLLECTION_ID, DATABASE_ID, DOCTOR_COLLECTION_ID, PATIENT_COLLECTION_ID, tablesDB } from "@/lib/appwrite.config";
 import { requireAdmin, requirePatient } from "@/lib/auth";
-import { assertClinicAppointmentPolicy } from "@/lib/clinic-scheduling-rules";
+import { assertClinicAppointmentPolicy, getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import { assertDoctorAvailability } from "@/lib/doctor-availability";
 import { findActiveDoctor } from "@/lib/doctor-directory";
-import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import { createCarePulseAuditEvent, createCarePulseNotification } from "@/lib/server/operations";
 import { offerExistingCancelledSlots, offerWaitlistForCancelledSlot } from "@/lib/server/waitlist";
 import { parseStringify } from "@/lib/utils";
