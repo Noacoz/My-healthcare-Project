@@ -1,5 +1,5 @@
-import { PasskeyModal } from "@/components/PasskeyModal";
 import { SchedulingRulesForm } from "@/components/admin/SchedulingRulesForm";
+import { PasskeyModal } from "@/components/PasskeyModal";
 import { getClinicSchedulingRulesForAdmin } from "@/lib/actions/scheduling-rules.actions";
 import { requireAdmin } from "@/lib/auth";
 
