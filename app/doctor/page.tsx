@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { AssignedPatientClinicalContext } from "@/components/doctor/AssignedPatientClinicalContext";
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
+import { DashboardAnalytics } from "@/components/dashboard/DashboardAnalytics";
+import { AssignedPatientClinicalContext } from "@/components/doctor/AssignedPatientClinicalContext";
 import { DoctorAvailabilityManager } from "@/components/doctor/DoctorAvailabilityManager";
 import { DoctorEncounterForms } from "@/components/doctor/DoctorEncounterForms";
 import { DoctorOutcomeControls } from "@/components/doctor/DoctorOutcomeControls";
+import { LogoutButton } from "@/components/LogoutButton";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 import { StatusBadge } from "@/components/StatusBadge";
 import { getDoctorAvailability } from "@/lib/actions/availability.actions";
@@ -14,6 +16,7 @@ import { getMyNotifications } from "@/lib/actions/notification.actions";
 import { getDoctorPortalData } from "@/lib/actions/portal.actions";
 import { requireDoctor } from "@/lib/auth";
 import { formatDateTime } from "@/lib/utils";
+import { appointmentStatusFromRows, monthlyRecordChartData } from "@/lib/dashboard-analytics";
 
 export const dynamic = "force-dynamic";
 
@@ -57,13 +60,16 @@ export default async function DoctorDashboard() {
   const clinicalNotes = clinicalData.notes as Array<{ $id: string }>;
   const prescriptions = clinicalData.prescriptions as Array<{ $id: string }>;
 
-  const appointments = data.appointments as Array<{
+  const appointments = data.appointments as unknown as Array<{
     $id: string;
     schedule: string | Date;
     status: Status;
     reason: string;
     patient?: { $id: string; name: string } | string | null;
   }>;
+
+  const statusChart = appointmentStatusFromRows(appointments);
+  const appointmentTrend = monthlyRecordChartData(appointments, "schedule");
 
   return (
     <DashboardShell role="doctor">
@@ -102,10 +108,10 @@ export default async function DoctorDashboard() {
             $createdAt: string;
           }>}
           unreadCount={notifications.unreadCount}
-          reason={notifications.reason}
+          reason={notifications.ready ? undefined : notifications.reason}
         />
 
-        <section id="overview" className="grid gap-4 sm:grid-cols-3 xl:grid-cols-5">
+        <section className="grid gap-4 sm:grid-cols-3 xl:grid-cols-5">
           <article className="rounded-2xl border border-dark-400 bg-dark-200 p-5">
             <p className="text-sm text-dark-700">Assigned appointments</p>
             <p className="mt-3 text-3xl font-bold tabular-nums">{data.totalAppointments}</p>
@@ -127,6 +133,16 @@ export default async function DoctorDashboard() {
             <p className="mt-3 text-3xl font-bold tabular-nums">{clinicalData.ready ? prescriptions.length : "—"}</p>
           </article>
         </section>
+
+        <DashboardAnalytics
+          title="Your clinical activity"
+          description="Appointment outcomes and the monthly distribution of appointments assigned to your doctor profile."
+          statusData={statusChart}
+          trendTitle="Assigned appointments by month"
+          trendData={appointmentTrend}
+          statusNote="Based on the latest 100 appointments returned for your verified doctor profile."
+          trendNote="This is a recent-record view, not a full historical series; the current doctor query is limited to 100 assigned appointments."
+        />
 
         {!clinicalData.ready && (
           <section role="status" className="rounded-2xl border border-amber-900/70 bg-amber-950/30 p-5">
