@@ -27,9 +27,7 @@ export default async function DoctorWorkloadPage() {
   const active = valid.filter(row => ["pending", "scheduled"].includes(row.status));
   const today = active.filter(row => row.at >= todayStart && row.at < tomorrow);
   const nextWeek = active.filter(row => row.at >= tomorrow && row.at < weekEnd);
-  const completed = valid.filter(row => row.status === "completed").length;
-  const decided = valid.filter(row => ["completed", "cancelled", "no_show"].includes(row.status)).length;
-  const completionRate = decided ? Math.round(completed / decided * 100) : null;
+  const cancelled = valid.filter(row => row.status === "cancelled").length;
   const duration = (row: typeof active[number]) => Number.isInteger(row.durationMinutes) && Number(row.durationMinutes) >= 5 && Number(row.durationMinutes) <= 480 ? Number(row.durationMinutes) : 30;
   const bookedMinutes = today.reduce((sum, row) => sum + duration(row), 0);
   const weekdays = Array.from({ length: 7 }, (_, index) => {
@@ -44,7 +42,7 @@ export default async function DoctorWorkloadPage() {
         <article className="rounded-2xl border border-dark-400 bg-dark-200 p-5"><p className="text-sm text-dark-700">Today</p><p className="mt-2 text-3xl font-bold">{today.length}</p><p className="mt-1 text-xs text-dark-600">{Math.floor(bookedMinutes / 60)}h {bookedMinutes % 60}m scheduled estimate</p></article>
         <article className="rounded-2xl border border-dark-400 bg-dark-200 p-5"><p className="text-sm text-dark-700">Next 7 days</p><p className="mt-2 text-3xl font-bold">{today.length + nextWeek.length}</p><p className="mt-1 text-xs text-dark-600">Pending and confirmed visits</p></article>
         <article className="rounded-2xl border border-dark-400 bg-dark-200 p-5"><p className="text-sm text-dark-700">Awaiting decision</p><p className="mt-2 text-3xl font-bold">{valid.filter(row => row.status === "pending").length}</p><p className="mt-1 text-xs text-dark-600">Booking requests</p></article>
-        <article className="rounded-2xl border border-dark-400 bg-dark-200 p-5"><p className="text-sm text-dark-700">Completion rate</p><p className="mt-2 text-3xl font-bold">{completionRate === null ? "—" : completionRate + "%"}</p><p className="mt-1 text-xs text-dark-600">Completed / completed, cancelled and no-show</p></article>
+        <article className="rounded-2xl border border-dark-400 bg-dark-200 p-5"><p className="text-sm text-dark-700">Cancelled</p><p className="mt-2 text-3xl font-bold">{cancelled}</p><p className="mt-1 text-xs text-dark-600">In the latest appointment sample</p></article>
       </section>
       <section className="rounded-2xl border border-dark-400 bg-dark-200 p-5 md:p-6">
         <h2 className="text-xl font-semibold">Daily demand</h2><p className="mt-1 text-sm text-dark-700">Active appointment count by day, including today.</p>
@@ -52,7 +50,7 @@ export default async function DoctorWorkloadPage() {
           {weekdays.map(({ day, count }) => <article key={day.toISOString()} className="rounded-xl border border-dark-400 bg-dark-300 p-3"><p className="text-xs text-dark-700">{day.toLocaleDateString(undefined, { weekday: "short" })}</p><p className="mt-2 text-2xl font-semibold">{count}</p><p className="text-xs text-dark-600">{day.toLocaleDateString(undefined, { day: "numeric", month: "short" })}</p></article>)}
         </div>
       </section>
-      <p className="text-xs leading-5 text-dark-600">Data scope: latest {appointments.length} appointments returned for your verified doctor profile (maximum 100). Duration uses the appointment&apos;s stored duration or a 30-minute fallback. This is an operational snapshot, not a measure of clinical complexity or a complete historical productivity score.</p>
+      <p className="text-xs leading-5 text-dark-600">Data scope: latest {appointments.length} appointments returned for your verified doctor profile (maximum 100). Duration uses the appointment&apos;s stored duration or a 30-minute fallback. The current Appwrite appointment status schema tracks pending, scheduled and cancelled only. This is an operational snapshot, not a measure of clinical outcomes or a complete historical productivity score.</p>
     </main>
   </DashboardShell>;
 }
