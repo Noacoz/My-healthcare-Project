@@ -284,12 +284,19 @@ export async function respondToWaitlistOffer(entryId: string, response: "accept"
     if (message === "PATIENT_TIME_CONFLICT") {
       await tablesDB.updateRow({ databaseId: DATABASE_ID!, tableId: WAITLIST_TABLE, rowId: entryId, data: { status: "declined" } }).catch(() => undefined);
       await createCarePulseAuditEvent({ actorUserId: account.$id, actorRole: "patient", action: "waitlist.offer_unusable", resourceType: "appointment_waitlist", resourceId: entryId, summary: "Patient could not accept the offer because of another active appointment." });
-      await offerWaitlistForCancelledAppointment(String((await tablesDB.getRow({ databaseId: DATABASE_ID!, tableId: WAITLIST_TABLE, rowId: entryId })).offeredAppointmentId || "")).catch(() => undefined);
+      const failedEntry = await tablesDB.getRow({ databaseId: DATABASE_ID!, tableId: WAITLIST_TABLE, rowId: entryId }).catch(() => null);
+      if (failedEntry && typeof failedEntry.offeredAppointmentId === "string") {
+        await offerWaitlistForCancelledAppointment(failedEntry.offeredAppointmentId).catch(() => undefined);
+      }
       return { success: false as const, error: "You already have another appointment at that time. The slot has been released to the next matching patient." };
     }
-    if (message === "DOCTOR_TIME_CONFLICT" || message === "DOCTOR_NOT_AVAILABLE") {
+    if ([
+      "DOCTOR_TIME_CONFLICT", "DOCTOR_NOT_AVAILABLE", "DOCTOR_AVAILABILITY_NOT_CONFIGURED",
+      "DOCTOR_PROFILE_INACTIVE", "DOCTOR_PROFILE_NOT_FOUND", "CLINIC_MINIMUM_NOTICE",
+      "CLINIC_MAX_ADVANCE", "CLINIC_SLOT_INTERVAL", "CLINIC_DAILY_LIMIT",
+    ].includes(message)) {
       await tablesDB.updateRow({ databaseId: DATABASE_ID!, tableId: WAITLIST_TABLE, rowId: entryId, data: { status: "expired" } }).catch(() => undefined);
-      return { success: false as const, error: "That slot is no longer available. Your waitlist request has been closed." };
+      return { success: false as const, error: "That slot no longer satisfies the clinic's scheduling rules. Your waitlist offer has been closed." };
     }
     if (message === "DOCTOR_NOT_AVAILABLE") return { success: false as const, error: "The released slot is no longer inside the doctor's published availability." };
     if (message === "CLINIC_MINIMUM_NOTICE" || message === "CLINIC_MAX_ADVANCE" || message === "CLINIC_SLOT_INTERVAL" || message === "CLINIC_DAILY_LIMIT") {
