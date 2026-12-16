@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Activity, Building2, CalendarDays, ClipboardList, FileText, HeartPulse,
+  Activity, Building2, CalendarDays, FileText, HeartPulse,
   LayoutDashboard, Stethoscope, Users, type LucideIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
