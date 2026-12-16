@@ -1,11 +1,10 @@
-import { Client, ID, TablesDB } from "node-appwrite";
+import { Client, TablesDB } from "node-appwrite";
 
 const required = ["NEXT_PUBLIC_ENDPOINT", "PROJECT_ID", "API_KEY", "DATABASE_ID", "APPOINTMENT_COLLECTION_ID", "DOCTOR_COLLECTION_ID"];
 for (const key of required) if (!process.env[key]) throw new Error("Missing required environment variable: " + key);
 
 const databaseId = process.env.DATABASE_ID;
 const appointmentsTable = process.env.APPOINTMENT_COLLECTION_ID;
-const doctorsTable = process.env.DOCTOR_COLLECTION_ID;
 const client = new Client().setEndpoint(process.env.NEXT_PUBLIC_ENDPOINT).setProject(process.env.PROJECT_ID).setKey(process.env.API_KEY);
 const tablesDB = new TablesDB(client);
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
