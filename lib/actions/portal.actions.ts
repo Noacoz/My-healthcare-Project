@@ -163,6 +163,7 @@ export async function getDoctorPortalData() {
           "schedule",
           "status",
           "reason",
+          "durationMinutes",
           "proposedSchedule",
           "rescheduleStatus",
           "rescheduleReason",
