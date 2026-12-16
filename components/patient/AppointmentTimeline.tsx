@@ -59,7 +59,7 @@ export function AppointmentTimeline({ appointment }: { appointment: TimelineAppo
     setError("");
     try {
       const result = await getPatientAppointmentTimeline(appointment.$id);
-      setEvents(result as AuditEvent[]);
+      setEvents(result as unknown as AuditEvent[]);
       setLoaded(true);
     } catch {
       setError("The detailed appointment history could not be loaded.");
