@@ -28,10 +28,10 @@ function label(status: string) {
   return status.replaceAll("_", " ").replace(/\b\w/g, character => character.toUpperCase());
 }
 
-export function PatientAppointmentTimeline({ appointments }: { appointments: TimelineItem[] }) {
+export function PatientAppointmentTimeline({ appointments, referenceTime }: { appointments: TimelineItem[]; referenceTime: number }) {
   const [filter, setFilter] = useState<Filter>("all");
   const [expanded, setExpanded] = useState<string | null>(null);
-  const now = Date.now();
+  const now = referenceTime;
 
   const rows = useMemo(() => [...appointments]
     .filter(item => {
