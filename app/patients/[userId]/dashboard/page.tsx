@@ -6,6 +6,7 @@ import { LogoutButton } from "@/components/LogoutButton";
 import { MedicalRecordUploadForm } from "@/components/MedicalRecordUploadForm";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 import { PatientAppointmentControls } from "@/components/PatientAppointmentControls";
+import { PatientAppointmentNegotiation } from "@/components/patient/PatientAppointmentNegotiation";
 import { PatientProfileEditor } from "@/components/PatientProfileEditor";
 import { StatusBadge } from "@/components/StatusBadge";
 import { getPatientClinicalData } from "@/lib/actions/clinical.actions";
@@ -77,6 +78,9 @@ export default async function PatientDashboard({
     primaryPhysician: string;
     reason: string;
     cancellationReason?: string;
+    proposedSchedule?: string | Date | null;
+    rescheduleStatus?: string | null;
+    rescheduleReason?: string | null;
   }>;
 
   const upcomingCount = appointments.filter((appointment) => {
@@ -242,6 +246,13 @@ export default async function PatientDashboard({
                         </div>
                       </div>
                       {editable && <PatientAppointmentControls appointmentId={appointment.$id} />}
+                      <PatientAppointmentNegotiation
+                        appointmentId={appointment.$id}
+                        proposedSchedule={appointment.proposedSchedule}
+                        rescheduleStatus={appointment.rescheduleStatus}
+                        rescheduleReason={appointment.rescheduleReason}
+                        editable={editable}
+                      />
                     </article>
                   );
                 })}
