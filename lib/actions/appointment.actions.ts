@@ -487,6 +487,12 @@ export const updateAppointment = async (input: UpdateAppointmentParams) => {
       data,
     });
 
+    if (notificationType === "appointment_cancelled") {
+      await offerWaitlistForCancelledAppointment(input.appointmentId).catch((error: unknown) => {
+        console.error("Waitlist matching after admin cancellation failed:", error instanceof Error ? error.message : "UNKNOWN");
+      });
+    }
+
     const recipient =
       typeof existing.userId === "string" ? existing.userId : "";
     const patientId = getPatientRowId(existing);
