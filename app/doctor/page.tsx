@@ -1,12 +1,11 @@
 import Link from "next/link";
-import { DashboardShell } from "@/components/dashboard/DashboardShell";
 import { redirect } from "next/navigation";
 
 import { AssignedPatientClinicalContext } from "@/components/doctor/AssignedPatientClinicalContext";
+import { DashboardShell } from "@/components/dashboard/DashboardShell";
 import { DoctorAvailabilityManager } from "@/components/doctor/DoctorAvailabilityManager";
 import { DoctorEncounterForms } from "@/components/doctor/DoctorEncounterForms";
 import { DoctorOutcomeControls } from "@/components/doctor/DoctorOutcomeControls";
-import { LogoutButton } from "@/components/LogoutButton";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 import { StatusBadge } from "@/components/StatusBadge";
 import { getDoctorAvailability } from "@/lib/actions/availability.actions";

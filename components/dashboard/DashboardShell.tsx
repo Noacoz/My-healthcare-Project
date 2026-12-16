@@ -30,7 +30,6 @@ const navigation: Record<DashboardRole, { label: string; items: NavigationItem[]
       { href: "/doctor", label: "Overview", icon: LayoutDashboard },
       { href: "/doctor#appointments", label: "Appointments", icon: CalendarDays },
       { href: "/doctor#availability", label: "Availability", icon: Activity },
-      { href: "/doctor#clinical-workspace", label: "Clinical workspace", icon: ClipboardList },
     ],
   },
   patient: {
