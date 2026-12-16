@@ -37,7 +37,7 @@ export default async function PatientAppointmentsPage({ params }: SearchParamPro
       <AppointmentCalendar appointments={rows} heading="Your appointment calendar" timezone={rules.timezone} />
       {/* Server timestamp keeps the upcoming/past split consistent for this dynamic page render. */}
       {/* eslint-disable-next-line react-hooks/purity */}
-      <PatientAppointmentTimeline appointments={rows} referenceTime={Date.now()} />
+      <PatientAppointmentTimeline appointments={rows} referenceTime={Date.now()} timezone={rules.timezone} />
       <PatientWaitlistPanel entries={waitlist.entries as Array<{ $id: string; status: string; primaryPhysician: string; preferredStartAt: string | Date; preferredEndAt: string | Date; offeredSchedule?: string | Date | null; offerExpiresAt?: string | Date | null }>} cancelledAppointmentIds={rows.filter(row => row.status === "cancelled").map(row => row.$id)} ready={waitlist.ready} timezone={rules.timezone} />
       <section className="space-y-4">
         {rows.length === 0 ? <div className="rounded-2xl border border-dashed border-dark-500 p-10 text-center"><h2 className="font-semibold">No appointments yet</h2><p className="mt-2 text-sm text-dark-700">Your booking requests and confirmed visits will appear here.</p></div> :
@@ -46,7 +46,7 @@ export default async function PatientAppointmentsPage({ params }: SearchParamPro
             return <article key={row.$id} className="space-y-3 rounded-2xl border border-dark-400 bg-dark-200 p-5">
               <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start"><div><h2 className="font-semibold">Dr. {row.primaryPhysician}</h2><p className="mt-1 text-sm text-dark-700">{formatDateTime(row.schedule).dateTime}</p><p className="mt-2 text-sm">{row.reason}</p>{row.cancellationReason && <p className="mt-2 text-sm text-red-300">Cancellation reason: {row.cancellationReason}</p>}</div><StatusBadge status={row.status} /></div>
               {editable && !["doctor_proposed", "patient_requested"].includes(String(row.rescheduleStatus || "")) && <PatientAppointmentControls appointmentId={row.$id} />}
-              <PatientAppointmentNegotiation appointmentId={row.$id} proposedSchedule={row.proposedSchedule} rescheduleStatus={row.rescheduleStatus} rescheduleReason={row.rescheduleReason} editable={editable} />
+              <PatientAppointmentNegotiation appointmentId={row.$id} proposedSchedule={row.proposedSchedule} rescheduleStatus={row.rescheduleStatus} rescheduleReason={row.rescheduleReason} editable={editable} timezone={rules.timezone} />
             </article>;
           })}
       </section>
