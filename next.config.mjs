@@ -1,6 +1,4 @@
-import sentryNextjs from "@sentry/nextjs";
-
-const { withSentryConfig } = sentryNextjs;
+import { withSentryConfig } from "@sentry/nextjs/config";
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
@@ -15,7 +13,6 @@ export default withSentryConfig(nextConfig, {
   silent: !process.env.CI,
   widenClientFileUpload: true,
   reactComponentAnnotation: { enabled: true },
-  tunnelRoute: "/monitoring",
   hideSourceMaps: true,
   disableLogger: true,
   automaticVercelMonitors: true,
