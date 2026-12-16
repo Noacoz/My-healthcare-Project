@@ -2,16 +2,16 @@ import { redirect } from "next/navigation";
 
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
-import { PatientAppointmentNegotiation } from "@/components/patient/PatientAppointmentNegotiation";
 import { AppointmentTimeline } from "@/components/patient/AppointmentTimeline";
+import { PatientAppointmentNegotiation } from "@/components/patient/PatientAppointmentNegotiation";
 import { PatientWaitlistPanel } from "@/components/patient/PatientWaitlistPanel";
-import { getMyAppointmentWaitlist } from "@/lib/actions/clinic-operations.actions";
-import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import { PatientAppointmentControls } from "@/components/PatientAppointmentControls";
 import { StatusBadge } from "@/components/StatusBadge";
+import { getMyAppointmentWaitlist } from "@/lib/actions/clinic-operations.actions";
 import { getMyNotifications } from "@/lib/actions/notification.actions";
 import { getPatientPortalData } from "@/lib/actions/portal.actions";
 import { requirePatient } from "@/lib/auth";
+import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import { formatDateTime } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
