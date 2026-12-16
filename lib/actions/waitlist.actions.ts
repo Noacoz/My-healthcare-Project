@@ -186,8 +186,15 @@ export async function respondToWaitlistOffer(entryId: string, response: "accept"
     }
 
     const slotAppointment = await tablesDB.getRow({ databaseId: DATABASE_ID, tableId: APPOINTMENT_COLLECTION_ID, rowId: String(entry.offeredAppointmentId) });
-    if (slotAppointment.status !== "cancelled" || slotAppointment.doctorId !== entry.doctorId) {
+    const offeredSchedule = new Date(String(entry.offeredSchedule));
+    const slotSchedule = new Date(String(slotAppointment.schedule));
+    if (slotAppointment.status !== "cancelled" || slotAppointment.doctorId !== entry.doctorId ||
+        !Number.isFinite(offeredSchedule.getTime()) || !Number.isFinite(slotSchedule.getTime()) ||
+        offeredSchedule.getTime() !== slotSchedule.getTime()) {
       await tablesDB.updateRow({ databaseId: DATABASE_ID, tableId: WAITLIST_TABLE, rowId: entryId, data: { status: "expired" } });
+      if (slotAppointment.status === "cancelled" && slotAppointment.doctorId === entry.doctorId) {
+        await offerWaitlistForCancelledAppointment(String(entry.offeredAppointmentId)).catch(() => undefined);
+      }
       return { success: false as const, error: "That appointment slot is no longer available." };
     }
 
@@ -204,7 +211,7 @@ export async function respondToWaitlistOffer(entryId: string, response: "accept"
     const patient = patientRows.rows[0];
     if (!patient) return { success: false as const, error: "Your patient profile could not be verified." };
 
-    const schedule = new Date(String(entry.offeredSchedule));
+    const schedule = offeredSchedule;
     let appointment;
     try {
       appointment = await tablesDB.getRow({ databaseId: DATABASE_ID, tableId: APPOINTMENT_COLLECTION_ID, rowId: appointmentId });
@@ -274,8 +281,16 @@ export async function respondToWaitlistOffer(entryId: string, response: "accept"
   } catch (error) {
     const appwriteError = error as { code?: number; type?: string };
     const message = error instanceof Error ? error.message : "";
-    if (message === "PATIENT_TIME_CONFLICT") return { success: false as const, error: "You already have another appointment at that time. Your waitlist offer remains available until it expires." };
-    if (message === "DOCTOR_TIME_CONFLICT") return { success: false as const, error: "Another patient has taken this slot. Your waitlist request is still visible in your history." };
+    if (message === "PATIENT_TIME_CONFLICT") {
+      await tablesDB.updateRow({ databaseId: DATABASE_ID!, tableId: WAITLIST_TABLE, rowId: entryId, data: { status: "declined" } }).catch(() => undefined);
+      await createCarePulseAuditEvent({ actorUserId: account.$id, actorRole: "patient", action: "waitlist.offer_unusable", resourceType: "appointment_waitlist", resourceId: entryId, summary: "Patient could not accept the offer because of another active appointment." });
+      await offerWaitlistForCancelledAppointment(String((await tablesDB.getRow({ databaseId: DATABASE_ID!, tableId: WAITLIST_TABLE, rowId: entryId })).offeredAppointmentId || "")).catch(() => undefined);
+      return { success: false as const, error: "You already have another appointment at that time. The slot has been released to the next matching patient." };
+    }
+    if (message === "DOCTOR_TIME_CONFLICT" || message === "DOCTOR_NOT_AVAILABLE") {
+      await tablesDB.updateRow({ databaseId: DATABASE_ID!, tableId: WAITLIST_TABLE, rowId: entryId, data: { status: "expired" } }).catch(() => undefined);
+      return { success: false as const, error: "That slot is no longer available. Your waitlist request has been closed." };
+    }
     if (message === "DOCTOR_NOT_AVAILABLE") return { success: false as const, error: "The released slot is no longer inside the doctor's published availability." };
     if (message === "CLINIC_MINIMUM_NOTICE" || message === "CLINIC_MAX_ADVANCE" || message === "CLINIC_SLOT_INTERVAL" || message === "CLINIC_DAILY_LIMIT") {
       return { success: false as const, error: "The released slot no longer satisfies the clinic's scheduling rules." };
