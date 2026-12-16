@@ -172,6 +172,7 @@ async function main() {
   const reminders = "appointment_reminders";
   await provisionTable(reminders, "Appointment Reminders", [
     { key: "appointmentId", type: "varchar", create: columnCreators.varchar(reminders, "appointmentId", 36, true) },
+    { key: "appointmentSchedule", type: "datetime", create: columnCreators.datetime(reminders, "appointmentSchedule", true) },
     { key: "recipientUserId", type: "varchar", create: columnCreators.varchar(reminders, "recipientUserId", 36, true) },
     { key: "recipientRole", type: "enum", create: columnCreators.enum(reminders, "recipientRole", ["patient", "doctor"], true) },
     { key: "reminderOffsetMinutes", type: "integer", create: columnCreators.integer(reminders, "reminderOffsetMinutes", true, 5, 10080) },
