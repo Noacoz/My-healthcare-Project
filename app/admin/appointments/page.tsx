@@ -1,11 +1,11 @@
-import { AppointmentCalendar } from "@/components/appointments/AppointmentCalendar";
 import { AdminAppointmentsTable } from "@/components/admin/AdminAppointmentsTable";
+import { AppointmentCalendar } from "@/components/appointments/AppointmentCalendar";
 import { PasskeyModal } from "@/components/PasskeyModal";
 import { getRecentAppointmentList } from "@/lib/actions/appointment.actions";
 import { getAdminServiceCatalog } from "@/lib/actions/catalog.actions";
 import { requireAdmin } from "@/lib/auth";
-import { getActiveDoctorDirectory } from "@/lib/doctor-directory";
 import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
+import { getActiveDoctorDirectory } from "@/lib/doctor-directory";
 import type { Appointment } from "@/types/appwrite.types";
 
 export const dynamic = "force-dynamic";
