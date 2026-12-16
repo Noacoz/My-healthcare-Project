@@ -6,6 +6,7 @@ import {
   APPOINTMENT_COLLECTION_ID,
   AVAILABILITY_COLLECTION_ID,
   DATABASE_ID,
+  DOCTOR_COLLECTION_ID,
   tablesDB,
 } from "@/lib/appwrite.config";
 import { clinicDateKey, getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
@@ -52,7 +53,7 @@ export async function assertDoctorAvailability(
   durationMinutes = DEFAULT_APPOINTMENT_DURATION_MINUTES,
   excludeAppointmentId?: string
 ) {
-  if (!DATABASE_ID || !AVAILABILITY_COLLECTION_ID || !APPOINTMENT_COLLECTION_ID) {
+  if (!DATABASE_ID || !AVAILABILITY_COLLECTION_ID || !APPOINTMENT_COLLECTION_ID || !DOCTOR_COLLECTION_ID) {
     throw new Error("DOCTOR_AVAILABILITY_NOT_CONFIGURED");
   }
   if (typeof doctorId !== "string" || !doctorId.trim()) {
@@ -61,6 +62,8 @@ export async function assertDoctorAvailability(
   if (!Number.isInteger(durationMinutes) || durationMinutes < 5 || durationMinutes > 480) {
     throw new Error("INVALID_APPOINTMENT_DURATION");
   }
+  const doctorProfile = await tablesDB.getRow({ databaseId: DATABASE_ID, tableId: DOCTOR_COLLECTION_ID, rowId: doctorId });
+  if (doctorProfile.isActive !== true) throw new Error("DOCTOR_PROFILE_INACTIVE");
 
   const rules = await getClinicSchedulingRules();
   const requestedStart = startAt.getTime();
