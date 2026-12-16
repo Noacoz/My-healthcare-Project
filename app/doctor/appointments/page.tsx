@@ -1,9 +1,9 @@
 import { redirect } from "next/navigation";
 
+import { DashboardShell } from "@/components/dashboard/DashboardShell";
 import { AssignedPatientClinicalContext } from "@/components/doctor/AssignedPatientClinicalContext";
 import { DoctorAppointmentControls } from "@/components/doctor/DoctorAppointmentControls";
 import { DoctorOutcomeControls } from "@/components/doctor/DoctorOutcomeControls";
-import { DashboardShell } from "@/components/dashboard/DashboardShell";
 import { StatusBadge } from "@/components/StatusBadge";
 import { getDoctorPortalData } from "@/lib/actions/portal.actions";
 import { requireDoctor, isCrossRoleAccount } from "@/lib/auth";
