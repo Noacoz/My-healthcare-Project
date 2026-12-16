@@ -85,7 +85,32 @@ async function main() {
   const appointments = process.env.APPOINTMENT_COLLECTION_ID;
   if (!appointments) throw new Error("Missing required environment variable: APPOINTMENT_COLLECTION_ID");
   await ensureColumn(appointments, "cancelledFromStatus", "enum", () => db.createEnumColumn({ databaseId, tableId: appointments, key: "cancelledFromStatus", elements: ["pending", "scheduled"], required: false }));
-  await ensureIndex(appointments, "doctor_status_idx", "key", ["doctorId", "status"]);
+  await ensureIndex(appointments, "doctorId_status_idx", "key", ["doctorId", "status"]);
+
+  const notifications = "notifications";
+  await ensureTable(notifications, "Notifications");
+  await ensureColumn(notifications, "recipientUserId", "varchar", () => db.createVarcharColumn({ databaseId, tableId: notifications, key: "recipientUserId", size: 36, required: true }));
+  await ensureColumn(notifications, "recipientRole", "enum", () => db.createEnumColumn({ databaseId, tableId: notifications, key: "recipientRole", elements: ["patient", "doctor", "admin"], required: true }));
+  await ensureColumn(notifications, "type", "enum", () => db.createEnumColumn({ databaseId, tableId: notifications, key: "type", elements: ["appointment_created", "appointment_scheduled", "appointment_cancelled", "appointment_completed", "appointment_no_show", "consultation_signed", "prescription_issued", "medical_record_uploaded"], required: true }));
+  await ensureColumn(notifications, "title", "varchar", () => db.createVarcharColumn({ databaseId, tableId: notifications, key: "title", size: 150, required: true }));
+  await ensureColumn(notifications, "message", "text", () => db.createTextColumn({ databaseId, tableId: notifications, key: "message", required: true }));
+  await ensureColumn(notifications, "resourceType", "enum", () => db.createEnumColumn({ databaseId, tableId: notifications, key: "resourceType", elements: ["appointment", "consultation", "prescription", "medical_record"], required: true }));
+  await ensureColumn(notifications, "resourceId", "varchar", () => db.createVarcharColumn({ databaseId, tableId: notifications, key: "resourceId", size: 36, required: true }));
+  await ensureColumn(notifications, "isRead", "boolean", () => db.createBooleanColumn({ databaseId, tableId: notifications, key: "isRead", required: true }));
+  await ensureIndex(notifications, "recipientUserId_idx", "key", ["recipientUserId"]);
+  await ensureIndex(notifications, "recipientUserId_isRead_idx", "key", ["recipientUserId", "isRead"]);
+
+  const availability = "doctor_availability";
+  await ensureTable(availability, "Doctor Availability");
+  await ensureColumn(availability, "doctorId", "varchar", () => db.createVarcharColumn({ databaseId, tableId: availability, key: "doctorId", size: 36, required: true }));
+  await ensureColumn(availability, "createdByUserId", "varchar", () => db.createVarcharColumn({ databaseId, tableId: availability, key: "createdByUserId", size: 36, required: true }));
+  await ensureColumn(availability, "startAt", "datetime", () => db.createDatetimeColumn({ databaseId, tableId: availability, key: "startAt", required: true }));
+  await ensureColumn(availability, "endAt", "datetime", () => db.createDatetimeColumn({ databaseId, tableId: availability, key: "endAt", required: true }));
+  await ensureColumn(availability, "status", "enum", () => db.createEnumColumn({ databaseId, tableId: availability, key: "status", elements: ["available", "unavailable", "cancelled"], required: true }));
+  await ensureColumn(availability, "note", "varchar", () => db.createVarcharColumn({ databaseId, tableId: availability, key: "note", size: 250, required: false }));
+  await ensureIndex(availability, "doctorId_startAt_idx", "key", ["doctorId", "startAt"]);
+  await ensureIndex(availability, "startAt_idx", "key", ["startAt"]);
+  await ensureIndex(availability, "doctorId_status_startAt_idx", "key", ["doctorId", "status", "startAt"]);
 
   const reminders = "appointment_reminders";
   await ensureTable(reminders, "Appointment reminders");
