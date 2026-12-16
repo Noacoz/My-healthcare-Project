@@ -78,7 +78,7 @@ const AdminPage = async () => {
             $createdAt: string;
           }>}
           unreadCount={notifications.unreadCount}
-          reason={notifications.reason}
+          reason={notifications.ready ? undefined : notifications.reason}
         />
 
         <section className="admin-stat">
@@ -115,9 +115,9 @@ const AdminPage = async () => {
         </section>
 
         <AdminAppointmentsTable
-          appointments={appointments.documents as Appointment[]}
+          appointments={appointments.documents as unknown as Appointment[]}
           doctors={doctorDirectory.doctors}
-          services={(serviceCatalog?.services || []) as Array<{
+          services={(serviceCatalog?.services || []) as unknown as Array<{
             id: string;
             name: string;
             description?: string;

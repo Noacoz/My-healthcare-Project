@@ -50,14 +50,14 @@ export default async function AdminServicesPage() {
 
         {catalog ? (
           <AdminServiceManager
-            departments={catalog.departments as Array<{
+            departments={catalog.departments as unknown as Array<{
               $id: string;
               name: string;
               slug: string;
               description?: string;
               isActive: boolean;
             }>}
-            services={catalog.services as Array<{
+            services={catalog.services as unknown as Array<{
               $id: string;
               departmentId: string;
               name: string;

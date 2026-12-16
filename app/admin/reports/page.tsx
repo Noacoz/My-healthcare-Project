@@ -26,11 +26,11 @@ export default async function AdminReportsPage() {
   ]);
 
   const activeDepartmentCount =
-    catalog?.departments.filter((department: { isActive: boolean }) => department.isActive).length || 0;
+    catalog?.departments.filter((department) => department.isActive === true).length || 0;
   const activeServiceCount =
-    catalog?.services.filter((service: { isActive: boolean }) => service.isActive).length || 0;
+    catalog?.services.filter((service) => service.isActive === true).length || 0;
 
-  const rows = appointments.documents as Array<{
+  const rows = appointments.documents as unknown as Array<{
     $id: string;
     status: Status;
     schedule: Date | string;
@@ -116,7 +116,7 @@ export default async function AdminReportsPage() {
             <p className="p-5 text-sm text-dark-700">No audit events have been recorded yet.</p>
           ) : (
             <div className="divide-y divide-dark-400">
-              {(auditTrail.events as Array<{
+              {(auditTrail.events as unknown as Array<{
                 $id: string;
                 actorRole: string;
                 action: string;

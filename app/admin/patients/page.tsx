@@ -25,7 +25,7 @@ export default async function AdminPatientsPage() {
   }
 
   const result = await getAdminPatientDirectory();
-  const patients = result.patients as AdminPatientRow[];
+  const patients = result.patients as unknown as AdminPatientRow[];
 
   return (
     <main className="min-h-screen bg-dark-300 text-white">
