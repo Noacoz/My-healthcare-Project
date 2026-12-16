@@ -23,12 +23,14 @@ export function AdminAppointmentsTable({
   appointments,
   doctors,
   services,
+  timezone,
 }: {
   appointments: Appointment[];
   doctors: DoctorOption[];
   services: ServiceOption[];
+  timezone: string;
 }) {
-  const columns = createAppointmentColumns(doctors, services);
+  const columns = createAppointmentColumns(doctors, services, timezone);
 
   return <DataTable columns={columns} data={appointments} />;
 }
