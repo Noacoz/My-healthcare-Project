@@ -8,6 +8,20 @@ import {
   proposeDoctorAppointmentTime,
 } from "@/lib/actions/doctor-appointment.actions";
 
+function explainActionError(error: unknown) {
+  const code = error instanceof Error ? error.message : "";
+  const messages: Record<string, string> = {
+    DOCTOR_AVAILABILITY_NOT_CONFIGURED: "The doctor availability calendar is not provisioned yet. Ask the administrator to complete the operations schema setup.",
+    DOCTOR_NOT_AVAILABLE: "That time is outside your published availability. Choose a time inside an available window.",
+    DOCTOR_TIME_CONFLICT: "That time overlaps another active appointment. Choose a different time.",
+    CLINIC_MINIMUM_NOTICE: "That time is too soon under the clinic booking notice policy.",
+    CLINIC_MAX_ADVANCE: "That date is outside the clinic booking window.",
+    CLINIC_SLOT_INTERVAL: "Choose a start time that matches the clinic's booking interval.",
+    CLINIC_DAILY_LIMIT: "The clinic's daily appointment capacity has been reached for that date.",
+  };
+  return messages[code] || (error instanceof Error ? error.message : "The appointment action could not be completed.");
+}
+
 export function DoctorAppointmentControls({
   appointmentId,
   status,
@@ -32,7 +46,7 @@ export function DoctorAppointmentControls({
       setMessage("Appointment confirmed and patient notified.");
       router.refresh();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "The appointment could not be confirmed.");
+      setError(explainActionError(cause));
     } finally { setBusy(false); }
   }
 
@@ -50,7 +64,7 @@ export function DoctorAppointmentControls({
       setMessage("Alternative time sent to the patient. The original booking remains unchanged until the patient responds.");
       router.refresh();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "The alternative time could not be sent.");
+      setError(explainActionError(cause));
     } finally { setBusy(false); }
   }
 
