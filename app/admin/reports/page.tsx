@@ -118,6 +118,9 @@ export default async function AdminReportsPage() {
           statusData={statusChart}
           trendTitle="Appointments by month"
           trendData={appointmentTrend}
+          secondaryTrendTitle="Patient registrations by month"
+          secondaryTrendData={monthlyRecordChartData(patients.patients as unknown as Array<{ $createdAt: string }>, "$createdAt")}
+          secondaryTrendNote="Calculated from the latest 100 patient records returned by the admin directory query."
           statusNote={appointments.countsAreRecentSample ? "Counts are calculated from the latest 25 appointments because full status counts are not currently available." : "Counts use Appwrite status totals across the appointment table."}
           trendNote="Trend is calculated from the latest 25 appointment records returned by the current dashboard query; it is not a full historical series."
         />
