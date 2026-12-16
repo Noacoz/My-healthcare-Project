@@ -34,7 +34,12 @@ export const DEFAULT_CLINIC_RULES: ClinicSchedulingRules = {
   waitlistOfferMinutes: 120,
 };
 
-function safeInteger(value: unknown, fallback: number, min: number, max: number) {\n  const number = Number(value);\n  return Number.isInteger(number) ? Math.min(max, Math.max(min, number)) : fallback;\n}\n\nexport async function getClinicSchedulingRules(): Promise<ClinicSchedulingRules> {
+function safeInteger(value: unknown, fallback: number, min: number, max: number) {
+  const number = Number(value);
+  return Number.isInteger(number) ? Math.min(max, Math.max(min, number)) : fallback;
+}
+
+export async function getClinicSchedulingRules(): Promise<ClinicSchedulingRules> {
   if (!DATABASE_ID) return DEFAULT_CLINIC_RULES;
   try {
     const row = await tablesDB.getRow({
@@ -42,14 +47,20 @@ function safeInteger(value: unknown, fallback: number, min: number, max: number)
       tableId: CLINIC_RULES_TABLE,
       rowId: "default",
     });
+    let timezone = typeof row.timezone === "string" ? row.timezone : DEFAULT_CLINIC_RULES.timezone;
+    try {
+      new Intl.DateTimeFormat("en", { timeZone: timezone }).format(new Date());
+    } catch {
+      timezone = DEFAULT_CLINIC_RULES.timezone;
+    }
     return {
-      timezone: typeof row.timezone === "string" ? row.timezone : DEFAULT_CLINIC_RULES.timezone,
-      minNoticeMinutes: Number(row.minNoticeMinutes ?? DEFAULT_CLINIC_RULES.minNoticeMinutes),
-      maxAdvanceDays: Number(row.maxAdvanceDays ?? DEFAULT_CLINIC_RULES.maxAdvanceDays),
-      slotIntervalMinutes: Number(row.slotIntervalMinutes ?? DEFAULT_CLINIC_RULES.slotIntervalMinutes),
-      bufferMinutes: Number(row.bufferMinutes ?? DEFAULT_CLINIC_RULES.bufferMinutes),
-      maxDailyAppointments: Number(row.maxDailyAppointments ?? DEFAULT_CLINIC_RULES.maxDailyAppointments),
-      cancellationNoticeHours: Number(row.cancellationNoticeHours ?? DEFAULT_CLINIC_RULES.cancellationNoticeHours),
+      timezone,
+      minNoticeMinutes: safeInteger(row.minNoticeMinutes, DEFAULT_CLINIC_RULES.minNoticeMinutes, 0, 10080),
+      maxAdvanceDays: safeInteger(row.maxAdvanceDays, DEFAULT_CLINIC_RULES.maxAdvanceDays, 1, 730),
+      slotIntervalMinutes: safeInteger(row.slotIntervalMinutes, DEFAULT_CLINIC_RULES.slotIntervalMinutes, 5, 120),
+      bufferMinutes: safeInteger(row.bufferMinutes, DEFAULT_CLINIC_RULES.bufferMinutes, 0, 120),
+      maxDailyAppointments: safeInteger(row.maxDailyAppointments, DEFAULT_CLINIC_RULES.maxDailyAppointments, 0, 100),
+      cancellationNoticeHours: safeInteger(row.cancellationNoticeHours, DEFAULT_CLINIC_RULES.cancellationNoticeHours, 0, 720),
       remindersEnabled: row.remindersEnabled !== false,
       reminder24hEnabled: row.reminder24hEnabled !== false,
       reminder2hEnabled: row.reminder2hEnabled !== false,
