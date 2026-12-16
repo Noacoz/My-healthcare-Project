@@ -12,7 +12,8 @@
     "lint": "eslint .",
     "appwrite:provision-doctors": "node --env-file=.env.local scripts/provision-doctor-registry.mjs",
     "appwrite:provision-clinical": "node --env-file=.env.local scripts/provision-clinical-workflows.mjs",
-    "appwrite:provision-appointment-negotiation": "node --env-file=.env.local scripts/provision-appointment-negotiation.mjs"
+    "appwrite:provision-appointment-negotiation": "node --env-file=.env.local scripts/provision-appointment-negotiation.mjs",
+    "appwrite:provision-clinic-operations": "node --env-file=.env.local scripts/provision-clinic-operations.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.4.0",
