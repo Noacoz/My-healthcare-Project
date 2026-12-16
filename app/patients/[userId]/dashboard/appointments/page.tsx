@@ -4,6 +4,7 @@ import { AppointmentCalendar } from "@/components/appointments/AppointmentCalend
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 import { PatientAppointmentNegotiation } from "@/components/patient/PatientAppointmentNegotiation";
+import { PatientAppointmentTimeline } from "@/components/patient/PatientAppointmentTimeline";
 import { PatientAppointmentControls } from "@/components/PatientAppointmentControls";
 import { StatusBadge } from "@/components/StatusBadge";
 import { getMyNotifications } from "@/lib/actions/notification.actions";
@@ -30,6 +31,7 @@ export default async function PatientAppointmentsPage({ params }: SearchParamPro
       <NotificationCenter ready={notifications.ready} items={notifications.items as Array<{ $id: string; title: string; message: string; type: string; isRead: boolean; $createdAt: string }>} unreadCount={notifications.unreadCount} reason={notifications.ready ? undefined : notifications.reason} />
       <div className="flex flex-wrap gap-3"><div className="rounded-xl border border-dark-400 bg-dark-200 px-4 py-3 text-sm">Total appointments <strong className="ml-2">{data.totalAppointments}</strong></div><a href={"/patients/" + account.$id + "/new-appointment"} className="rounded-xl bg-green-600 px-4 py-3 text-sm font-semibold text-white">Book an appointment</a></div>
       <AppointmentCalendar appointments={rows} heading="Your appointment calendar" />
+      <PatientAppointmentTimeline appointments={rows} />
       <section className="space-y-4">
         {rows.length === 0 ? <div className="rounded-2xl border border-dashed border-dark-500 p-10 text-center"><h2 className="font-semibold">No appointments yet</h2><p className="mt-2 text-sm text-dark-700">Your booking requests and confirmed visits will appear here.</p></div> :
           rows.map(row => {
