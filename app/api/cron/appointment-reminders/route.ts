@@ -158,13 +158,43 @@ async function runReminders() {
 
     try {
       const appointment = await tablesDB.getRow({ databaseId: DATABASE_ID, tableId: APPOINTMENT_COLLECTION_ID, rowId: String(reminder.appointmentId) });
-      if (appointment.status !== "scheduled" || new Date(String(appointment.schedule)).toISOString() !== new Date(String(reminder.appointmentSchedule)).toISOString()) {
-        await tablesDB.updateRow({ databaseId: DATABASE_ID, tableId: REMINDERS_TABLE, rowId: reminder.$id, data: { status: "skipped", lastError: "Appointment was cancelled, completed or rescheduled." } });
+      const currentSchedule = new Date(String(appointment.schedule));
+      const queuedSchedule = new Date(String(reminder.appointmentSchedule));
+      if (appointment.status !== "scheduled" || !Number.isFinite(currentSchedule.getTime()) ||
+          !Number.isFinite(queuedSchedule.getTime()) || currentSchedule.getTime() !== queuedSchedule.getTime()) {
+        await tablesDB.updateRow({ databaseId: DATABASE_ID, tableId: REMINDERS_TABLE, rowId: reminder.$id, data: { status: "skipped", lockedUntil: null, lastError: "Appointment was cancelled, completed or rescheduled." } });
         skipped += 1;
         continue;
       }
 
-      const offsetLabel = Number(reminder.reminderOffsetMinutes) >= 1440 ? "24-hour" : "2-hour";
+      const offset = Number(reminder.reminderOffsetMinutes);
+      const offsetEnabled = offset === 1440 ? rules.reminder24hEnabled : offset === 120 ? rules.reminder2hEnabled : false;
+      if (!rules.remindersEnabled || !offsetEnabled) {
+        await tablesDB.updateRow({ databaseId: DATABASE_ID, tableId: REMINDERS_TABLE, rowId: reminder.$id, data: { status: "skipped", lockedUntil: null, lastError: "This reminder type is disabled by current clinic settings." } });
+        skipped += 1;
+        continue;
+      }
+
+      if (reminder.recipientRole === "patient" && appointment.userId !== reminder.recipientUserId) {
+        await tablesDB.updateRow({ databaseId: DATABASE_ID, tableId: REMINDERS_TABLE, rowId: reminder.$id, data: { status: "skipped", lockedUntil: null, lastError: "Patient recipient no longer matches the appointment owner." } });
+        skipped += 1;
+        continue;
+      }
+      if (reminder.recipientRole === "doctor") {
+        if (typeof appointment.doctorId !== "string") {
+          await tablesDB.updateRow({ databaseId: DATABASE_ID, tableId: REMINDERS_TABLE, rowId: reminder.$id, data: { status: "skipped", lockedUntil: null, lastError: "Appointment has no active doctor assignment." } });
+          skipped += 1;
+          continue;
+        }
+        const doctor = await tablesDB.getRow({ databaseId: DATABASE_ID, tableId: DOCTOR_COLLECTION_ID, rowId: appointment.doctorId });
+        if (doctor.isActive !== true || doctor.userId !== reminder.recipientUserId) {
+          await tablesDB.updateRow({ databaseId: DATABASE_ID, tableId: REMINDERS_TABLE, rowId: reminder.$id, data: { status: "skipped", lockedUntil: null, lastError: "Doctor recipient is no longer active or assigned." } });
+          skipped += 1;
+          continue;
+        }
+      }
+
+      const offsetLabel = offset === 1440 ? "24-hour" : "2-hour";
       const message = reminder.recipientRole === "doctor"
         ? "You have a patient appointment coming up. Open CarePulse to review your schedule."
         : "Your CarePulse appointment is coming up. Open your patient portal to review the date and time.";
