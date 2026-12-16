@@ -35,6 +35,7 @@ export default async function DoctorAppointmentsPage() {
     <main className="mx-auto w-full max-w-7xl space-y-8 p-5 md:p-10">
       <header><p className="text-sm uppercase tracking-[0.18em] text-green-400">Clinical workspace</p><h1 className="mt-2 text-3xl font-bold">Appointments</h1><p className="mt-2 text-sm text-dark-700">Review requests, resolve proposed times and manage your confirmed schedule.</p></header>
       <AppointmentCalendar appointments={rows} heading="Doctor schedule" timezone={rules.timezone} />
+      {data.appointmentsTruncated && <p role="status" className="rounded-lg border border-amber-800 bg-amber-950/20 p-3 text-sm text-amber-100">Showing the latest 500 appointments. Older history is not included in this calendar view.</p>}
       <section className="grid gap-4 sm:grid-cols-3">
         <article className="rounded-2xl border border-dark-400 bg-dark-200 p-5"><p className="text-sm text-dark-700">Awaiting action</p><p className="mt-2 text-3xl font-bold">{pending.length}</p></article>
         <article className="rounded-2xl border border-dark-400 bg-dark-200 p-5"><p className="text-sm text-dark-700">Confirmed</p><p className="mt-2 text-3xl font-bold">{upcoming.length}</p></article>
