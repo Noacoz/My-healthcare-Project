@@ -9,7 +9,7 @@ import {
 } from "@/lib/appwrite.config";
 import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import { isAuthorizedCronRequest } from "@/lib/cron-auth";
-import { decideReminderClaim, getReminderAppointmentWindow } from "@/lib/reminder-scheduler-logic";
+import { decideReminderClaim, getReminderAppointmentWindow, getReminderRunHealth } from "@/lib/reminder-scheduler-logic";
 import { expireWaitlistOffers } from "@/lib/server/waitlist";
 
 export const dynamic = "force-dynamic";
@@ -517,25 +517,34 @@ async function runReminders() {
   }
 
   let expiredOffers = 0;
+  let waitlistSweepFailed = false;
   try {
     expiredOffers = await expireWaitlistOffers();
   } catch (error) {
+    waitlistSweepFailed = true;
     console.error("Waitlist expiry sweep failed:", error instanceof Error ? error.message : "UNKNOWN");
   }
 
+  const health = getReminderRunHealth({
+    queueScanFailed,
+    deliveryFailed: delivery.failed,
+    waitlistSweepFailed,
+  });
   const body = {
-    success: !queueScanFailed,
+    success: health.success,
     queued,
     sent: delivery.sent,
     failed: delivery.failed,
     skipped: delivery.skipped,
     expiredOffers,
     checkedAppointments,
-    queueScanComplete: !queueScanFailed,
+    queueScanComplete: health.queueScanComplete,
+    deliveryComplete: health.deliveryComplete,
+    waitlistSweepComplete: health.waitlistSweepComplete,
     checkedAt: new Date().toISOString(),
   };
 
-  return NextResponse.json(body, { status: queueScanFailed ? 503 : 200 });
+  return NextResponse.json(body, { status: health.statusCode });
 }
 
 export async function POST(request: Request) {
