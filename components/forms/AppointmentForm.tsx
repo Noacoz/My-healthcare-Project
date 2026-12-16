@@ -15,6 +15,7 @@ import {
 } from "@/lib/actions/appointment.actions";
 import { getDoctorBookableAvailability } from "@/lib/actions/availability.actions";
 import { getAppointmentSchema } from "@/lib/validation";
+import { formatInTimeZone } from "@/lib/timezone";
 import { Appointment } from "@/types/appwrite.types";
 
 import "react-datepicker/dist/react-datepicker.css";
@@ -45,6 +46,7 @@ export const AppointmentForm = ({
   setOpen,
   doctors,
   services,
+  timezone = "Africa/Nairobi",
 }: {
   userId?: string;
   type: "create" | "schedule" | "cancel";
@@ -52,6 +54,7 @@ export const AppointmentForm = ({
   setOpen?: Dispatch<SetStateAction<boolean>>;
   doctors?: DoctorOption[];
   services?: ServiceOption[];
+  timezone?: string;
 }) => {
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
@@ -80,8 +83,9 @@ export const AppointmentForm = ({
     services?.find((service) => service.id === selectedServiceId)?.durationMinutes || 30;
   const [availability, setAvailability] = useState<{
     ready: boolean;
-    windows: Array<{ $id: string; startAt: string; endAt: string }>;
+    windows: Array<{ $id: string; startAt: string; endAt: string; durationMinutes?: number }>;
     reason?: string;
+    truncated?: boolean;
   }>({
     ready: false,
     windows: [],
@@ -100,17 +104,14 @@ export const AppointmentForm = ({
 
     let active = true;
 
-    getDoctorBookableAvailability(selectedDoctorName)
+    getDoctorBookableAvailability(selectedDoctorName, selectedDurationMinutes)
       .then((result) => {
         if (active) {
           setAvailability({
             ready: result.ready,
-            windows: result.windows as Array<{
-              $id: string;
-              startAt: string;
-              endAt: string;
-            }>,
+            windows: result.windows as Array<{ $id: string; startAt: string; endAt: string; durationMinutes?: number }>,
             reason: result.reason,
+            truncated: result.truncated,
           });
         }
       })
@@ -127,18 +128,9 @@ export const AppointmentForm = ({
     return () => {
       active = false;
     };
-  }, [type, selectedDoctorName]);
+  }, [type, selectedDoctorName, selectedDurationMinutes]);
 
-  const bookableWindows = availability.windows.filter((window) => {
-    const startAt = new Date(String(window.startAt)).getTime();
-    const endAt = new Date(String(window.endAt)).getTime();
-
-    return (
-      Number.isFinite(startAt) &&
-      Number.isFinite(endAt) &&
-      endAt - startAt >= selectedDurationMinutes * 60 * 1000
-    );
-  });
+  const bookableWindows = availability.windows;
 
   const onSubmit = async (
     values: z.infer<typeof AppointmentFormValidation>
@@ -156,6 +148,9 @@ export const AppointmentForm = ({
           values.schedule instanceof Date
             ? values.schedule
             : new Date(values.schedule);
+        if (!availability.ready) throw new Error("Live appointment availability could not be verified. Contact the clinic to book.");
+        const selectedSlot = availability.windows.some(slot => new Date(slot.startAt).getTime() === schedule.getTime());
+        if (!selectedSlot) throw new Error("Choose one of the currently available appointment slots shown above.");
 
         const created = await createAppointment({
           primaryPhysician: values.primaryPhysician,
@@ -212,6 +207,8 @@ export const AppointmentForm = ({
         "The selected time is outside the doctor's published availability.",
         "That time conflicts with another appointment. Choose another time.",
         "The selected clinic service is no longer available.",
+        "Live appointment availability could not be verified. Contact the clinic to book.",
+        "Choose one of the currently available appointment slots shown above.",
       ];
       setSubmitError(
         error instanceof Error && safeMessages.includes(error.message)
@@ -276,7 +273,7 @@ export const AppointmentForm = ({
             {type === "create" && selectedDoctorName && (
               <section className="rounded-xl border border-dark-500 bg-dark-300 p-4">
                 <div className="flex items-center justify-between gap-3">
-                  <h3 className="text-sm font-semibold">Published availability</h3>
+                  <h3 className="text-sm font-semibold">Available appointment slots ({timezone})</h3>
                   {availability.ready && (
                     <span className="text-xs text-dark-600">
                       {bookableWindows.length} matching windows
@@ -289,7 +286,7 @@ export const AppointmentForm = ({
                   </p>
                 ) : bookableWindows.length === 0 ? (
                   <p className="mt-2 text-xs leading-5 text-dark-700">
-                    This doctor has no future windows published yet. Please select another doctor or contact the clinic.
+                    No slots currently match this service, the doctor’s published hours and clinic scheduling rules. Choose another doctor or contact the clinic.
                   </p>
                 ) : (
                   <div className="mt-3 flex flex-wrap gap-2">
@@ -305,14 +302,14 @@ export const AppointmentForm = ({
                         className="rounded-lg border border-dark-500 px-3 py-2 text-left text-xs text-dark-700 transition hover:border-green-500 hover:text-white"
                       >
                         <span className="block font-semibold text-white">
-                          {new Date(String(window.startAt)).toLocaleDateString()}
+                          {formatInTimeZone(window.startAt, timezone, { weekday: "short", month: "short", day: "numeric", year: "numeric" })}
                         </span>
                         <span className="mt-1 block">
-                          {new Date(String(window.startAt)).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                          {formatInTimeZone(window.startAt, timezone, { hour: "2-digit", minute: "2-digit" })}
                           {" – "}
-                          {new Date(String(window.endAt)).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                          {formatInTimeZone(window.endAt, timezone, { hour: "2-digit", minute: "2-digit" })}
                         </span>
-                        <span className="mt-1 block text-green-300">Use window start</span>
+                        <span className="mt-1 block text-green-300">Select this slot</span>
                       </button>
                     ))}
                   </div>
