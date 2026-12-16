@@ -23,6 +23,7 @@ function getNavigation(role: DashboardRole, patientUserId?: string) {
       items: [
         { href: "/admin", label: "Overview", icon: LayoutDashboard },
         { href: "/admin/appointments", label: "Appointments", icon: CalendarDays },
+        { href: "/admin/calendar", label: "Calendar", icon: CalendarDays },
         { href: "/admin/patients", label: "Patients", icon: Users },
         { href: "/admin/doctors", label: "Doctors", icon: Stethoscope },
         { href: "/admin/services", label: "Departments & services", icon: Building2 },
