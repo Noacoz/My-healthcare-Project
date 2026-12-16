@@ -5,6 +5,7 @@ import { getRecentAppointmentList } from "@/lib/actions/appointment.actions";
 import { getAdminServiceCatalog } from "@/lib/actions/catalog.actions";
 import { requireAdmin } from "@/lib/auth";
 import { getActiveDoctorDirectory } from "@/lib/doctor-directory";
+import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import type { Appointment } from "@/types/appwrite.types";
 
 export const dynamic = "force-dynamic";
@@ -42,7 +43,7 @@ export default async function AdminAppointmentsPage() {
           Review new requests, confirm bookings, resolve schedule changes and monitor cancellations. Doctors handle their own appointment acceptance and proposed times; administrators retain clinic-wide oversight.
         </p>
       </header>
-      <AppointmentCalendar appointments={appointments.documents as unknown as Array<{ $id: string; schedule: string | Date; status: string; primaryPhysician: string; patient?: { name?: string } | string | null }>} heading="Clinic appointment calendar" />
+      <AppointmentCalendar appointments={appointments.documents as unknown as Array<{ $id: string; schedule: string | Date; status: string; primaryPhysician: string; patient?: { name?: string } | string | null }>} heading="Clinic appointment calendar" timezone={rules.timezone} />
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <article className="rounded-2xl border border-dark-400 bg-dark-200 p-5"><p className="text-sm text-dark-700">Pending requests</p><p className="mt-3 text-3xl font-bold tabular-nums">{appointments.pendingCount}</p></article>
         <article className="rounded-2xl border border-dark-400 bg-dark-200 p-5"><p className="text-sm text-dark-700">Confirmed</p><p className="mt-3 text-3xl font-bold tabular-nums">{appointments.scheduledCount}</p></article>
