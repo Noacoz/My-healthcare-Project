@@ -7,6 +7,7 @@ import { requireAdmin } from "@/lib/auth";
 import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import { getActiveDoctorDirectory } from "@/lib/doctor-directory";
 import type { Appointment } from "@/types/appwrite.types";
+import { formatInTimeZone } from "@/lib/timezone";
 
 export const dynamic = "force-dynamic";
 
@@ -57,7 +58,7 @@ export default async function AdminAppointmentsPage() {
         <div className="mb-4"><h2 className="text-xl font-semibold">Time-change requests</h2><p className="mt-1 text-sm text-dark-700">Clinic-wide visibility of patient requests and doctor proposals. Decisions remain with the assigned doctor and patient.</p></div>
         {negotiations.length === 0 ? <p className="rounded-xl border border-dashed border-dark-500 p-5 text-sm text-dark-700">No appointment time changes are awaiting a response.</p> :
           <div className="divide-y divide-dark-400">{negotiations.map(row => <article key={row.$id} className="flex flex-col justify-between gap-2 py-3 sm:flex-row sm:items-center">
-            <div><p className="font-medium">Dr. {row.primaryPhysician}</p><p className="mt-1 text-xs text-dark-700">Current: {new Date(String(row.schedule)).toLocaleString()}</p>{row.proposedSchedule && <p className="mt-1 text-xs text-amber-300">Proposed: {new Date(String(row.proposedSchedule)).toLocaleString()}</p>}{row.rescheduleReason && <p className="mt-1 text-xs text-dark-600">Reason: {row.rescheduleReason}</p>}</div>
+            <div><p className="font-medium">Dr. {row.primaryPhysician}</p><p className="mt-1 text-xs text-dark-700">Current: {formatInTimeZone(String(row.schedule), rules.timezone)}</p>{row.proposedSchedule && <p className="mt-1 text-xs text-amber-300">Proposed: {formatInTimeZone(String(row.proposedSchedule), rules.timezone)}</p>}{row.rescheduleReason && <p className="mt-1 text-xs text-dark-600">Reason: {row.rescheduleReason}</p>}</div>
             <span className="rounded-full border border-amber-800 px-3 py-1 text-xs text-amber-200">{row.rescheduleStatus === "doctor_proposed" ? "Awaiting patient" : "Awaiting doctor"}</span>
           </article>)}</div>}
       </section>
