@@ -135,11 +135,12 @@ export default async function DoctorDashboard() {
           statusData={statusChart}
           trendTitle="Assigned appointments by month"
           trendData={appointmentTrend}
-          statusNote="Based on the latest 100 appointments returned for your verified doctor profile."
-          trendNote="This is a recent-record view, not a full historical series; the current doctor query is limited to 100 assigned appointments."
+          statusNote="Based on the latest 500 appointments returned for your verified doctor profile."
+          trendNote="This is a recent-record view, not a full historical series; the doctor query is limited to 500 assigned appointments."
         />
 
 
+        {data.appointmentsTruncated && <p role="status" className="rounded-lg border border-amber-800 bg-amber-950/20 p-3 text-sm text-amber-100">The dashboard is showing the first 500 appointments assigned to your profile. Older records are not included in these charts.</p>}
         <DoctorWorkloadPanel appointments={appointments} timezone={schedulingRules.timezone} dailyCap={schedulingRules.maxDailyAppointments} />
         {!clinicalData.ready && (
           <section role="status" className="rounded-2xl border border-amber-900/70 bg-amber-950/30 p-5">
