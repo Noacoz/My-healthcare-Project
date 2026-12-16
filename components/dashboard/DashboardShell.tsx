@@ -28,6 +28,7 @@ function getNavigation(role: DashboardRole, patientUserId?: string) {
         { href: "/admin/services", label: "Departments & services", icon: Building2 },
         { href: "/admin/reports", label: "Reports", icon: FileText },
         { href: "/admin/scheduling", label: "Scheduling rules", icon: CalendarDays },
+        { href: "/admin/workload", label: "Doctor workload", icon: Activity },
       ],
     },
     doctor: {
