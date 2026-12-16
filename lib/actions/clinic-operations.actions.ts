@@ -208,7 +208,7 @@ export async function getClinicDoctorWorkload() {
   requireOperationsSchema();
   const [doctorResult, appointmentResult, rules] = await Promise.all([
     tablesDB.listRows({ databaseId: DATABASE_ID!, tableId: DOCTOR_COLLECTION_ID!, queries: [Query.select(["$id", "name", "isActive"]), Query.limit(200)] }),
-    tablesDB.listRows({ databaseId: DATABASE_ID!, tableId: APPOINTMENT_COLLECTION_ID!, queries: [Query.select(["$id", "doctorId", "schedule", "status", "durationMinutes"]), Query.limit(500)] }),
+    tablesDB.listRows({ databaseId: DATABASE_ID!, tableId: APPOINTMENT_COLLECTION_ID!, queries: [Query.orderDesc("$createdAt"), Query.select(["$id", "doctorId", "schedule", "status", "durationMinutes"]), Query.limit(500)] }),
     getClinicSchedulingRules(),
   ]);
   const now = new Date();
@@ -242,6 +242,7 @@ export async function getClinicCalendarData() {
     databaseId: DATABASE_ID!,
     tableId: APPOINTMENT_COLLECTION_ID!,
     queries: [
+      Query.greaterThanEqual("schedule", (() => { const today = new Date(); today.setHours(0, 0, 0, 0); return today.toISOString(); })()),
       Query.orderAsc("schedule"),
       Query.limit(500),
       Query.select(["$id", "$createdAt", "schedule", "status", "reason", "durationMinutes", "primaryPhysician", "doctorId", "patient.$id", "patient.name"]),
