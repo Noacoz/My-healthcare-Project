@@ -130,6 +130,8 @@ export async function acceptDoctorAppointment(appointmentId: string) {
   revalidatePath("/doctor");
   revalidatePath("/doctor/appointments");
   revalidatePath("/admin");
+  revalidatePath("/patients/" + String(existing.userId) + "/dashboard");
+  revalidatePath("/patients/" + String(existing.userId) + "/dashboard/appointments");
   return { success: true as const, appointment: updated };
 }
 
@@ -186,6 +188,8 @@ export async function proposeDoctorAppointmentTime(input: unknown) {
   revalidatePath("/doctor");
   revalidatePath("/doctor/appointments");
   revalidatePath("/admin");
+  revalidatePath("/patients/" + String(existing.userId) + "/dashboard");
+  revalidatePath("/patients/" + String(existing.userId) + "/dashboard/appointments");
   return { success: true as const, appointment: updated };
 }
 
@@ -257,7 +261,10 @@ export async function respondToDoctorAppointmentProposal(
   revalidatePath("/doctor");
   revalidatePath("/doctor/appointments");
   revalidatePath("/admin");
+  revalidatePath("/patients/" + String(existing.userId) + "/dashboard");
+  revalidatePath("/patients/" + String(existing.userId) + "/dashboard/appointments");
   revalidatePath("/patients/" + account.$id + "/dashboard");
+  revalidatePath("/patients/" + account.$id + "/dashboard/appointments");
   return { success: true as const, appointment: updated };
 }
 
@@ -295,6 +302,8 @@ export async function declinePatientTimeRequest(appointmentId: string) {
   revalidatePath("/doctor");
   revalidatePath("/doctor/appointments");
   revalidatePath("/admin");
+  revalidatePath("/patients/" + String(existing.userId) + "/dashboard");
+  revalidatePath("/patients/" + String(existing.userId) + "/dashboard/appointments");
   return { success: true as const, appointment: updated };
 }
 
@@ -338,5 +347,7 @@ export async function declineDoctorAppointment(appointmentId: string) {
   revalidatePath("/doctor");
   revalidatePath("/doctor/appointments");
   revalidatePath("/admin");
+  revalidatePath("/patients/" + String(existing.userId) + "/dashboard");
+  revalidatePath("/patients/" + String(existing.userId) + "/dashboard/appointments");
   return { success: true as const, appointment: updated };
 }
