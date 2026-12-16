@@ -192,7 +192,7 @@ export function CarePulseAssistant() {
               </button>
             </div>
             <p className="mt-2 px-1 text-[10px] leading-4 text-dark-600">
-              AI can make mistakes. Messages are sent to Vercel AI Gateway for model processing and are not saved in CarePulse. Do not enter patient names, IDs, diagnoses, prescriptions or other private health information. Not for medical advice or emergencies.
+              AI can make mistakes. Messages are processed by Groq to generate responses and are not saved in CarePulse. Do not enter patient names, IDs, diagnoses, prescriptions or other private health information. Not for medical advice or emergencies.
             </p>
           </form>
         </section>
