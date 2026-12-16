@@ -85,6 +85,7 @@ async function main() {
   const appointments = process.env.APPOINTMENT_COLLECTION_ID;
   if (!appointments) throw new Error("Missing required environment variable: APPOINTMENT_COLLECTION_ID");
   await ensureColumn(appointments, "cancelledFromStatus", "enum", () => db.createEnumColumn({ databaseId, tableId: appointments, key: "cancelledFromStatus", elements: ["pending", "scheduled"], required: false }));
+  await ensureIndex(appointments, "doctor_status_idx", "key", ["doctorId", "status"]);
 
   const reminders = "appointment_reminders";
   await ensureTable(reminders, "Appointment reminders");
@@ -122,6 +123,7 @@ async function main() {
   await ensureColumn(waitlist, "createdAt", "datetime", () => db.createDatetimeColumn({ databaseId, tableId: waitlist, key: "createdAt", required: true }));
   await ensureColumn(waitlist, "updatedAt", "datetime", () => db.createDatetimeColumn({ databaseId, tableId: waitlist, key: "updatedAt", required: true }));
   await ensureIndex(waitlist, "waitlist_status_idx", "key", ["status"]);
+  await ensureIndex(waitlist, "waitlist_status_created_idx", "key", ["status", "createdAt"]);
   await ensureIndex(waitlist, "waitlist_created_idx", "key", ["createdAt"]);
   await ensureIndex(waitlist, "waitlist_patient_status_idx", "key", ["patientUserId", "status"]);
   await ensureIndex(waitlist, "waitlist_doctor_status_idx", "key", ["doctorId", "status"]);
