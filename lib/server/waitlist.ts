@@ -24,6 +24,7 @@ export async function offerWaitlistForCancelledSlot(appointmentId: string) {
   const rules = await getClinicSchedulingRules();
   const slotDate = schedule.toLocaleDateString("en-CA", { timeZone: rules.timezone });
   const candidate = candidates.find(entry => {
+    if (entry.doctorId && entry.doctorId !== appointment.doctorId) return false;
     if (entry.doctorName && entry.doctorName !== appointment.primaryPhysician) return false;
     const start = new Date(String(entry.preferredStart));
     const end = new Date(String(entry.preferredEnd));
