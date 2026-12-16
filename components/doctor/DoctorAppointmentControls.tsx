@@ -14,6 +14,7 @@ function explainActionError(error: unknown) {
     DOCTOR_AVAILABILITY_NOT_CONFIGURED: "The doctor availability calendar is not provisioned yet. Ask the administrator to complete the operations schema setup.",
     DOCTOR_NOT_AVAILABLE: "That time is outside your published availability. Choose a time inside an available window.",
     DOCTOR_TIME_CONFLICT: "That time overlaps another active appointment. Choose a different time.",
+    PATIENT_TIME_CONFLICT: "The patient already has another appointment during that time. Choose a different time.",
     CLINIC_MINIMUM_NOTICE: "That time is too soon under the clinic booking notice policy.",
     CLINIC_MAX_ADVANCE: "That date is outside the clinic booking window.",
     CLINIC_SLOT_INTERVAL: "Choose a start time that matches the clinic's booking interval.",
