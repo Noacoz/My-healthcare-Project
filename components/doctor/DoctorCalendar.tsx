@@ -62,6 +62,10 @@ export function DoctorCalendar({
   const [selectedDay, setSelectedDay] = useState(() => clinicMidnight(new Date(), timeZone));
 
   useEffect(() => {
+    setSelectedDay(clinicMidnight(new Date(), timeZone));
+  }, [timeZone]);
+
+  useEffect(() => {
     const interval = window.setInterval(() => router.refresh(), 60_000);
     return () => window.clearInterval(interval);
   }, [router]);
