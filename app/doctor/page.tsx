@@ -45,8 +45,14 @@ export default async function DoctorDashboard() {
           <h1 className="mt-3 text-3xl font-bold">Profile setup required</h1>
           <p className="mt-4 text-sm leading-6 text-dark-700">{data.reason}</p>
           <p className="mt-6 text-xs leading-5 text-dark-600">
-            Your sign-in is verified, but appointment access remains disabled until an administrator links your account to a doctor profile and assigned appointment records.
+            Your sign-in is verified, but clinical access requires a doctor profile reviewed and activated by an administrator.
           </p>
+          <Link
+            href="/doctor/profile"
+            className="mt-6 inline-flex rounded-xl bg-green-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-green-500"
+          >
+            Create or view my doctor profile
+          </Link>
         </section>
       </main>
       </DashboardShell>
