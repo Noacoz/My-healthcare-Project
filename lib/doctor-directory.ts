@@ -11,6 +11,7 @@ import {
 import { isCrossRoleAccount } from "@/lib/auth";
 
 export type DoctorOption = {
+  id: string;
   name: string;
   image: string;
   specialty?: string;
@@ -51,6 +52,7 @@ export async function getActiveDoctorDirectory(): Promise<DoctorDirectoryResult>
     const doctors = result.rows
       .filter((row) => row.isActive === true && typeof row.name === "string")
       .map((row) => ({
+        id: String(row.$id),
         name: String(row.name),
         image: "/assets/images/dr-green.png",
         specialty: typeof row.specialty === "string" ? row.specialty : "",
