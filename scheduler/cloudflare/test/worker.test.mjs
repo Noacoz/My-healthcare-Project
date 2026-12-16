@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-
 import test from "node:test";
+
 import { dispatchAppointmentReminders } from "../src/index.mjs";
 
 const env = {
