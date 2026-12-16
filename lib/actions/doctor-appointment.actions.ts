@@ -51,13 +51,18 @@ async function getDoctorForAccount(userId: string) {
   return doctor;
 }
 
-async function notifyPatient(row: Record<string, unknown>, title: string, message: string) {
+async function notifyPatient(
+  row: Record<string, unknown>,
+  title: string,
+  message: string,
+  type: "appointment_scheduled" | "appointment_cancelled" = "appointment_scheduled"
+) {
   const recipient = typeof row.userId === "string" ? row.userId : "";
   if (!recipient) throw new Error("PATIENT_ACCOUNT_NOT_FOUND");
   await createCarePulseNotification({
     recipientUserId: recipient,
     recipientRole: "patient",
-    type: "appointment_scheduled",
+    type,
     title,
     message,
     resourceType: "appointment",
@@ -329,7 +334,7 @@ export async function declineDoctorAppointment(appointmentId: string) {
     },
   });
   await Promise.all([
-    notifyPatient(existing as Record<string, unknown>, "Appointment request not accepted", "Your doctor could not accept this booking. The appointment has been released; contact the clinic or submit another request."),
+    notifyPatient(existing as Record<string, unknown>, "Appointment request not accepted", "Your doctor could not accept this booking. The appointment has been released; contact the clinic or submit another request.", "appointment_cancelled"),
     createCarePulseAuditEvent({
       actorUserId: account.$id,
       actorRole: "doctor",
