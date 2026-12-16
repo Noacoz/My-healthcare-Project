@@ -12,6 +12,7 @@ import {
   DOCTOR_SESSION_COOKIE,
   PATIENT_SESSION_COOKIE,
   SESSION_COOKIE,
+  isCrossRoleAccount,
 } from "@/lib/auth";
 
 type LoginResult = { ok: true } | { ok: false };
@@ -38,15 +39,21 @@ function createSessionClient(secret: string) {
     .setSession(secret);
 }
 
-async function setSessionCookie(name: string, secret: string, expiresAt: string) {
+async function setSessionCookies(
+  names: string[],
+  secret: string,
+  expiresAt: string
+) {
   const cookieStore = await cookies();
-  cookieStore.set(name, secret, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "strict",
-    path: "/",
-    expires: new Date(expiresAt),
-  });
+  for (const name of names) {
+    cookieStore.set(name, secret, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "strict",
+      path: "/",
+      expires: new Date(expiresAt),
+    });
+  }
 }
 
 async function clearRoleSessions() {
@@ -96,7 +103,9 @@ async function createRoleSession(
     const conflictingRole = role === "admin" ? "doctor" : "admin";
     const hasConflictingRole = account.labels.includes(conflictingRole);
 
-    if (!hasRole || hasConflictingRole) {
+    const crossRoleAccess = isCrossRoleAccount(account);
+
+    if (!crossRoleAccess && (!hasRole || hasConflictingRole)) {
       await new Account(createSessionClient(session.secret))
         .deleteSession("current")
         .catch(() => undefined);
@@ -105,7 +114,13 @@ async function createRoleSession(
     }
 
     await clearRoleSessions();
-    await setSessionCookie(cookieName, session.secret, session.expire);
+    await setSessionCookies(
+      crossRoleAccess
+        ? [SESSION_COOKIE, PATIENT_SESSION_COOKIE, DOCTOR_SESSION_COOKIE]
+        : [cookieName],
+      session.secret,
+      session.expire
+    );
     return { ok: true };
   } catch (error: unknown) {
     if (sessionSecret) {
