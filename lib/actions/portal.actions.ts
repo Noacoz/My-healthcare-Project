@@ -154,7 +154,7 @@ export async function getDoctorPortalData() {
       tableId: APPOINTMENT_COLLECTION_ID,
       queries: [
         Query.equal("doctorId", [doctorProfile.$id]),
-        Query.orderAsc("schedule"),
+        Query.orderDesc("$createdAt"),
         Query.limit(100),
         Query.select([
           "$id",
@@ -191,13 +191,26 @@ export async function getDoctorPortalData() {
   }
 
   const appointments = result.rows;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const calendarResult = await tablesDB.listRows({
+    databaseId: DATABASE_ID,
+    tableId: APPOINTMENT_COLLECTION_ID,
+    queries: [
+      Query.equal("doctorId", [doctorProfile.$id]),
+      Query.greaterThanEqual("schedule", today.toISOString()),
+      Query.orderAsc("schedule"),
+      Query.limit(500),
+      Query.select(["$id", "$createdAt", "doctorId", "schedule", "status", "reason", "durationMinutes", "proposedSchedule", "rescheduleStatus", "rescheduleReason", "patient.$id", "patient.name"]),
+    ],
+  });
+  const calendarAppointments = calendarResult.rows;
   const now = Date.now();
-  const todayStart = new Date();
-  todayStart.setHours(0, 0, 0, 0);
+  const todayStart = new Date(today);
   const tomorrowStart = new Date(todayStart);
   tomorrowStart.setDate(tomorrowStart.getDate() + 1);
 
-  const todaysCount = appointments.filter((appointment) => {
+  const todaysCount = calendarAppointments.filter((appointment) => {
     const scheduledAt = new Date(String(appointment.schedule)).getTime();
     return (
       scheduledAt >= todayStart.getTime() &&
@@ -206,7 +219,7 @@ export async function getDoctorPortalData() {
     );
   }).length;
 
-  const upcomingCount = appointments.filter((appointment) => {
+  const upcomingCount = calendarAppointments.filter((appointment) => {
     const scheduledAt = new Date(String(appointment.schedule)).getTime();
     return scheduledAt >= now && appointment.status !== "cancelled";
   }).length;
@@ -220,6 +233,7 @@ export async function getDoctorPortalData() {
       email: account.email,
     },
     appointments,
+    calendarAppointments,
     totalAppointments: result.total,
     todaysCount,
     upcomingCount,
