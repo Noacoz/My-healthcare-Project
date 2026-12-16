@@ -13,7 +13,7 @@ import {
 } from "@/lib/appwrite.config";
 import { requireAdmin, requireDoctor, requirePatient } from "@/lib/auth";
 import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
-import { assertDoctorAvailability } from "@/lib/doctor-availability";
+import { assertDoctorAvailability, assertPatientAvailability } from "@/lib/doctor-availability";
 import { createCarePulseAuditEvent, createCarePulseNotification } from "@/lib/server/operations";
 import { offerWaitlistForCancelledAppointment } from "@/lib/server/waitlist";
 import { parseStringify } from "@/lib/utils";
@@ -204,6 +204,7 @@ export async function respondToWaitlistOffer(entryId: string, response: "accept"
       const appwriteError = error as { code?: number };
       if (appwriteError?.code !== 404) throw error;
       await assertDoctorAvailability(String(entry.doctorId), schedule, Number(entry.durationMinutes) || 30);
+      await assertPatientAvailability(account.$id, schedule, Number(entry.durationMinutes) || 30);
       try {
         appointment = await tablesDB.createRow({
           databaseId: DATABASE_ID,
@@ -261,6 +262,7 @@ export async function respondToWaitlistOffer(entryId: string, response: "accept"
   } catch (error) {
     const appwriteError = error as { code?: number; type?: string };
     const message = error instanceof Error ? error.message : "";
+    if (message === "PATIENT_TIME_CONFLICT") return { success: false as const, error: "You already have another appointment at that time. Your waitlist offer remains available until it expires." };
     if (message === "DOCTOR_TIME_CONFLICT") return { success: false as const, error: "Another patient has taken this slot. Your waitlist request is still visible in your history." };
     if (message === "DOCTOR_NOT_AVAILABLE") return { success: false as const, error: "The released slot is no longer inside the doctor's published availability." };
     if (message === "CLINIC_MINIMUM_NOTICE" || message === "CLINIC_MAX_ADVANCE" || message === "CLINIC_SLOT_INTERVAL" || message === "CLINIC_DAILY_LIMIT") {
