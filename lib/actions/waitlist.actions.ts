@@ -117,12 +117,32 @@ export async function getMyAppointmentWaitlist() {
   const account = await requirePatient();
   if (!DATABASE_ID) return { ready: false as const, entries: [] };
   try {
-    const result = await tablesDB.listRows({
-      databaseId: DATABASE_ID,
-      tableId: WAITLIST_TABLE,
-      queries: [Query.equal("userId", [account.$id]), Query.orderDesc("$createdAt"), Query.limit(50)],
-    });
-    return { ready: true as const, entries: parseStringify(result.rows) };
+    const [result, cancelledAppointments] = await Promise.all([
+      tablesDB.listRows({
+        databaseId: DATABASE_ID,
+        tableId: WAITLIST_TABLE,
+        queries: [Query.equal("userId", [account.$id]), Query.orderDesc("$createdAt"), Query.limit(50)],
+      }),
+      tablesDB.listRows({
+        databaseId: DATABASE_ID,
+        tableId: APPOINTMENT_COLLECTION_ID!,
+        queries: [
+          Query.equal("userId", [account.$id]),
+          Query.equal("status", ["cancelled"]),
+          Query.greaterThan("schedule", new Date().toISOString()),
+          Query.orderAsc("schedule"),
+          Query.limit(500),
+        ],
+      }),
+    ]);
+    return {
+      ready: true as const,
+      entries: parseStringify(result.rows),
+      cancelledAppointmentIds: cancelledAppointments.rows
+        .filter(row => typeof row.doctorId === "string" && row.doctorId.length > 0)
+        .map(row => String(row.$id)),
+      cancelledAppointmentsTruncated: cancelledAppointments.total > cancelledAppointments.rows.length,
+    };
   } catch (error) {
     const appwriteError = error as { code?: number };
     if (appwriteError?.code === 404 || appwriteError?.code === 400) return { ready: false as const, entries: [] };
