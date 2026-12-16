@@ -16,6 +16,7 @@ import {
   createCarePulseAuditEvent,
   createCarePulseNotification,
 } from "@/lib/server/operations";
+import { offerWaitlistForCancelledAppointment } from "@/lib/server/waitlist";
 
 const proposalSchema = z.object({
   appointmentId: z.string().trim().min(1).max(36),
@@ -256,3 +257,82 @@ export async function respondToDoctorAppointmentProposal(
   return { success: true as const, appointment: updated };
 }
 
+
+
+export async function declinePatientTimeRequest(appointmentId: string) {
+  const account = await requireDoctor();
+  const doctor = await getDoctorForAccount(account.$id);
+  if (typeof appointmentId !== "string" || !appointmentId.trim() || appointmentId.length > 36) {
+    return { success: false as const, error: "Invalid appointment request." };
+  }
+  const existing = await tablesDB.getRow({ ...config(), rowId: appointmentId });
+  if (existing.doctorId !== doctor.$id || !["pending", "scheduled"].includes(String(existing.status)) ||
+      existing.rescheduleStatus !== "patient_requested" || !existing.proposedSchedule) {
+    return { success: false as const, error: "This patient time-change request is no longer available." };
+  }
+
+  const updated = await tablesDB.updateRow({
+    ...config(),
+    rowId: appointmentId,
+    data: { proposedSchedule: null, rescheduleStatus: null, rescheduleReason: "" },
+  });
+  await Promise.all([
+    notifyPatient(existing as Record<string, unknown>, "Your time-change request was declined", "Your original appointment remains unchanged. You can request another time from your appointments page."),
+    createCarePulseAuditEvent({
+      actorUserId: account.$id,
+      actorRole: "doctor",
+      action: "appointment.time_request_declined",
+      resourceType: "appointment",
+      resourceId: appointmentId,
+      patientId: patientRowId(existing as Record<string, unknown>),
+      summary: "Doctor declined the patient's requested alternative time; the original appointment was retained.",
+    }),
+  ]);
+  revalidatePath("/doctor");
+  revalidatePath("/doctor/appointments");
+  revalidatePath("/admin");
+  return { success: true as const, appointment: updated };
+}
+
+export async function declineDoctorAppointment(appointmentId: string) {
+  const account = await requireDoctor();
+  const doctor = await getDoctorForAccount(account.$id);
+  if (typeof appointmentId !== "string" || !appointmentId.trim() || appointmentId.length > 36) {
+    return { success: false as const, error: "Invalid appointment request." };
+  }
+  const existing = await tablesDB.getRow({ ...config(), rowId: appointmentId });
+  if (existing.doctorId !== doctor.$id || existing.status !== "pending" || existing.rescheduleStatus) {
+    return { success: false as const, error: "Only a new pending appointment request can be declined." };
+  }
+  const updated = await tablesDB.updateRow({
+    ...config(),
+    rowId: appointmentId,
+    data: {
+      status: "cancelled",
+      cancellationReason: "The assigned doctor is unable to accept this appointment request. Please contact the clinic to arrange another time.",
+      proposedSchedule: null,
+      rescheduleStatus: null,
+      rescheduleReason: "",
+    },
+  });
+  await Promise.all([
+    notifyPatient(existing as Record<string, unknown>, "Appointment request not accepted", "Your doctor could not accept this booking. The appointment has been released; contact the clinic or submit another request."),
+    createCarePulseAuditEvent({
+      actorUserId: account.$id,
+      actorRole: "doctor",
+      action: "appointment.declined",
+      resourceType: "appointment",
+      resourceId: appointmentId,
+      patientId: patientRowId(existing as Record<string, unknown>),
+      summary: "Doctor declined a pending appointment request and released its time.",
+    }),
+    offerWaitlistForCancelledAppointment(appointmentId).catch(error => {
+      console.error("Waitlist offer after doctor decline failed:", error instanceof Error ? error.message : "UNKNOWN");
+      return { offered: false as const, reason: "OFFER_FAILED" };
+    }),
+  ]);
+  revalidatePath("/doctor");
+  revalidatePath("/doctor/appointments");
+  revalidatePath("/admin");
+  return { success: true as const, appointment: updated };
+}
