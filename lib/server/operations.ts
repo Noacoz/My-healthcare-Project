@@ -47,7 +47,7 @@ type AuditInput = {
   summary?: string;
 };
 
-export async function createCarePulseNotification(input: NotificationInput) {
+export async function createCarePulseNotification(input: NotificationInput): Promise<boolean> {
   if (
     !DATABASE_ID ||
     !NOTIFICATION_COLLECTION_ID ||
@@ -69,6 +69,7 @@ export async function createCarePulseNotification(input: NotificationInput) {
         isRead: false,
       },
     });
+    return true;
   } catch (error: unknown) {
     const appwriteError = error as { code?: number; type?: string };
     console.error("CarePulse notification write failed:", {
@@ -76,6 +77,7 @@ export async function createCarePulseNotification(input: NotificationInput) {
       type: appwriteError?.type,
       notificationType: input.type,
     });
+    return false;
   }
 }
 
