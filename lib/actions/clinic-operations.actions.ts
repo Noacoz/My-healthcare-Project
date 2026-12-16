@@ -208,14 +208,14 @@ export async function getClinicDoctorWorkload() {
   await requireAdmin();
   requireOperationsSchema();
   const [doctorResult, appointmentResult, rules] = await Promise.all([
-    tablesDB.listRows({ databaseId: DATABASE_ID!, tableId: DOCTOR_COLLECTION_ID!, queries: [Query.equal("isActive", [true]), Query.select(["$id", "name", "isActive"]), Query.limit(200)] }),
+    tablesDB.listRows({ databaseId: DATABASE_ID!, tableId: DOCTOR_COLLECTION_ID!, queries: [Query.select(["$id", "name", "isActive"]), Query.limit(200)] }),
     tablesDB.listRows({ databaseId: DATABASE_ID!, tableId: APPOINTMENT_COLLECTION_ID!, queries: [Query.select(["$id", "doctorId", "schedule", "status", "durationMinutes"]), Query.limit(500)] }),
     getClinicSchedulingRules(),
   ]);
   const now = new Date();
   const todayKey = now.toLocaleDateString("en-CA", { timeZone: rules.timezone });
   const weekEnd = now.getTime() + 7 * 24 * 60 * 60_000;
-  const workload = doctorResult.rows.map(doctor => {
+  const workload = doctorResult.rows.filter(doctor => doctor.isActive === true).map(doctor => {
     const rows = appointmentResult.rows.filter(row => row.doctorId === doctor.$id);
     const valid = rows.map(row => ({ ...row, date: new Date(String(row.schedule)) })).filter(row => Number.isFinite(row.date.getTime()));
     const active = valid.filter(row => ["pending", "scheduled"].includes(String(row.status)));
