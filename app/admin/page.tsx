@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 
 import { AdminAppointmentsTable } from "@/components/admin/AdminAppointmentsTable";
+import { DashboardAnalytics } from "@/components/dashboard/DashboardAnalytics";
 import { AdminNavigation } from "@/components/admin/AdminNavigation";
 import { LogoutButton } from "@/components/LogoutButton";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
@@ -12,6 +13,7 @@ import { getAdminServiceCatalog } from "@/lib/actions/catalog.actions";
 import { getMyNotifications } from "@/lib/actions/notification.actions";
 import { requireAdmin } from "@/lib/auth";
 import { getActiveDoctorDirectory } from "@/lib/doctor-directory";
+import { appointmentStatusChartData, monthlyRecordChartData } from "@/lib/dashboard-analytics";
 import type { Appointment } from "@/types/appwrite.types";
 
 const AdminPage = async () => {
@@ -27,6 +29,16 @@ const AdminPage = async () => {
     getMyNotifications(),
     getAdminServiceCatalog().catch(() => null),
   ]);
+  const appointmentRows = appointments.documents as unknown as Array<{ status: string; schedule: string | Date }>;
+  const statusChart = appointmentStatusChartData({
+    pending: appointments.pendingCount,
+    scheduled: appointments.scheduledCount,
+    cancelled: appointments.cancelledCount,
+    completed: appointments.completedCount,
+    no_show: appointments.noShowCount,
+  });
+  const appointmentTrend = monthlyRecordChartData(appointmentRows, "schedule");
+
   return (
     <div className="mx-auto flex max-w-7xl flex-col space-y-14">
       <header className="admin-header">
@@ -113,6 +125,16 @@ const AdminPage = async () => {
             icon={"/assets/icons/cancelled.svg"}
           />
         </section>
+
+        <DashboardAnalytics
+          title="Clinic activity"
+          description="Appointment outcomes and recent monthly activity across the clinic."
+          statusData={statusChart}
+          trendTitle="Appointments by month"
+          trendData={appointmentTrend}
+          statusNote={appointments.countsAreRecentSample ? "Status totals reflect the latest 25 appointments because full counts are unavailable." : "Status totals use Appwrite counts across the appointment table."}
+          trendNote="Monthly bars are calculated from the latest 25 appointment rows returned to this dashboard."
+        />
 
         <AdminAppointmentsTable
           appointments={appointments.documents as unknown as Appointment[]}
