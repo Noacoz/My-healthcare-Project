@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { formatInTimeZone } from "@/lib/timezone";
 
@@ -29,10 +29,14 @@ function label(status: string) {
   return status.replaceAll("_", " ").replace(/\b\w/g, character => character.toUpperCase());
 }
 
-export function PatientAppointmentTimeline({ appointments, referenceTime, timezone }: { appointments: TimelineItem[]; referenceTime: number; timezone: string }) {
+export function PatientAppointmentTimeline({ appointments, timezone }: { appointments: TimelineItem[]; timezone: string }) {
   const [filter, setFilter] = useState<Filter>("all");
   const [expanded, setExpanded] = useState<string | null>(null);
-  const now = referenceTime;
+  const [now, setNow] = useState(0);
+
+  useEffect(() => {
+    setNow(Date.now());
+  }, []);
 
   const rows = useMemo(() => [...appointments]
     .filter(item => {
