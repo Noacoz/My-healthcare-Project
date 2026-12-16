@@ -34,7 +34,7 @@ export async function offerWaitlistForCancelledSlot(appointmentId: string) {
     const slotEnd = schedule.getTime() + duration * 60_000;
     if (entry.flexibility === "same_day") {
       return start.toLocaleDateString("en-CA", { timeZone: rules.timezone }) === slotDate &&
-        slotEnd.toLocaleDateString("en-CA", { timeZone: rules.timezone }) === slotDate;
+        new Date(slotEnd).toLocaleDateString("en-CA", { timeZone: rules.timezone }) === slotDate;
     }
     if (entry.flexibility === "same_week") {
       const diff = Math.abs(schedule.getTime() - start.getTime());
