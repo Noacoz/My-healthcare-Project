@@ -12,6 +12,8 @@ import {
   tablesDB,
 } from "@/lib/appwrite.config";
 import { requireAdmin, requireDoctor, requirePatient } from "@/lib/auth";
+import { generateBookableSlots } from "@/lib/availability-slots";
+import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import { findActiveDoctor } from "@/lib/doctor-directory";
 import { createCarePulseAuditEvent } from "@/lib/server/operations";
 import { parseStringify } from "@/lib/utils";
@@ -42,6 +44,26 @@ function requireAvailabilityConfig() {
   }
 }
 
+type AvailabilityValidationRow = { $id: string; status?: string; startAt?: string | Date; endAt?: string | Date; schedule?: string | Date; durationMinutes?: number | string };
+
+async function listValidationRows(tableId: string, filters: string[]): Promise<AvailabilityValidationRow[]> {
+  const rows: Awaited<ReturnType<typeof tablesDB.listRows>>["rows"] = [];
+  let total = 0;
+  for (let offset = 0; offset < 5000; offset += 500) {
+    const page = await tablesDB.listRows({
+      databaseId: DATABASE_ID!,
+      tableId,
+      queries: [...filters, Query.orderAsc("$id"), Query.limit(500), ...(offset ? [Query.offset(offset)] : [])],
+    });
+    rows.push(...page.rows);
+    total = page.total;
+    if (rows.length >= total) return rows as unknown as AvailabilityValidationRow[];
+    if (page.rows.length < 500) break;
+  }
+  if (rows.length < total) throw new Error("AVAILABILITY_VALIDATION_LIMIT_EXCEEDED");
+  return rows as unknown as AvailabilityValidationRow[];
+}
+
 export async function getDoctorAvailability() {
   try {
     const account = await requireDoctor();
@@ -59,7 +81,7 @@ export async function getDoctorAvailability() {
       queries: [
         Query.equal("doctorId", [String(profile.$id)]),
         Query.orderAsc("startAt"),
-        Query.limit(100),
+        Query.limit(500),
       ],
     });
 
@@ -144,14 +166,7 @@ export async function createDoctorAvailability(input: unknown) {
       throw new Error("DOCTOR_PROFILE_INACTIVE");
     }
 
-    const existing = await tablesDB.listRows({
-      databaseId: DATABASE_ID!,
-      tableId: AVAILABILITY_COLLECTION_ID!,
-      queries: [
-        Query.equal("doctorId", [String(profile.$id)]),
-        Query.limit(100),
-      ],
-    });
+    const existing = { rows: await listValidationRows(AVAILABILITY_COLLECTION_ID!, [Query.equal("doctorId", [String(profile.$id)])]) };
 
     const newStart = values.startAt.getTime();
     const newEnd = values.endAt.getTime();
@@ -268,15 +283,10 @@ export async function cancelDoctorAvailability(windowId: string) {
       };
     }
 
-    const appointments = await tablesDB.listRows({
-      databaseId: DATABASE_ID!,
-      tableId: APPOINTMENT_COLLECTION_ID!,
-      queries: [
-        Query.equal("doctorId", [String(profile.$id)]),
-        Query.equal("status", ["pending", "scheduled"]),
-        Query.limit(500),
-      ],
-    });
+    const appointments = { rows: await listValidationRows(APPOINTMENT_COLLECTION_ID!, [
+      Query.equal("doctorId", [String(profile.$id)]),
+      Query.equal("status", ["pending", "scheduled"]),
+    ]) };
 
     const windowStart = new Date(String(row.startAt)).getTime();
     const windowEnd = new Date(String(row.endAt)).getTime();
@@ -367,15 +377,10 @@ export async function blockDoctorAvailability(input: unknown) {
       throw new Error("DOCTOR_PROFILE_INACTIVE");
     }
 
-    const appointments = await tablesDB.listRows({
-      databaseId: DATABASE_ID!,
-      tableId: APPOINTMENT_COLLECTION_ID!,
-      queries: [
-        Query.equal("doctorId", [String(profile.$id)]),
-        Query.equal("status", ["pending", "scheduled"]),
-        Query.limit(500),
-      ],
-    });
+    const appointments = { rows: await listValidationRows(APPOINTMENT_COLLECTION_ID!, [
+      Query.equal("doctorId", [String(profile.$id)]),
+      Query.equal("status", ["pending", "scheduled"]),
+    ]) };
 
     const start = values.startAt.getTime();
     const end = values.endAt.getTime();
@@ -451,100 +456,78 @@ export async function blockDoctorAvailability(input: unknown) {
   }
 }
 
-export async function getDoctorBookableAvailability(doctorName: string) {
-  await requirePatient();
+export async function getDoctorBookableAvailability(doctorName: string, durationMinutes = 30) {
+  const account = await requirePatient();
 
-  if (
-    typeof doctorName !== "string" ||
-    !doctorName.trim() ||
-    doctorName.length > 255
-  ) {
-    return {
-      ready: false as const,
-      windows: [],
-      reason: "Select a doctor to view availability.",
-    };
+  if (typeof doctorName !== "string" || !doctorName.trim() || doctorName.length > 255) {
+    return { ready: false as const, windows: [], reason: "Select a doctor to view published appointment slots." };
+  }
+  if (!Number.isInteger(durationMinutes) || durationMinutes < 5 || durationMinutes > 480) {
+    return { ready: false as const, windows: [], reason: "Select a valid appointment service first." };
   }
 
   const doctor = await findActiveDoctor(doctorName);
-
   if (!doctor.isValid || !doctor.doctorId) {
-    return {
-      ready: false as const,
-      windows: [],
-      reason: "This doctor is not currently available for online booking.",
-    };
+    return { ready: false as const, windows: [], reason: "This doctor is not currently available for online booking." };
   }
 
   try {
     requireAvailabilityConfig();
+    const rules = await getClinicSchedulingRules();
+    const [availabilityResult, doctorAppointments, patientAppointments] = await Promise.all([
+      tablesDB.listRows({
+        databaseId: DATABASE_ID!,
+        tableId: AVAILABILITY_COLLECTION_ID!,
+        queries: [Query.equal("doctorId", [doctor.doctorId]), Query.limit(500)],
+      }),
+      tablesDB.listRows({
+        databaseId: DATABASE_ID!,
+        tableId: APPOINTMENT_COLLECTION_ID!,
+        queries: [Query.equal("doctorId", [doctor.doctorId]), Query.equal("status", ["pending", "scheduled"]), Query.limit(500)],
+      }),
+      tablesDB.listRows({
+        databaseId: DATABASE_ID!,
+        tableId: APPOINTMENT_COLLECTION_ID!,
+        queries: [Query.equal("userId", [account.$id]), Query.equal("status", ["pending", "scheduled"]), Query.limit(500)],
+      }),
+    ]);
 
-    const result = await tablesDB.listRows({
-      databaseId: DATABASE_ID!,
-      tableId: AVAILABILITY_COLLECTION_ID!,
-      queries: [
-        Query.equal("doctorId", [doctor.doctorId]),
-        Query.limit(500),
-      ],
-    });
-
-    const now = Date.now();
-    const unavailableWindows = result.rows.filter(
-      (window) => window.status === "unavailable"
-    );
-    const windows = result.rows
-      .filter((window) => {
-        if (window.status !== "available") return false;
-
-        const startAt = new Date(String(window.startAt)).getTime();
-        const endAt = new Date(String(window.endAt)).getTime();
-
-        if (
-          !Number.isFinite(startAt) ||
-          !Number.isFinite(endAt) ||
-          endAt <= now
-        ) {
-          return false;
-        }
-
-        return !unavailableWindows.some((blocked) => {
-          const blockedStart = new Date(String(blocked.startAt)).getTime();
-          const blockedEnd = new Date(String(blocked.endAt)).getTime();
-
-          return blockedStart < endAt && startAt < blockedEnd;
-        });
-      })
-      .sort(
-        (left, right) =>
-          new Date(String(left.startAt)).getTime() -
-          new Date(String(right.startAt)).getTime()
-      );
-
-    return {
-      ready: true as const,
-      windows: parseStringify(windows),
-    };
-  } catch (error: unknown) {
-    const appwriteError = error as { code?: number; type?: string };
-
-    if (appwriteError?.code === 400 || appwriteError?.code === 404) {
+    if (availabilityResult.total > availabilityResult.rows.length ||
+        doctorAppointments.total > doctorAppointments.rows.length ||
+        patientAppointments.total > patientAppointments.rows.length) {
       return {
         ready: false as const,
         windows: [],
-        reason: "Online availability has not been activated yet. Your request can still be submitted for clinic confirmation.",
+        reason: "The schedule is too large to verify safely in one booking lookup. Contact the clinic to book without risking a conflicting slot.",
       };
     }
 
-    console.error("Patient availability lookup failed:", {
-      code: appwriteError?.code,
-      type: appwriteError?.type,
+    const windows = availabilityResult.rows;
+    const generated = generateBookableSlots({
+      availableWindows: windows.filter(window => window.status === "available") as unknown as Array<{ $id: string; startAt: string; endAt: string }>,
+      unavailableWindows: windows.filter(window => window.status === "unavailable") as unknown as Array<{ $id: string; startAt: string; endAt: string }>,
+      doctorAppointments: doctorAppointments.rows as unknown as Array<{ $id: string; schedule: string; durationMinutes?: number }>,
+      patientAppointments: patientAppointments.rows as unknown as Array<{ $id: string; schedule: string; durationMinutes?: number }>,
+      timezone: rules.timezone,
+      durationMinutes,
+      rules,
+      now: Date.now(),
+      maxSlots: 200,
     });
 
     return {
-      ready: false as const,
-      windows: [],
-      reason: "Doctor availability could not be retrieved right now.",
+      ready: true as const,
+      windows: generated.slots,
+      truncated: generated.truncated,
+      reason: generated.slots.length ? undefined : "No appointment slots match this service, the doctor's published hours and current clinic rules. Try another doctor or date.",
     };
+  } catch (error: unknown) {
+    const appwriteError = error as { code?: number; type?: string };
+    if (appwriteError?.code === 400 || appwriteError?.code === 404) {
+      return { ready: false as const, windows: [], reason: "Online availability is not fully provisioned. Contact the clinic to book." };
+    }
+    console.error("Patient availability lookup failed:", { code: appwriteError?.code, type: appwriteError?.type });
+    return { ready: false as const, windows: [], reason: "Doctor availability could not be retrieved right now." };
   }
 }
 
