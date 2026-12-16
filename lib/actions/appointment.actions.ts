@@ -6,6 +6,7 @@ import { z } from "zod";
 
 import { requireAdmin, requirePatient } from "@/lib/auth";
 import { assertDoctorAvailability } from "@/lib/doctor-availability";
+import { offerWaitlistForCancelledSlot } from "@/lib/server/waitlist";
 import { assertClinicAppointmentPolicy, getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import { findActiveDoctor } from "@/lib/doctor-directory";
 import {
@@ -479,6 +480,10 @@ export const updateAppointment = async (input: UpdateAppointmentParams) => {
       rowId: input.appointmentId,
       data,
     });
+
+    if (notificationType === "appointment_cancelled") {
+      await offerWaitlistForCancelledSlot(String(updated.$id)).catch(() => false);
+    }
 
     const recipient =
       typeof existing.userId === "string" ? existing.userId : "";
