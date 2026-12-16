@@ -27,7 +27,11 @@ export const SERVICE_COLLECTION_ID = "services";
 
 const client = new sdk.Client();
 
-client.setEndpoint(ENDPOINT!).setProject(PROJECT_ID!).setKey(API_KEY!);
+// Keep module imports safe during builds that do not receive production-only
+// Appwrite credentials. Any actual Appwrite request still requires all three.
+if (ENDPOINT && PROJECT_ID && API_KEY) {
+  client.setEndpoint(ENDPOINT).setProject(PROJECT_ID).setKey(API_KEY);
+}
 
 export const databases = new sdk.Databases(client);
 export const tablesDB = new sdk.TablesDB(client);
