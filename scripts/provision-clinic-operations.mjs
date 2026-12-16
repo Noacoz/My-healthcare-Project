@@ -118,6 +118,7 @@ async function main() {
   await ensureColumn(waitlist, "createdAt", "datetime", () => db.createDatetimeColumn({ databaseId, tableId: waitlist, key: "createdAt", required: true }));
   await ensureColumn(waitlist, "updatedAt", "datetime", () => db.createDatetimeColumn({ databaseId, tableId: waitlist, key: "updatedAt", required: true }));
   await ensureIndex(waitlist, "waitlist_status_idx", "key", ["status"]);
+  await ensureIndex(waitlist, "waitlist_created_idx", "key", ["createdAt"]);
   await ensureIndex(waitlist, "waitlist_patient_status_idx", "key", ["patientUserId", "status"]);
   await ensureIndex(waitlist, "waitlist_doctor_status_idx", "key", ["doctorId", "status"]);
 
