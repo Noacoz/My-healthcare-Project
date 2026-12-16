@@ -17,9 +17,7 @@ type CalendarAppointment = {
 
 type ViewMode = "month" | "week" | "day";
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 const pad = (value: number) => String(value).padStart(2, "0");
-const dateKey = (date: Date) => date.getFullYear() + "-" + pad(date.getMonth() + 1) + "-" + pad(date.getDate());
 const dateKeyInZone = (date: Date, timezone: string) => {
   const parts = new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(date);
   const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
