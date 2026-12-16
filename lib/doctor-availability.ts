@@ -62,7 +62,14 @@ export async function assertDoctorAvailability(
   if (!Number.isInteger(durationMinutes) || durationMinutes < 5 || durationMinutes > 480) {
     throw new Error("INVALID_APPOINTMENT_DURATION");
   }
-  const doctorProfile = await tablesDB.getRow({ databaseId: DATABASE_ID, tableId: DOCTOR_COLLECTION_ID, rowId: doctorId });
+  let doctorProfile;
+  try {
+    doctorProfile = await tablesDB.getRow({ databaseId: DATABASE_ID, tableId: DOCTOR_COLLECTION_ID, rowId: doctorId });
+  } catch (error) {
+    const appwriteError = error as { code?: number };
+    if (appwriteError?.code === 404) throw new Error("DOCTOR_PROFILE_NOT_FOUND");
+    throw error;
+  }
   if (doctorProfile.isActive !== true) throw new Error("DOCTOR_PROFILE_INACTIVE");
 
   const rules = await getClinicSchedulingRules();
