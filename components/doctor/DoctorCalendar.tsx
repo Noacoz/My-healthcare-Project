@@ -9,6 +9,7 @@ type CalendarAppointment = {
   reason?: string;
   durationMinutes?: number;
   patient?: { name?: string } | string | null;
+  primaryPhysician?: string;
   rescheduleStatus?: string | null;
   proposedSchedule?: string | Date | null;
 };
@@ -33,7 +34,7 @@ function safeDate(value: string | Date) {
   return Number.isFinite(date.getTime()) ? date : null;
 }
 
-export function DoctorCalendar({ appointments }: { appointments: CalendarAppointment[] }) {
+export function DoctorCalendar({ appointments, clinicWide = false }: { appointments: CalendarAppointment[]; clinicWide?: boolean }) {
   const [weekOffset, setWeekOffset] = useState(0);
   const [selectedDay, setSelectedDay] = useState(() => new Date());
   const weekStart = useMemo(() => {
@@ -64,7 +65,7 @@ export function DoctorCalendar({ appointments }: { appointments: CalendarAppoint
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-xl font-semibold">Appointment calendar</h2>
-          <p className="mt-1 text-sm text-dark-700">Your assigned bookings, shown in your device's local time zone.</p>
+          <p className="mt-1 text-sm text-dark-700">{clinicWide ? "Clinic-wide bookings across active doctors." : "Your assigned bookings."} Times are shown in your device's local time zone.</p>
         </div>
         <div className="flex items-center gap-2">
           <button type="button" onClick={() => setWeekOffset(value => value - 1)} className="rounded-lg border border-dark-500 px-3 py-2 text-sm hover:border-green-500" aria-label="Previous week">←</button>
@@ -91,7 +92,7 @@ export function DoctorCalendar({ appointments }: { appointments: CalendarAppoint
         {selectedAppointments.length === 0 ? <p className="rounded-xl border border-dashed border-dark-500 p-6 text-center text-sm text-dark-700">No active appointments on this day.</p> :
           selectedAppointments.map(item => <article key={item.$id} className="flex flex-col gap-3 rounded-xl border border-dark-400 bg-dark-300 p-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <p className="font-semibold">{item.date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · {patientName(item.patient)}</p>
+              <p className="font-semibold">{item.date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · {patientName(item.patient)}{clinicWide && item.primaryPhysician ? " · Dr. " + item.primaryPhysician : ""}</p>
               <p className="mt-1 text-sm text-dark-700">{item.reason || "Appointment"} · {Number(item.durationMinutes) > 0 ? item.durationMinutes + " min" : "30 min"}</p>
               {item.rescheduleStatus && <p className="mt-1 text-xs text-amber-300">{item.rescheduleStatus === "doctor_proposed" ? "Waiting for patient response" : "Patient requested a time change"}</p>}
             </div>
