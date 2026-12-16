@@ -5,7 +5,7 @@ import { z } from "zod";
 
 import { DATABASE_ID, tablesDB } from "@/lib/appwrite.config";
 import { requireAdmin } from "@/lib/auth";
-import { DEFAULT_CLINIC_RULES } from "@/lib/clinic-scheduling-rules";
+import { DEFAULT_CLINIC_RULES, getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import { createCarePulseAuditEvent } from "@/lib/server/operations";
 
 const schema = z.object({
