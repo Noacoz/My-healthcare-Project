@@ -1,11 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "schedules": {
-    "appointment-reminders": {
-      "schedule": "*/15 * * * *",
-      "timezone": "Africa/Nairobi",
+  "crons": [
+    {
       "path": "/api/cron/appointment-reminders",
-      "requestMethod": "GET"
+      "schedule": "*/15 * * * *"
     }
-  }
+  ]
 }
