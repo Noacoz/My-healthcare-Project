@@ -17,6 +17,7 @@ async function loadTypeScriptModule(relativePath) {
 const { generateBookableSlots } = await loadTypeScriptModule("lib/availability-slots.ts");
 const { parseDateTimeLocalInTimeZone, formatInTimeZone } = await loadTypeScriptModule("lib/timezone.ts");
 const { isAuthorizedCronRequest } = await loadTypeScriptModule("lib/cron-auth.ts");
+const { getReminderAppointmentWindow, decideReminderClaim } = await loadTypeScriptModule("lib/reminder-scheduler-logic.ts");
 
 const now = Date.parse("2026-12-16T08:00:00.000Z");
 const rules = {
@@ -161,5 +162,45 @@ assert.equal(isAuthorizedCronRequest("Bearer wrong", "a-long-secret-value"), fal
 assert.equal(isAuthorizedCronRequest("Basic a-long-secret-value", "a-long-secret-value"), false);
 assert.equal(isAuthorizedCronRequest("Bearer a-long-secret-value", "a-long-secret-value"), true);
 assert.equal(isAuthorizedCronRequest("Bearer a-long-secret-value", undefined), false);
+assert.equal(isAuthorizedCronRequest("Bearer é", "界"), false, "UTF-8 byte-length mismatch returns false instead of throwing");
+assert.equal(isAuthorizedCronRequest("Bearer é", "é"), true, "non-ASCII matching secrets compare correctly");
 
-console.log("PASS: 31 scheduling, timezone and cron-auth assertions.");
+const day24Window = getReminderAppointmentWindow(now, 1440, 60 * 60 * 1000, 15 * 60 * 1000);
+assert.deepEqual(day24Window, {
+  startAt: "2026-12-17T07:00:00.000Z",
+  endAt: "2026-12-17T08:15:00.000Z",
+});
+const hour2Window = getReminderAppointmentWindow(now, 120, 60 * 60 * 1000, 15 * 60 * 1000);
+assert.deepEqual(hour2Window, {
+  startAt: "2026-12-16T09:00:00.000Z",
+  endAt: "2026-12-16T10:15:00.000Z",
+});
+
+assert.equal(decideReminderClaim({
+  status: "processing",
+  lockedUntil: "2026-12-16T08:05:00.000Z",
+  scheduledFor: "2026-12-16T07:00:00.000Z",
+  attempts: 1,
+}, now, 60 * 60 * 1000, 3), "busy");
+assert.equal(decideReminderClaim({
+  status: "processing",
+  lockedUntil: "2026-12-16T07:59:00.000Z",
+  scheduledFor: "2026-12-16T07:00:00.000Z",
+  attempts: 1,
+}, now, 60 * 60 * 1000, 3), "claim");
+assert.equal(decideReminderClaim({
+  status: "pending",
+  scheduledFor: "2026-12-16T06:59:59.000Z",
+  attempts: 0,
+}, now, 60 * 60 * 1000, 3), "skip-late");
+assert.equal(decideReminderClaim({
+  status: "failed",
+  scheduledFor: "2026-12-16T07:30:00.000Z",
+  attempts: 3,
+}, now, 60 * 60 * 1000, 3), "skip-attempts");
+assert.equal(decideReminderClaim({
+  status: "sent",
+  scheduledFor: "2026-12-16T07:30:00.000Z",
+}, now, 60 * 60 * 1000, 3), "terminal");
+
+console.log("PASS: scheduling, timezone, UTF-8 cron-auth and reminder-claim logic assertions.");
