@@ -115,7 +115,7 @@ export async function joinAppointmentWaitlist(input: unknown) {
 
 export async function getMyAppointmentWaitlist() {
   const account = await requirePatient();
-  if (!DATABASE_ID) return { ready: false as const, entries: [] };
+  if (!DATABASE_ID || !APPOINTMENT_COLLECTION_ID) return { ready: false as const, entries: [], cancelledAppointmentIds: [], cancelledAppointmentsTruncated: false };
   try {
     const [result, cancelledAppointments] = await Promise.all([
       tablesDB.listRows({
@@ -145,7 +145,7 @@ export async function getMyAppointmentWaitlist() {
     };
   } catch (error) {
     const appwriteError = error as { code?: number };
-    if (appwriteError?.code === 404 || appwriteError?.code === 400) return { ready: false as const, entries: [] };
+    if (appwriteError?.code === 404 || appwriteError?.code === 400) return { ready: false as const, entries: [], cancelledAppointmentIds: [], cancelledAppointmentsTruncated: false };
     throw error;
   }
 }
