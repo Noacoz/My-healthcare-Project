@@ -1,9 +1,13 @@
 import { AdminAppointmentsTable } from "@/components/admin/AdminAppointmentsTable";
+import { ClinicWorkloadPanel } from "@/components/admin/ClinicWorkloadPanel";
+import { AppointmentCalendar } from "@/components/appointments/AppointmentCalendar";
 import { PasskeyModal } from "@/components/PasskeyModal";
-import { getRecentAppointmentList } from "@/lib/actions/appointment.actions";
+import { getAdminAppointmentCalendar, getRecentAppointmentList } from "@/lib/actions/appointment.actions";
 import { getAdminServiceCatalog } from "@/lib/actions/catalog.actions";
 import { requireAdmin } from "@/lib/auth";
+import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import { getActiveDoctorDirectory } from "@/lib/doctor-directory";
+import { formatInTimeZone } from "@/lib/timezone";
 import type { Appointment } from "@/types/appwrite.types";
 
 export const dynamic = "force-dynamic";
@@ -15,13 +19,15 @@ export default async function AdminAppointmentsPage() {
     return <PasskeyModal />;
   }
 
-  const [appointments, directory, catalog] = await Promise.all([
+  const [appointments, calendar, directory, catalog, rules] = await Promise.all([
     getRecentAppointmentList(),
+    getAdminAppointmentCalendar(),
     getActiveDoctorDirectory(),
     getAdminServiceCatalog().catch(() => null),
+    getClinicSchedulingRules(),
   ]);
 
-  const negotiationRows = appointments.documents as unknown as Array<{
+  const negotiationRows = calendar.appointments as unknown as Array<{
     $id: string;
     schedule: string | Date;
     primaryPhysician: string;
@@ -41,6 +47,15 @@ export default async function AdminAppointmentsPage() {
           Review new requests, confirm bookings, resolve schedule changes and monitor cancellations. Doctors handle their own appointment acceptance and proposed times; administrators retain clinic-wide oversight.
         </p>
       </header>
+      <ClinicWorkloadPanel
+        doctors={directory.doctors}
+        appointments={calendar.appointments as unknown as Array<{ $id: string; doctorId?: string; schedule: string | Date; status: string; durationMinutes?: number }>}
+        timezone={rules.timezone}
+        dailyCap={rules.maxDailyAppointments}
+        truncated={calendar.truncated}
+      />
+      <AppointmentCalendar appointments={calendar.appointments as unknown as Array<{ $id: string; schedule: string | Date; status: string; primaryPhysician: string; patient?: { name?: string } | string | null; rescheduleStatus?: string | null }>} heading="Clinic appointment calendar" timezone={rules.timezone} />
+      {calendar.truncated && <p role="status" className="rounded-lg border border-amber-800 bg-amber-950/20 p-3 text-sm text-amber-100">The calendar is showing the first 500 appointments. Use date filters or archive older records to keep the operational view responsive.</p>}
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <article className="rounded-2xl border border-dark-400 bg-dark-200 p-5"><p className="text-sm text-dark-700">Pending requests</p><p className="mt-3 text-3xl font-bold tabular-nums">{appointments.pendingCount}</p></article>
         <article className="rounded-2xl border border-dark-400 bg-dark-200 p-5"><p className="text-sm text-dark-700">Confirmed</p><p className="mt-3 text-3xl font-bold tabular-nums">{appointments.scheduledCount}</p></article>
@@ -51,7 +66,7 @@ export default async function AdminAppointmentsPage() {
         <div className="mb-4"><h2 className="text-xl font-semibold">Time-change requests</h2><p className="mt-1 text-sm text-dark-700">Clinic-wide visibility of patient requests and doctor proposals. Decisions remain with the assigned doctor and patient.</p></div>
         {negotiations.length === 0 ? <p className="rounded-xl border border-dashed border-dark-500 p-5 text-sm text-dark-700">No appointment time changes are awaiting a response.</p> :
           <div className="divide-y divide-dark-400">{negotiations.map(row => <article key={row.$id} className="flex flex-col justify-between gap-2 py-3 sm:flex-row sm:items-center">
-            <div><p className="font-medium">Dr. {row.primaryPhysician}</p><p className="mt-1 text-xs text-dark-700">Current: {new Date(String(row.schedule)).toLocaleString()}</p>{row.proposedSchedule && <p className="mt-1 text-xs text-amber-300">Proposed: {new Date(String(row.proposedSchedule)).toLocaleString()}</p>}{row.rescheduleReason && <p className="mt-1 text-xs text-dark-600">Reason: {row.rescheduleReason}</p>}</div>
+            <div><p className="font-medium">Dr. {row.primaryPhysician}</p><p className="mt-1 text-xs text-dark-700">Current: {formatInTimeZone(String(row.schedule), rules.timezone)}</p>{row.proposedSchedule && <p className="mt-1 text-xs text-amber-300">Proposed: {formatInTimeZone(String(row.proposedSchedule), rules.timezone)}</p>}{row.rescheduleReason && <p className="mt-1 text-xs text-dark-600">Reason: {row.rescheduleReason}</p>}</div>
             <span className="rounded-full border border-amber-800 px-3 py-1 text-xs text-amber-200">{row.rescheduleStatus === "doctor_proposed" ? "Awaiting patient" : "Awaiting doctor"}</span>
           </article>)}</div>}
       </section>
@@ -61,6 +76,7 @@ export default async function AdminAppointmentsPage() {
           appointments={appointments.documents as unknown as Appointment[]}
           doctors={directory.doctors}
           services={(catalog?.services || []) as unknown as Array<{ id: string; name: string; description?: string; durationMinutes: number; departmentName?: string }>}
+          timezone={rules.timezone}
         />
       </section>
     </main>
