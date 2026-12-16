@@ -209,7 +209,7 @@ export async function getDoctorAppointmentWaitlist() {
   if (!DATABASE_ID || !DOCTOR_COLLECTION_ID) return { ready: false as const, entries: [] };
   const doctors = await tablesDB.listRows({ databaseId: DATABASE_ID, tableId: DOCTOR_COLLECTION_ID, queries: [Query.equal("userId", [account.$id]), Query.equal("isActive", [true]), Query.limit(1)] });
   const doctor = doctors.rows[0];
-  if (!doctor) return { ready: false as const, entries: [] };
+  if (!doctor) return { ready: true as const, entries: [] };
   try {
     const result = await tablesDB.listRows({ databaseId: DATABASE_ID, tableId: WAITLIST_TABLE, queries: [Query.equal("doctorId", [String(doctor.$id)]), Query.equal("status", ["waiting", "offered"]), Query.orderAsc("$createdAt"), Query.limit(100)] });
     return { ready: true as const, entries: parseStringify(result.rows) };
@@ -230,5 +230,37 @@ export async function getAdminAppointmentWaitlist() {
     const appwriteError = error as { code?: number };
     if (appwriteError?.code === 404 || appwriteError?.code === 400) return { ready: false as const, entries: [] };
     throw error;
+  }
+}
+
+
+export async function cancelAppointmentWaitlistEntry(entryId: string) {
+  const account = await requirePatient();
+  if (!DATABASE_ID || typeof entryId !== "string" || !entryId.trim() || entryId.length > 36) {
+    return { success: false as const, error: "Invalid waitlist request." };
+  }
+  try {
+    const entry = await tablesDB.getRow({ databaseId: DATABASE_ID, tableId: WAITLIST_TABLE, rowId: entryId });
+    if (entry.userId !== account.$id || !["waiting", "offered"].includes(String(entry.status))) {
+      return { success: false as const, error: "This waitlist request can no longer be cancelled." };
+    }
+    await tablesDB.updateRow({ databaseId: DATABASE_ID, tableId: WAITLIST_TABLE, rowId: entryId, data: { status: "cancelled" } });
+    await createCarePulseAuditEvent({
+      actorUserId: account.$id,
+      actorRole: "patient",
+      action: "waitlist.cancelled",
+      resourceType: "appointment_waitlist",
+      resourceId: entryId,
+      summary: "Patient withdrew a cancellation waitlist request.",
+    });
+    if (entry.status === "offered" && typeof entry.offeredAppointmentId === "string") {
+      await offerWaitlistForCancelledAppointment(entry.offeredAppointmentId).catch(() => undefined);
+    }
+    revalidatePath("/patients/" + account.$id + "/dashboard/appointments");
+    return { success: true as const };
+  } catch (error) {
+    const appwriteError = error as { code?: number; type?: string };
+    console.error("Waitlist cancellation failed:", { code: appwriteError?.code, type: appwriteError?.type });
+    return { success: false as const, error: "The waitlist request could not be cancelled." };
   }
 }
