@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 
 type CalendarAppointment = {
   $id: string;
@@ -35,8 +36,14 @@ function safeDate(value: string | Date) {
 }
 
 export function DoctorCalendar({ appointments, clinicWide = false }: { appointments: CalendarAppointment[]; clinicWide?: boolean }) {
+  const router = useRouter();
   const [weekOffset, setWeekOffset] = useState(0);
   const [selectedDay, setSelectedDay] = useState(() => new Date());
+  useEffect(() => {
+    const interval = window.setInterval(() => router.refresh(), 60_000);
+    return () => window.clearInterval(interval);
+  }, [router]);
+
   const weekStart = useMemo(() => {
     const start = startOfWeek(new Date());
     start.setDate(start.getDate() + weekOffset * 7);
@@ -99,7 +106,7 @@ export function DoctorCalendar({ appointments, clinicWide = false }: { appointme
             <span className={item.status === "pending" ? "rounded-full border border-amber-800 px-3 py-1 text-xs text-amber-200" : "rounded-full border border-green-800 px-3 py-1 text-xs text-green-200"}>{item.status === "pending" ? "Pending" : "Confirmed"}</span>
           </article>)}
       </div>
-      <p className="text-xs text-dark-600">This calendar refreshes with the page data. Use the Appointments page to accept requests, propose a new time or record visit outcomes.</p>
+      <p className="text-xs text-dark-600">This calendar refreshes automatically every minute. Use the Appointments page to accept requests, propose a new time or record visit outcomes.</p>
     </section>
   );
 }
