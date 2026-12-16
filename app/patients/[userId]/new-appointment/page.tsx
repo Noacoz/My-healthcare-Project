@@ -48,7 +48,7 @@ const Appointment = async ({ params }: SearchParamProps) => {
             <section role="status" className="mb-6 space-y-2 rounded-xl border border-amber-900/70 bg-amber-950/30 p-4 text-sm leading-6 text-amber-100/80">
               {doctorDirectory.usingLegacyDirectory && (
                 <p>
-                  The clinic&apos;s verified doctor directory is still being configured. You may submit a pending appointment request, but the clinic must link a doctor account and publish availability before confirming a time.
+                  The clinic&apos;s verified doctor directory is still being configured. Online booking is paused until every listed doctor is linked to an active CarePulse account and publishes appointment availability. Please contact the clinic.
                 </p>
               )}
               {!serviceCatalog.ready && (
