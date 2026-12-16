@@ -1,9 +1,8 @@
 import { createHash, timingSafeEqual } from "node:crypto";
+
 import { NextResponse } from "next/server";
 import { Query } from "node-appwrite";
 
-import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
-import { offerWaitlistForCancelledSlot } from "@/lib/server/waitlist";
 import {
   APPOINTMENT_COLLECTION_ID,
   DATABASE_ID,
@@ -11,6 +10,8 @@ import {
   NOTIFICATION_COLLECTION_ID,
   tablesDB,
 } from "@/lib/appwrite.config";
+import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
+import { offerWaitlistForCancelledSlot } from "@/lib/server/waitlist";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
