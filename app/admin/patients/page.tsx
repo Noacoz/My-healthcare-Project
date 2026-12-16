@@ -1,7 +1,4 @@
-import Link from "next/link";
 
-import { AdminNavigation } from "@/components/admin/AdminNavigation";
-import { LogoutButton } from "@/components/LogoutButton";
 import { PasskeyModal } from "@/components/PasskeyModal";
 import { getAdminPatientDirectory } from "@/lib/actions/admin.actions";
 import { requireAdmin } from "@/lib/auth";
@@ -29,19 +26,6 @@ export default async function AdminPatientsPage() {
 
   return (
     <main className="min-h-screen bg-dark-300 text-white">
-      <header className="border-b border-dark-400 bg-dark-200 px-5 py-4 md:px-10">
-        <div className="mx-auto flex max-w-7xl flex-col justify-between gap-4 lg:flex-row lg:items-center">
-          <Link href="/admin" className="text-xl font-bold tracking-tight">
-            Care<span className="text-green-500">Pulse</span>
-            <span className="ml-3 text-sm font-normal text-dark-700">Administration</span>
-          </Link>
-          <div className="flex flex-wrap items-center gap-4">
-            <AdminNavigation />
-            <LogoutButton />
-          </div>
-        </div>
-      </header>
-
       <div className="mx-auto max-w-7xl space-y-7 px-5 py-8 md:p-10">
         <section>
           <p className="text-sm font-medium uppercase tracking-[0.18em] text-green-400">Administration</p>
