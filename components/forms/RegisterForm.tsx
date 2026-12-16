@@ -4,7 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { type Resolver, useForm } from "react-hook-form";
 import { z } from "zod";
 
 import { Form, FormControl } from "@/components/ui/form";
@@ -43,7 +43,8 @@ const RegisterForm = ({
   const [isLoading, setIsLoading] = useState(false);
 
   const form = useForm<z.infer<typeof PatientFormValidation>>({
-    resolver: zodResolver(PatientFormValidation),
+    // The form is typed with the parsed output; output values are a valid subset of the schema input (defaults make consent fields optional only before parsing).
+    resolver: zodResolver(PatientFormValidation) as Resolver<z.infer<typeof PatientFormValidation>>,
     defaultValues: {
       ...PatientFormDefaultValues,
       name: user.name,
