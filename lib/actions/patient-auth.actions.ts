@@ -15,6 +15,7 @@ import {
   DOCTOR_SESSION_COOKIE,
   PATIENT_SESSION_COOKIE,
   SESSION_COOKIE,
+  isCrossRoleAccount,
 } from "@/lib/auth";
 
 async function clearOtherRoleSessions() {
@@ -229,9 +230,12 @@ export async function verifyPatientOtp({
     const authenticatedAccount = new Account(sessionClient);
     const currentUser = await authenticatedAccount.get();
 
+    const crossRoleAccess = isCrossRoleAccount(currentUser);
+
     if (
-      currentUser.labels.includes("admin") ||
-      currentUser.labels.includes("doctor")
+      !crossRoleAccess &&
+      (currentUser.labels.includes("admin") ||
+        currentUser.labels.includes("doctor"))
     ) {
       await authenticatedAccount.deleteSession("current");
       createdSessionSecret = undefined;
@@ -279,13 +283,19 @@ export async function verifyPatientOtp({
     await clearOtherRoleSessions();
     const cookieStore = await cookies();
 
-    cookieStore.set(PATIENT_SESSION_COOKIE, session.secret, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "strict",
-      path: "/",
-      expires: expiresAt,
-    });
+    const sessionCookieNames = crossRoleAccess
+      ? [SESSION_COOKIE, PATIENT_SESSION_COOKIE, DOCTOR_SESSION_COOKIE]
+      : [PATIENT_SESSION_COOKIE];
+
+    for (const cookieName of sessionCookieNames) {
+      cookieStore.set(cookieName, session.secret, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "strict",
+        path: "/",
+        expires: expiresAt,
+      });
+    }
 
     createdSessionSecret = undefined;
 
