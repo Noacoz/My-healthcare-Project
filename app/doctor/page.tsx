@@ -16,6 +16,7 @@ import { getDoctorClinicalData } from "@/lib/actions/clinical.actions";
 import { getMyNotifications } from "@/lib/actions/notification.actions";
 import { getDoctorPortalData } from "@/lib/actions/portal.actions";
 import { isCrossRoleAccount, requireDoctor } from "@/lib/auth";
+import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import { appointmentStatusFromRows, monthlyRecordChartData } from "@/lib/dashboard-analytics";
 import { formatDateTime } from "@/lib/utils";
 
@@ -51,10 +52,11 @@ export default async function DoctorDashboard() {
     );
   }
 
-  const [clinicalData, notifications, availability] = await Promise.all([
+  const [clinicalData, notifications, availability, schedulingRules] = await Promise.all([
     getDoctorClinicalData(),
     getMyNotifications(),
     getDoctorAvailability(),
+    getClinicSchedulingRules(),
   ]);
   const clinicalNotes = clinicalData.notes as Array<{ $id: string }>;
   const prescriptions = clinicalData.prescriptions as Array<{ $id: string }>;
@@ -138,7 +140,7 @@ export default async function DoctorDashboard() {
         />
 
 
-        <DoctorWorkloadPanel appointments={appointments} />
+        <DoctorWorkloadPanel appointments={appointments} timezone={schedulingRules.timezone} dailyCap={schedulingRules.maxDailyAppointments} />
         {!clinicalData.ready && (
           <section role="status" className="rounded-2xl border border-amber-900/70 bg-amber-950/30 p-5">
             <h2 className="font-semibold text-amber-200">Clinical workspace setup required</h2>
