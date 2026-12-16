@@ -11,7 +11,6 @@ import {
   tablesDB,
 } from "@/lib/appwrite.config";
 import { requirePatient } from "@/lib/auth";
-import { assertDoctorAvailability } from "@/lib/doctor-availability";
 import { findActiveDoctor } from "@/lib/doctor-directory";
 import {
   createCarePulseAuditEvent,
@@ -139,52 +138,28 @@ export async function updatePatientAppointment(
     let auditSummary: string;
 
     if (values.type === "reschedule") {
-      if (
-        !Number.isFinite(values.schedule.getTime()) ||
-        values.schedule.getTime() <= Date.now()
-      ) {
+      if (!Number.isFinite(values.schedule.getTime()) || values.schedule.getTime() <= Date.now()) {
         throw new Error("INVALID_NEW_SCHEDULE");
       }
-
-      if (
-        existing.status === "scheduled" &&
-        !(typeof existing.doctorId === "string" && existing.doctorId)
-      ) {
+      if (typeof existing.doctorId !== "string" || !existing.doctorId) {
         throw new Error("APPOINTMENT_DOCTOR_NOT_ASSIGNED");
       }
-
-      if (typeof existing.doctorId === "string" && existing.doctorId) {
-        const doctorAssignment = await findActiveDoctor(
-          String(existing.primaryPhysician || "")
-        );
-
-        if (
-          !doctorAssignment.isValid ||
-          doctorAssignment.doctorId !== existing.doctorId ||
-          !doctorAssignment.doctorUserId
-        ) {
-          throw new Error("DOCTOR_PROFILE_NOT_ACTIVE");
-        }
-
-        const availability = await assertDoctorAvailability(
-          existing.doctorId,
-          values.schedule,
-          getAppointmentDuration(existing),
-          values.appointmentId
-        );
-
-        if (!availability.registryAvailable) {
-          throw new Error("DOCTOR_AVAILABILITY_NOT_CONFIGURED");
-        }
+      const doctorAssignment = await findActiveDoctor(String(existing.primaryPhysician || ""));
+      if (!doctorAssignment.isValid || doctorAssignment.doctorId !== existing.doctorId || !doctorAssignment.doctorUserId) {
+        throw new Error("DOCTOR_PROFILE_NOT_ACTIVE");
       }
 
-      data = { schedule: values.schedule.toISOString() };
+      // A patient change is a request. The existing booking remains untouched until the doctor confirms.
+      data = {
+        proposedSchedule: values.schedule.toISOString(),
+        rescheduleStatus: "patient_requested",
+        rescheduleReason: "Patient requested a different appointment time.",
+      };
       notificationType = "appointment_scheduled";
-      notificationTitle = "Appointment time updated";
-      notificationMessage =
-        "Your appointment time has been updated. Check your patient portal for the new date and time.";
-      auditAction = "appointment.rescheduled";
-      auditSummary = "Patient rescheduled their appointment.";
+      notificationTitle = "Appointment time change requested";
+      notificationMessage = "Your requested date and time has been sent to your doctor. Your current booking remains unchanged until the doctor confirms a new time.";
+      auditAction = "appointment.alternative_requested";
+      auditSummary = "Patient requested an alternative appointment time.";
     } else {
       data = {
         status: "cancelled",
@@ -223,10 +198,10 @@ export async function updatePatientAppointment(
             recipientRole: "doctor",
             type: notificationType,
             title: values.type === "reschedule"
-              ? "Patient rescheduled an appointment"
+              ? "Patient requested a different appointment time"
               : "Patient cancelled an appointment",
             message: values.type === "reschedule"
-              ? "A patient has changed the time of an appointment on your schedule."
+              ? "A patient has requested an alternative date and time. Review it and accept or propose another time."
               : "A patient has cancelled an appointment on your schedule.",
             resourceType: "appointment",
             resourceId: String(updated.$id),
@@ -276,14 +251,6 @@ export async function updatePatientAppointment(
       ].includes(error.message)
     ) {
       throw new Error("This appointment can no longer be changed.");
-    }
-
-    if (error instanceof Error && error.message === "DOCTOR_NOT_AVAILABLE") {
-      throw new Error("The selected time is outside the doctor's published availability.");
-    }
-
-    if (error instanceof Error && error.message === "DOCTOR_TIME_CONFLICT") {
-      throw new Error("That time conflicts with another appointment. Choose another time.");
     }
 
     if (error instanceof Error && error.message === "DOCTOR_AVAILABILITY_NOT_CONFIGURED") {
