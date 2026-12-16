@@ -69,7 +69,7 @@ export function DoctorWorkloadPanel({
           </div>;
         })}
       </div>
-      <p className="border-t border-dark-400 pt-3 text-[11px] leading-5 text-dark-600">Duration uses each appointment&apos;s saved duration; records without a valid duration are estimated at 30 minutes. Pending requests are included because they occupy potential capacity. The dashboard uses the latest 100 appointment records returned for this doctor.</p>
+      <p className="border-t border-dark-400 pt-3 text-[11px] leading-5 text-dark-600">Duration uses each appointment&apos;s saved duration; records without a valid duration are estimated at 30 minutes. Pending requests are included because they occupy potential capacity. The dashboard uses up to 500 recent and upcoming appointment records returned for this doctor.</p>
     </section>
   );
 }
