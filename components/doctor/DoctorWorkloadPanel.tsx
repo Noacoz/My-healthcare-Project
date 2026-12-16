@@ -11,7 +11,8 @@ function dayKey(date: Date) {
 export function DoctorWorkloadPanel({ appointments }: { appointments: WorkItem[] }) {
   const now = new Date();
   const days = useMemo(() => Array.from({ length: 7 }, (_, index) => {
-    const [year, month, day] = today.split("-").map(Number);\n    const date = new Date(year, month - 1, day + index);
+    const [year, month, day] = today.split("-").map(Number);
+    const date = new Date(year, month - 1, day + index);
     const key = dayKey(date);
     const items = appointments.filter(item => {
       const scheduled = new Date(item.schedule);
