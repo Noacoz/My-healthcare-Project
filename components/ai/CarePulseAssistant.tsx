@@ -8,11 +8,11 @@ type Message = { role: "user" | "assistant"; content: string };
 const initialMessage: Message = {
   role: "assistant",
   content:
-    "Hi, I'm CarePulse AI. I can help explain your dashboard metrics and guide you around the platform. What would you like to know?",
+    "Hi, I'm CarePulse AI. I can explain your appointment totals and status breakdown, and guide you around the platform. What would you like to know?",
 };
 
 const suggestions = [
-  "Explain my dashboard metrics",
+  "Explain my appointment metrics",
   "What do the appointment statuses mean?",
   "How can I use CarePulse?",
 ];
