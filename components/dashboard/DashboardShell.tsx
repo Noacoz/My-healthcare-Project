@@ -2,7 +2,7 @@
 
 import {
   Activity, Building2, CalendarDays, FileText, HeartPulse,
-  LayoutDashboard, Stethoscope, Users, type LucideIcon,
+  LayoutDashboard, Stethoscope, Users, UserRound, type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -30,6 +30,7 @@ const navigation: Record<DashboardRole, { label: string; items: NavigationItem[]
       { href: "/doctor", label: "Overview", icon: LayoutDashboard },
       { href: "/doctor#appointments", label: "Appointments", icon: CalendarDays },
       { href: "/doctor#availability", label: "Availability", icon: Activity },
+      { href: "/doctor/profile", label: "My profile", icon: UserRound },
     ],
   },
   patient: {
@@ -52,7 +53,7 @@ function SidebarLinks({ items, pathname, role }: {
         const active = role === "patient"
           ? item.href === "#overview"
           : role === "doctor"
-            ? item.href === "/doctor" && pathname === "/doctor"
+            ? (item.href === "/doctor/profile" ? pathname === "/doctor/profile" : item.href === "/doctor" && pathname === "/doctor")
             : pathname === targetPath;
         const Icon = item.icon;
         const href =
