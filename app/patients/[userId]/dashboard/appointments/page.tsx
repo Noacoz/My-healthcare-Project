@@ -34,6 +34,8 @@ export default async function PatientAppointmentsPage({ params }: SearchParamPro
       <NotificationCenter ready={notifications.ready} items={notifications.items as Array<{ $id: string; title: string; message: string; type: string; isRead: boolean; $createdAt: string }>} unreadCount={notifications.unreadCount} reason={notifications.ready ? undefined : notifications.reason} />
       <div className="flex flex-wrap gap-3"><div className="rounded-xl border border-dark-400 bg-dark-200 px-4 py-3 text-sm">Total appointments <strong className="ml-2">{data.totalAppointments}</strong></div><a href={"/patients/" + account.$id + "/new-appointment"} className="rounded-xl bg-green-600 px-4 py-3 text-sm font-semibold text-white">Book an appointment</a></div>
       <AppointmentCalendar appointments={rows} heading="Your appointment calendar" timezone={rules.timezone} />
+      {/* Server timestamp keeps the upcoming/past split consistent for this dynamic page render. */}
+      {/* eslint-disable-next-line react-hooks/purity */}
       <PatientAppointmentTimeline appointments={rows} referenceTime={Date.now()} />
       <PatientWaitlistPanel entries={waitlist.entries as Array<{ $id: string; status: string; primaryPhysician: string; preferredStartAt: string | Date; preferredEndAt: string | Date; offeredSchedule?: string | Date | null; offerExpiresAt?: string | Date | null }>} cancelledAppointmentIds={rows.filter(row => row.status === "cancelled").map(row => row.$id)} ready={waitlist.ready} />
       <section className="space-y-4">
