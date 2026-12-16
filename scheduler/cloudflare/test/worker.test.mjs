@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { dispatchAppointmentReminders } from "../src/index.mjs";
+import worker, { dispatchAppointmentReminders } from "../src/index.mjs";
 
 const env = {
   CAREPULSE_BASE_URL: "https://carepulse.example",
@@ -73,4 +73,36 @@ test("does not follow redirects that could forward the bearer secret", async () 
     /HTTP 307/,
   );
   assert.equal(captured.redirect, "manual");
+});
+
+test("scheduled handler invokes the existing endpoint and accepts a successful response", async () => {
+  const originalFetch = globalThis.fetch;
+  let captured;
+  globalThis.fetch = async (url, options) => {
+    captured = { url, options };
+    return new Response(null, { status: 202 });
+  };
+
+  try {
+    await worker.scheduled({ cron: "*/15 * * * *", scheduledTime: 1 }, env);
+    assert.equal(captured.url, "https://carepulse.example/api/cron/appointment-reminders");
+    assert.equal(captured.options.method, "POST");
+    assert.equal(captured.options.headers.Authorization, "Bearer test-secret-never-use-in-production");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("scheduled handler rethrows unsuccessful endpoint responses for Cron Events", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response("do not log", { status: 503 });
+
+  try {
+    await assert.rejects(
+      worker.scheduled({ cron: "*/15 * * * *", scheduledTime: 1 }, env),
+      /HTTP 503/,
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });

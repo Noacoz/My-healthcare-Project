@@ -3,7 +3,10 @@
   "name": "carepulse-appointment-reminder-scheduler",
   "main": "src/index.mjs",
   "compatibility_date": "2026-12-16",
-  "workers_dev": true,
+  "workers_dev": false,
+  "vars": {
+    "CAREPULSE_BASE_URL": "https://my-healthcare-project-five.vercel.app"
+  },
   "triggers": {
     "crons": ["*/15 * * * *"]
   }

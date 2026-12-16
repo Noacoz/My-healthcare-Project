@@ -1,18 +1,21 @@
 const REMINDER_PATH = "/api/cron/appointment-reminders";
-const REQUEST_TIMEOUT_MS = 70_000;
+const REQUEST_TIMEOUT_MS = 65_000;
 
 function getEndpoint(baseUrl) {
   if (!baseUrl) throw new Error("CAREPULSE_BASE_URL is not configured.");
+
   let parsed;
   try {
     parsed = new URL(baseUrl);
   } catch {
     throw new Error("CAREPULSE_BASE_URL must be a valid HTTPS origin.");
   }
+
   if (parsed.protocol !== "https:" || parsed.username || parsed.password ||
       parsed.pathname !== "/" || parsed.search || parsed.hash) {
     throw new Error("CAREPULSE_BASE_URL must be an HTTPS origin without credentials, path, query, or fragment.");
   }
+
   return new URL(REMINDER_PATH, parsed.origin).toString();
 }
 
@@ -25,7 +28,7 @@ export async function dispatchAppointmentReminders(env, fetchImpl = fetch) {
   const response = await fetchImpl(endpoint, {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${env.CAREPULSE_CRON_SECRET}`,
+      Authorization: "Bearer " + env.CAREPULSE_CRON_SECRET,
       Accept: "application/json",
     },
     redirect: "manual",
@@ -34,7 +37,7 @@ export async function dispatchAppointmentReminders(env, fetchImpl = fetch) {
 
   if (!response.ok) {
     // Do not log response bodies: the application may include operational or patient context.
-    throw new Error(`CarePulse reminder endpoint returned HTTP ${response.status}.`);
+    throw new Error("CarePulse reminder endpoint returned HTTP " + response.status + ".");
   }
 
   return { status: response.status };
