@@ -59,6 +59,7 @@ export async function getPatientPortalData() {
         patient: patientResult.rows[0] ?? null,
         appointments: [],
         totalAppointments: 0,
+        appointmentsTruncated: false,
       });
     }
 
