@@ -8,6 +8,7 @@ import { DoctorAppointmentControls } from "@/components/doctor/DoctorAppointment
 import { DoctorAvailabilityManager } from "@/components/doctor/DoctorAvailabilityManager";
 import { DoctorEncounterForms } from "@/components/doctor/DoctorEncounterForms";
 import { DoctorOutcomeControls } from "@/components/doctor/DoctorOutcomeControls";
+import { DoctorWorkloadPanel } from "@/components/doctor/DoctorWorkloadPanel";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 import { StatusBadge } from "@/components/StatusBadge";
 import { getDoctorAvailability } from "@/lib/actions/availability.actions";
@@ -63,6 +64,7 @@ export default async function DoctorDashboard() {
     schedule: string | Date;
     status: Status;
     reason: string;
+    durationMinutes?: number;
     patient?: { $id: string; name: string } | string | null;
     proposedSchedule?: string | Date | null;
     rescheduleStatus?: string | null;
@@ -135,6 +137,8 @@ export default async function DoctorDashboard() {
           trendNote="This is a recent-record view, not a full historical series; the current doctor query is limited to 100 assigned appointments."
         />
 
+
+        <DoctorWorkloadPanel appointments={appointments} />
         {!clinicalData.ready && (
           <section role="status" className="rounded-2xl border border-amber-900/70 bg-amber-950/30 p-5">
             <h2 className="font-semibold text-amber-200">Clinical workspace setup required</h2>
