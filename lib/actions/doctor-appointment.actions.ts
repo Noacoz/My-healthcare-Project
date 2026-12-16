@@ -88,6 +88,9 @@ export async function acceptDoctorAppointment(appointmentId: string) {
   if (existing.doctorId !== doctor.$id || !["pending", "scheduled"].includes(String(existing.status))) {
     return { success: false as const, error: "This appointment is not assigned to your active doctor profile or is no longer awaiting action." };
   }
+  if (existing.status === "scheduled" && existing.rescheduleStatus !== "patient_requested") {
+    return { success: false as const, error: "This appointment is already confirmed and has no pending patient time request." };
+  }
   if (existing.rescheduleStatus === "doctor_proposed") {
     return { success: false as const, error: "This appointment is waiting for the patient to respond to your proposed time." };
   }
@@ -195,7 +198,8 @@ export async function respondToDoctorAppointmentProposal(
     return { success: false as const, error: "Invalid appointment response." };
   }
   const existing = await tablesDB.getRow({ ...config(), rowId: appointmentId });
-  if (existing.userId !== account.$id || existing.rescheduleStatus !== "doctor_proposed" || !existing.proposedSchedule) {
+  if (existing.userId !== account.$id || !["pending", "scheduled"].includes(String(existing.status)) ||
+      existing.rescheduleStatus !== "doctor_proposed" || !existing.proposedSchedule) {
     return { success: false as const, error: "This proposal is no longer available." };
   }
 
