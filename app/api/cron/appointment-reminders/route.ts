@@ -1,6 +1,7 @@
-import { timingSafeEqual } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
-import { ID, Query } from "node-appwrite";
+import { Query } from "node-appwrite";
+import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 
 import {
   APPOINTMENT_COLLECTION_ID,
@@ -49,7 +50,7 @@ async function sendReminder(input: {
       reminder = await tablesDB.createRow({
         databaseId: DATABASE_ID!,
         tableId: reminderTable,
-        rowId: ID.unique(),
+        rowId: createHash("sha256").update(dedupeKey).digest("hex").slice(0, 36),
         data: {
           appointmentId: input.appointmentId,
           recipientUserId: input.recipientUserId,
@@ -69,10 +70,11 @@ async function sendReminder(input: {
   }
 
   try {
-    await tablesDB.createRow({
+    try {
+      await tablesDB.createRow({
       databaseId: DATABASE_ID!,
       tableId: NOTIFICATION_COLLECTION_ID!,
-      rowId: ID.unique(),
+      rowId: createHash("sha256").update("notification:" + dedupeKey).digest("hex").slice(0, 36),
       data: {
         recipientUserId: input.recipientUserId,
         recipientRole: input.recipientRole,
@@ -85,7 +87,11 @@ async function sendReminder(input: {
         resourceId: input.appointmentId,
         isRead: false,
       },
-    });
+      });
+    } catch (error: unknown) {
+      const appwriteError = error as { code?: number };
+      if (appwriteError.code !== 409) throw error;
+    }
     await tablesDB.updateRow({
       databaseId: DATABASE_ID!,
       tableId: reminderTable,
@@ -111,6 +117,8 @@ export async function GET(request: Request) {
   }
 
   try {
+    const rules = await getClinicSchedulingRules();
+    if (!rules.remindersEnabled) return NextResponse.json({ success: true, disabled: true, sent: 0 });
     const now = new Date();
     const appointments = await tablesDB.listRows({
       databaseId: DATABASE_ID,
