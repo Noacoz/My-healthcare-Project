@@ -195,3 +195,37 @@ export async function respondToWaitlistOffer(entryId: string, response: "accept"
   revalidatePath("/admin/appointments");
   return { success: true as const, appointment: parseStringify(created) };
 }
+
+export async function getClinicDoctorWorkload() {
+  await requireAdmin();
+  requireOperationsSchema();
+  const [doctorResult, appointmentResult, rules] = await Promise.all([
+    tablesDB.listRows({ databaseId: DATABASE_ID!, tableId: DOCTOR_COLLECTION_ID!, queries: [Query.equal("isActive", [true]), Query.select(["$id", "name", "specialty", "isActive"]), Query.limit(200)] }),
+    tablesDB.listRows({ databaseId: DATABASE_ID!, tableId: APPOINTMENT_COLLECTION_ID!, queries: [Query.select(["$id", "doctorId", "schedule", "status", "durationMinutes"]), Query.limit(500)] }),
+    getClinicSchedulingRules(),
+  ]);
+  const now = new Date();
+  const todayKey = now.toLocaleDateString("en-CA", { timeZone: rules.timezone });
+  const weekEnd = now.getTime() + 7 * 24 * 60 * 60_000;
+  const workload = doctorResult.rows.map(doctor => {
+    const rows = appointmentResult.rows.filter(row => row.doctorId === doctor.$id);
+    const valid = rows.map(row => ({ ...row, date: new Date(String(row.schedule)) })).filter(row => Number.isFinite(row.date.getTime()));
+    const active = valid.filter(row => ["pending", "scheduled"].includes(String(row.status)));
+    const today = active.filter(row => row.date.toLocaleDateString("en-CA", { timeZone: rules.timezone }) === todayKey);
+    const nextSevenDays = active.filter(row => row.date.getTime() >= now.getTime() && row.date.getTime() < weekEnd);
+    return {
+      id: String(doctor.$id),
+      name: String(doctor.name || "Doctor"),
+      specialty: String(doctor.specialty || ""),
+      totalInSample: rows.length,
+      today: today.length,
+      nextSevenDays: nextSevenDays.length,
+      pending: valid.filter(row => row.status === "pending").length,
+      scheduled: valid.filter(row => row.status === "scheduled").length,
+      completed: valid.filter(row => row.status === "completed").length,
+      cancelled: valid.filter(row => row.status === "cancelled").length,
+      noShow: valid.filter(row => row.status === "no_show").length,
+    };
+  }).sort((a,b) => b.nextSevenDays - a.nextSevenDays);
+  return parseStringify({ workload, appointmentsInSample: appointmentResult.rows.length, timezone: rules.timezone, truncated: appointmentResult.total > appointmentResult.rows.length });
+}
