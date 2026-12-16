@@ -49,7 +49,23 @@ export async function offerWaitlistForCancelledAppointment(appointmentId: string
     const serviceMatches = !row.serviceId || row.serviceId === cancelled.serviceId;
     return Number.isFinite(start) && Number.isFinite(end) && start <= slot.getTime() && slot.getTime() <= end && serviceMatches;
   });
-  if (!candidate) return { offered: false as const, reason: "NO_MATCH" };
+
+  if (!candidate) {
+    const activeOffer = await tablesDB.listRows({
+      databaseId: DATABASE_ID, tableId: WAITLIST_TABLE,
+      queries: [Query.equal("offeredAppointmentId", [appointmentId]), Query.equal("status", ["offered"]), Query.limit(1)],
+    });
+    const existingOffer = activeOffer.rows[0];
+    if (!existingOffer) return { offered: false as const, reason: "NO_MATCH" };
+    await createCarePulseNotification({
+      notificationId: String(existingOffer.$id).slice(0, 28) + "_offer",
+      recipientUserId: String(existingOffer.userId), recipientRole: "patient",
+      type: "appointment_scheduled", title: "A cancellation slot is available",
+      message: "A time matching your appointment waitlist preferences is available. Open your appointments page to accept or decline before the offer expires.",
+      resourceType: "appointment", resourceId: appointmentId,
+    });
+    return { offered: true as const, waitlistEntryId: String(existingOffer.$id), expiresAt: String(existingOffer.offerExpiresAt || "") };
+  }
 
   const expiresAt = new Date(Date.now() + rules.waitlistOfferMinutes * 60 * 1000);
   const updated = await tablesDB.updateRow({
