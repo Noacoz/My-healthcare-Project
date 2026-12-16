@@ -9,7 +9,7 @@ import { createCarePulseNotification } from "@/lib/server/operations";
 export async function offerWaitlistForCancelledSlot(appointmentId: string) {
   if (!DATABASE_ID || !APPOINTMENT_COLLECTION_ID || !appointmentId) return false;
   const appointment = await tablesDB.getRow({ databaseId: DATABASE_ID, tableId: APPOINTMENT_COLLECTION_ID, rowId: appointmentId }).catch(() => null);
-  if (!appointment || appointment.status !== "cancelled") return false;
+  if (!appointment || appointment.status !== "cancelled" || appointment.cancelledFromStatus !== "scheduled") return false;
   const schedule = new Date(String(appointment.schedule));
   if (!Number.isFinite(schedule.getTime()) || schedule.getTime() <= Date.now()) return false;
 
