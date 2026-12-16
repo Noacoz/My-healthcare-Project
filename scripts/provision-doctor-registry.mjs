@@ -5,6 +5,7 @@ const required = [
   "PROJECT_ID",
   "API_KEY",
   "DATABASE_ID",
+  "PATIENT_COLLECTION_ID",
   "APPOINTMENT_COLLECTION_ID",
   "DOCTOR_COLLECTION_ID",
 ];
@@ -16,6 +17,7 @@ for (const key of required) {
 }
 
 const databaseId = process.env.DATABASE_ID;
+const patientsTableId = process.env.PATIENT_COLLECTION_ID;
 const appointmentsTableId = process.env.APPOINTMENT_COLLECTION_ID;
 const doctorsTableId = process.env.DOCTOR_COLLECTION_ID;
 
@@ -74,9 +76,17 @@ async function ensureTable() {
   console.log("Created protected doctor registry:", doctorsTableId);
 }
 
-async function ensureColumn(tableId, key, create) {
+async function ensureColumn(tableId, key, expectedType, create) {
   try {
-    await tablesDB.getColumn({ databaseId, tableId, key });
+    const existing = await tablesDB.getColumn({ databaseId, tableId, key });
+
+    if (existing.type !== expectedType) {
+      throw new Error(
+        "Schema mismatch at " + tableId + "." + key +
+        ": expected " + expectedType + ", found " + existing.type + "."
+      );
+    }
+
     return;
   } catch (error) {
     if (!isNotFound(error)) throw error;
@@ -87,7 +97,14 @@ async function ensureColumn(tableId, key, create) {
 
   for (let attempt = 0; attempt < 60; attempt += 1) {
     try {
-      await tablesDB.getColumn({ databaseId, tableId, key });
+      const created = await tablesDB.getColumn({ databaseId, tableId, key });
+
+      if (created.type !== expectedType) {
+        throw new Error(
+          "Schema mismatch after creation at " + tableId + "." + key + "."
+        );
+      }
+
       return;
     } catch (error) {
       if (!isNotFound(error)) throw error;
@@ -148,11 +165,31 @@ async function main() {
   console.log("Doctor registry table:", doctorsTableId);
   console.log("No patient or appointment rows will be rewritten.");
 
+  if (
+    patientsTableId === appointmentsTableId ||
+    doctorsTableId === patientsTableId ||
+    doctorsTableId === appointmentsTableId
+  ) {
+    throw new Error("Patient, appointment and doctor table IDs must be distinct.");
+  }
+
+  // Verify all existing base tables and columns before making the first schema change.
+  await Promise.all([
+    tablesDB.getTable({ databaseId, tableId: patientsTableId }),
+    tablesDB.getTable({ databaseId, tableId: appointmentsTableId }),
+    tablesDB.getColumn({ databaseId, tableId: appointmentsTableId, key: "userId" }),
+    tablesDB.getColumn({ databaseId, tableId: appointmentsTableId, key: "status" }),
+    tablesDB.getColumn({ databaseId, tableId: appointmentsTableId, key: "schedule" }),
+  ]);
+
+  console.log("Verified existing patient and appointment tables before provisioning.");
+
   await ensureTable();
 
   await ensureColumn(
     doctorsTableId,
     "userId",
+    "varchar",
     () => tablesDB.createVarcharColumn({
       databaseId, tableId: doctorsTableId, key: "userId", size: 36, required: true,
     })
@@ -160,6 +197,7 @@ async function main() {
   await ensureColumn(
     doctorsTableId,
     "name",
+    "varchar",
     () => tablesDB.createVarcharColumn({
       databaseId, tableId: doctorsTableId, key: "name", size: 100, required: true,
     })
@@ -167,6 +205,7 @@ async function main() {
   await ensureColumn(
     doctorsTableId,
     "email",
+    "varchar",
     () => tablesDB.createVarcharColumn({
       databaseId, tableId: doctorsTableId, key: "email", size: 255, required: true,
     })
@@ -174,6 +213,7 @@ async function main() {
   await ensureColumn(
     doctorsTableId,
     "phone",
+    "varchar",
     () => tablesDB.createVarcharColumn({
       databaseId, tableId: doctorsTableId, key: "phone", size: 20, required: false,
     })
@@ -181,6 +221,7 @@ async function main() {
   await ensureColumn(
     doctorsTableId,
     "specialty",
+    "varchar",
     () => tablesDB.createVarcharColumn({
       databaseId, tableId: doctorsTableId, key: "specialty", size: 100, required: true,
     })
@@ -188,6 +229,7 @@ async function main() {
   await ensureColumn(
     doctorsTableId,
     "department",
+    "varchar",
     () => tablesDB.createVarcharColumn({
       databaseId, tableId: doctorsTableId, key: "department", size: 100, required: false,
     })
@@ -195,6 +237,7 @@ async function main() {
   await ensureColumn(
     doctorsTableId,
     "licenseNumber",
+    "varchar",
     () => tablesDB.createVarcharColumn({
       databaseId, tableId: doctorsTableId, key: "licenseNumber", size: 100, required: false,
     })
@@ -202,6 +245,7 @@ async function main() {
   await ensureColumn(
     doctorsTableId,
     "isActive",
+    "boolean",
     () => tablesDB.createBooleanColumn({
       databaseId, tableId: doctorsTableId, key: "isActive", required: true,
     })
@@ -210,6 +254,7 @@ async function main() {
   await ensureColumn(
     patientsTableId,
     "primaryDoctorId",
+    "varchar",
     () => tablesDB.createVarcharColumn({
       databaseId,
       tableId: patientsTableId,
@@ -222,6 +267,7 @@ async function main() {
   await ensureColumn(
     appointmentsTableId,
     "doctorId",
+    "varchar",
     () => tablesDB.createVarcharColumn({
       databaseId, tableId: appointmentsTableId, key: "doctorId", size: 36, required: false,
     })

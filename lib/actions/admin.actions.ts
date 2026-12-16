@@ -12,6 +12,7 @@ import {
   users,
 } from "@/lib/appwrite.config";
 import { requireAdmin } from "@/lib/auth";
+import { createCarePulseAuditEvent } from "@/lib/server/operations";
 import { parseStringify } from "@/lib/utils";
 
 const doctorInputSchema = z.object({
@@ -159,7 +160,7 @@ export async function getAdminDoctorDirectory() {
 }
 
 export async function linkExistingDoctorAccount(input: unknown) {
-  await requireAdmin();
+  const administrator = await requireAdmin();
 
   const parsed = doctorInputSchema.safeParse(input);
 
@@ -279,6 +280,15 @@ export async function linkExistingDoctorAccount(input: unknown) {
       data: { isActive: true },
     });
 
+    await createCarePulseAuditEvent({
+      actorUserId: administrator.$id,
+      actorRole: "admin",
+      action: "doctor.linked",
+      resourceType: "doctor",
+      resourceId: String(doctorRow.$id),
+      summary: "Administrator linked a verified Appwrite account to a doctor profile.",
+    });
+
     revalidatePath("/admin");
     revalidatePath("/admin/doctors");
 
@@ -332,7 +342,7 @@ export async function setDoctorAccountActive(
   doctorId: string,
   isActive: boolean
 ) {
-  await requireAdmin();
+  const administrator = await requireAdmin();
 
   if (typeof doctorId !== "string" || !doctorId.trim() || typeof isActive !== "boolean") {
     return {
@@ -400,6 +410,17 @@ export async function setDoctorAccountActive(
       ...tableConfig,
       rowId: doctorId,
       data: { isActive },
+    });
+
+    await createCarePulseAuditEvent({
+      actorUserId: administrator.$id,
+      actorRole: "admin",
+      action: isActive ? "doctor.activated" : "doctor.deactivated",
+      resourceType: "doctor",
+      resourceId: doctorId,
+      summary: isActive
+        ? "Administrator activated a doctor profile."
+        : "Administrator deactivated a doctor profile.",
     });
 
     revalidatePath("/admin/doctors");
