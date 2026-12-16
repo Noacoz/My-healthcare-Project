@@ -14,10 +14,10 @@ const client = new Client()
 const tablesDB = new TablesDB(client);
 const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
-async function ensureColumn(key, type, create) {
+function matchesType(column, expected) {\n  return expected === "enum" ? column.type === "enum" || column.format === "enum" : column.type === expected;\n}\n\nasync function ensureColumn(key, type, create) {
   try {
     const existing = await tablesDB.getColumn({ databaseId, tableId, key });
-    if (existing.type !== type) throw new Error(
+    if (!matchesType(existing, type)) throw new Error(
       "Schema mismatch at appointments." + key + ": expected " + type + ", found " + existing.type
     );
     if (existing.status !== "available") throw new Error(
@@ -34,7 +34,7 @@ async function ensureColumn(key, type, create) {
   for (let attempt = 0; attempt < 120; attempt += 1) {
     try {
       const column = await tablesDB.getColumn({ databaseId, tableId, key });
-      if (column.type !== type) throw new Error("Unexpected type for appointments." + key);
+      if (!matchesType(column, type)) throw new Error("Unexpected type for appointments." + key);
       if (column.status === "available") {
         console.log("Column available:", key);
         return;
