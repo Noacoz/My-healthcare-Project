@@ -1144,10 +1144,16 @@ export async function getMedicalRecordForDownload(recordId: string) {
           rowId: String(record.patientId),
         });
 
+        const appointmentStart = new Date(
+          String(appointment.schedule)
+        ).getTime();
+
         allowed =
           appointment.doctorId === doctor.doctorId &&
           appointment.userId === patient.userId &&
           ["scheduled", "completed"].includes(String(appointment.status)) &&
+          Number.isFinite(appointmentStart) &&
+          appointmentStart <= Date.now() &&
           (!record.doctorId || record.doctorId === doctor.doctorId);
       }
     } catch {
