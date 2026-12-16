@@ -16,6 +16,7 @@ async function loadTypeScriptModule(relativePath) {
 
 const { generateBookableSlots } = await loadTypeScriptModule("lib/availability-slots.ts");
 const { parseDateTimeLocalInTimeZone, formatInTimeZone } = await loadTypeScriptModule("lib/timezone.ts");
+const { isAuthorizedCronRequest } = await loadTypeScriptModule("lib/cron-auth.ts");
 
 const now = Date.parse("2026-12-16T08:00:00.000Z");
 const rules = {
@@ -154,4 +155,11 @@ assert.ok(
   "DST fall-back ambiguous local times resolve to a valid instant",
 );
 
-console.log("PASS: 25 scheduling and timezone assertions.");
+assert.equal(isAuthorizedCronRequest(null, "a-long-secret-value"), false);
+assert.equal(isAuthorizedCronRequest("Bearer ", "a-long-secret-value"), false);
+assert.equal(isAuthorizedCronRequest("Bearer wrong", "a-long-secret-value"), false);
+assert.equal(isAuthorizedCronRequest("Basic a-long-secret-value", "a-long-secret-value"), false);
+assert.equal(isAuthorizedCronRequest("Bearer a-long-secret-value", "a-long-secret-value"), true);
+assert.equal(isAuthorizedCronRequest("Bearer a-long-secret-value", undefined), false);
+
+console.log("PASS: 31 scheduling, timezone and cron-auth assertions.");
