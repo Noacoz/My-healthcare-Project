@@ -2,6 +2,8 @@
 
 import { useMemo } from "react";
 
+import { parseDateTimeLocalInTimeZone } from "@/lib/timezone";
+
 type Doctor = { id: string; name: string; specialty?: string; department?: string };
 type Appointment = { $id: string; doctorId?: string; schedule: string | Date; status: string; durationMinutes?: number };
 
@@ -18,9 +20,9 @@ function nextClinicDays(timezone: string) {
     timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit",
   }).formatToParts(new Date());
   const values = Object.fromEntries(parts.map(part => [part.type, Number(part.value)]));
-  const today = new Date(values.year, values.month - 1, values.day, 12);
+  const today = parseDateTimeLocalInTimeZone(String(values.year).padStart(4, "0") + "-" + String(values.month).padStart(2, "0") + "-" + String(values.day).padStart(2, "0") + "T12:00", timezone) || new Date();
   return Array.from({ length: 7 }, (_, index) => {
-    const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() + index, 12);
+    const date = new Date(today.getTime() + index * 24 * 60 * 60 * 1000);
     return { date, key: dayKey(date, timezone) };
   });
 }
