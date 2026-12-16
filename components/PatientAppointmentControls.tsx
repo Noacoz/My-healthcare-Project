@@ -91,7 +91,7 @@ export function PatientAppointmentControls({
             onClick={() => setMode("reschedule")}
             className="rounded-lg border border-dark-500 px-3 py-2 text-sm font-medium text-dark-700 transition hover:border-green-500 hover:text-white"
           >
-            Reschedule
+            Request a different time
           </button>
           <button
             type="button"
@@ -105,8 +105,9 @@ export function PatientAppointmentControls({
 
       {mode === "reschedule" && (
         <form onSubmit={submitReschedule} className="space-y-3 rounded-xl border border-dark-500 bg-dark-400 p-4">
+          <p className="text-xs leading-5 text-dark-700">This sends a change request to your doctor. Your current appointment remains unchanged until the doctor confirms the new time.</p>
           <label className="block space-y-2 text-sm text-dark-700">
-            <span>New date and time</span>
+            <span>Preferred date and time</span>
             <input
               type="datetime-local"
               required
@@ -122,7 +123,7 @@ export function PatientAppointmentControls({
               disabled={pending}
               className="rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
             >
-              {pending ? "Saving..." : "Confirm new time"}
+              {pending ? "Sending request..." : "Send time request"}
             </button>
             <button
               type="button"
@@ -130,7 +131,7 @@ export function PatientAppointmentControls({
               disabled={pending}
               className="rounded-lg border border-dark-500 px-4 py-2 text-sm text-dark-700 disabled:opacity-50"
             >
-              Keep current time
+              Keep current booking
             </button>
           </div>
         </form>
