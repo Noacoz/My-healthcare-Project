@@ -229,9 +229,7 @@ export async function getClinicDoctorWorkload() {
       nextSevenDays: nextSevenDays.length,
       pending: valid.filter(row => row.status === "pending").length,
       scheduled: valid.filter(row => row.status === "scheduled").length,
-      completed: valid.filter(row => row.status === "completed").length,
       cancelled: valid.filter(row => row.status === "cancelled").length,
-      noShow: valid.filter(row => row.status === "no_show").length,
     };
   }).sort((a,b) => b.nextSevenDays - a.nextSevenDays);
   return parseStringify({ workload, appointmentsInSample: appointmentRows.length, timezone: rules.timezone, truncated: appointmentResult.total > appointmentRows.length });
