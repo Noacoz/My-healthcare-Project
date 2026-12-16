@@ -22,7 +22,7 @@ export default async function DoctorCalendarPage() {
         {!data.ready ? (
           <p role="status" className="rounded-xl border border-amber-900 bg-amber-950/30 p-4 text-sm text-amber-100">{data.reason}</p>
         ) : (
-          <DoctorCalendar timeZone={rules.timezone} appointments={data.calendarAppointments as unknown as Array<{
+          <DoctorCalendar key={rules.timezone} timeZone={rules.timezone} appointments={data.calendarAppointments as unknown as Array<{
             $id: string; schedule: string | Date; status: string; reason?: string;
             durationMinutes?: number; patient?: { name?: string } | string | null;
             rescheduleStatus?: string | null; proposedSchedule?: string | Date | null;
