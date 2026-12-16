@@ -9,7 +9,7 @@ import { DEFAULT_CLINIC_RULES } from "@/lib/clinic-scheduling-rules";
 export const dynamic = "force-dynamic";
 
 export default async function AdminSchedulingPage() {
-  const account = await requireAdmin().catch(() => redirect("/"));
+  await requireAdmin().catch(() => redirect("/"));
   const rules = await getAdminClinicSchedulingRules().catch(() => DEFAULT_CLINIC_RULES);
   return <DashboardShell role="admin">
     <main className="mx-auto w-full max-w-7xl space-y-6 p-5 md:p-10">
