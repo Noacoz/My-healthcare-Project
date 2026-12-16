@@ -14,7 +14,11 @@ const client = new Client()
 const tablesDB = new TablesDB(client);
 const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
-function matchesType(column, expected) {\n  return expected === "enum" ? column.type === "enum" || column.format === "enum" : column.type === expected;\n}\n\nasync function ensureColumn(key, type, create) {
+function matchesType(column, expected) {
+  return expected === "enum" ? column.type === "enum" || column.format === "enum" : column.type === expected;
+}
+
+async function ensureColumn(key, type, create) {
   try {
     const existing = await tablesDB.getColumn({ databaseId, tableId, key });
     if (!matchesType(existing, type)) throw new Error(
