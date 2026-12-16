@@ -8,6 +8,7 @@ import { getRecentAppointmentList } from "@/lib/actions/appointment.actions";
 import { getAdminServiceCatalog } from "@/lib/actions/catalog.actions";
 import { getMyNotifications } from "@/lib/actions/notification.actions";
 import { requireAdmin } from "@/lib/auth";
+import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import { appointmentStatusChartData, monthlyRecordChartData } from "@/lib/dashboard-analytics";
 import { getActiveDoctorDirectory } from "@/lib/doctor-directory";
 import type { Appointment } from "@/types/appwrite.types";
@@ -19,11 +20,12 @@ const AdminPage = async () => {
     return <PasskeyModal />;
   }
 
-  const [appointments, doctorDirectory, notifications, serviceCatalog] = await Promise.all([
+  const [appointments, doctorDirectory, notifications, serviceCatalog, schedulingRules] = await Promise.all([
     getRecentAppointmentList(),
     getActiveDoctorDirectory(),
     getMyNotifications(),
     getAdminServiceCatalog().catch(() => null),
+    getClinicSchedulingRules(),
   ]);
   const appointmentRows = appointments.documents as unknown as Array<{ status: string; schedule: string | Date }>;
   const statusChart = appointmentStatusChartData({
@@ -116,6 +118,7 @@ const AdminPage = async () => {
         <AdminAppointmentsTable
           appointments={appointments.documents as unknown as Appointment[]}
           doctors={doctorDirectory.doctors}
+          timezone={schedulingRules.timezone}
           services={(serviceCatalog?.services || []) as unknown as Array<{
             id: string;
             name: string;
