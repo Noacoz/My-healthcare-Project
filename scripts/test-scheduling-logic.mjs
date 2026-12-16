@@ -153,4 +153,4 @@ assert.ok(
   "DST fall-back ambiguous local times resolve to a valid instant",
 );
 
-console.log("PASS: 19 scheduling and timezone assertions.");
+console.log("PASS: 25 scheduling and timezone assertions.");
