@@ -3,7 +3,6 @@ import { redirect } from "next/navigation";
 
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
 import { DoctorProfileForm } from "@/components/doctor/DoctorProfileForm";
-import { LogoutButton } from "@/components/LogoutButton";
 import { getMyDoctorProfile } from "@/lib/actions/doctor-profile.actions";
 import { isCrossRoleAccount, requireDoctor } from "@/lib/auth";
 
@@ -11,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 export default async function DoctorProfilePage() {
   const account = await requireDoctor().catch(() => redirect("/doctor/login"));
-  const [result] = await Promise.all([getMyDoctorProfile()]);
+  const result = await getMyDoctorProfile();
 
   return (
     <DashboardShell
