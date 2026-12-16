@@ -14,8 +14,8 @@ import {
   updateAppointment,
 } from "@/lib/actions/appointment.actions";
 import { getDoctorBookableAvailability } from "@/lib/actions/availability.actions";
-import { getAppointmentSchema } from "@/lib/validation";
 import { formatInTimeZone } from "@/lib/timezone";
+import { getAppointmentSchema } from "@/lib/validation";
 import { Appointment } from "@/types/appwrite.types";
 
 import "react-datepicker/dist/react-datepicker.css";
