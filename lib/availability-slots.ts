@@ -1,4 +1,11 @@
-import type { ClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
+type ClinicSchedulingRules = {
+  timezone: string;
+  minNoticeMinutes: number;
+  maxAdvanceDays: number;
+  slotIntervalMinutes: number;
+  bufferMinutes: number;
+  maxDailyAppointments: number;
+};
 
 type TimeWindow = {
   $id: string;
