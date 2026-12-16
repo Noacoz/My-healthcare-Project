@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
 
 type CalendarAppointment = {
   $id: string;
@@ -72,7 +72,7 @@ export function DoctorCalendar({ appointments, clinicWide = false }: { appointme
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-xl font-semibold">Appointment calendar</h2>
-          <p className="mt-1 text-sm text-dark-700">{clinicWide ? "Clinic-wide bookings across active doctors." : "Your assigned bookings."} Times are shown in your device's local time zone.</p>
+          <p className="mt-1 text-sm text-dark-700">{clinicWide ? "Clinic-wide bookings across active doctors." : "Your assigned bookings."} Times are shown in your device&apos;s local time zone.</p>
         </div>
         <div className="flex items-center gap-2">
           <button type="button" onClick={() => { setWeekOffset(value => value - 1); setSelectedDay(day => new Date(day.getTime() - 7 * DAY_MS)); }} className="rounded-lg border border-dark-500 px-3 py-2 text-sm hover:border-green-500" aria-label="Previous week">←</button>
