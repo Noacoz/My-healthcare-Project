@@ -33,11 +33,11 @@ async function ensureTable(tableId, name) {
 }
 
 async function ensureColumn(tableId, key, type, create) {
-  let existing = null;
   try {
-    existing = await db.getColumn({ databaseId, tableId, key });
+    const existing = await db.getColumn({ databaseId, tableId, key });
     if (existing.type !== type) throw new Error("Schema mismatch " + tableId + "." + key + ": expected " + type + ", found " + existing.type);
     if (existing.status === "failed") throw new Error("Column failed: " + tableId + "." + key);
+    if (existing.status === "available") return;
   } catch (error) {
     if (!missing(error)) throw error;
     await create();
