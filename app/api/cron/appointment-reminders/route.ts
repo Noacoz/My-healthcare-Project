@@ -76,7 +76,8 @@ async function runReminders() {
   const rules = await getClinicSchedulingRules();
   const now = new Date();
   const horizon = new Date(now.getTime() + 25 * 60 * 60 * 1000);
-  const appointmentRows: Awaited<ReturnType<typeof tablesDB.listRows>>["rows"] = [];
+  type ReminderAppointment = { $id: string; schedule: string; status: string; userId?: string; doctorId?: string };
+  const appointmentRows: ReminderAppointment[] = [];
   let appointmentTotal = 0;
   for (let offset = 0; offset < 5000; offset += 500) {
     const page = await tablesDB.listRows({
@@ -91,7 +92,7 @@ async function runReminders() {
         ...(offset ? [Query.offset(offset)] : []),
       ],
     });
-    appointmentRows.push(...page.rows);
+    appointmentRows.push(...page.rows as unknown as ReminderAppointment[]);
     appointmentTotal = page.total;
     if (appointmentRows.length >= appointmentTotal) break;
     if (page.rows.length < 500) break;
