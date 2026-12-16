@@ -9,6 +9,7 @@ import {
   tablesDB,
 } from "@/lib/appwrite.config";
 import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
+import { assertDoctorAvailability } from "@/lib/doctor-availability";
 import { createCarePulseAuditEvent, createCarePulseNotification } from "@/lib/server/operations";
 
 const WAITLIST_TABLE = "appointment_waitlist";
@@ -24,6 +25,17 @@ export async function offerWaitlistForCancelledAppointment(appointmentId: string
   if (doctor.isActive !== true) return { offered: false as const, reason: "DOCTOR_INACTIVE" };
   const slot = new Date(String(cancelled.schedule));
   if (!Number.isFinite(slot.getTime()) || slot.getTime() <= Date.now()) return { offered: false as const, reason: "SLOT_PASSED" };
+  try {
+    await assertDoctorAvailability(
+      String(cancelled.doctorId),
+      slot,
+      Number(cancelled.durationMinutes) >= 5 && Number(cancelled.durationMinutes) <= 480
+        ? Number(cancelled.durationMinutes)
+        : 30
+    );
+  } catch {
+    return { offered: false as const, reason: "SLOT_NO_LONGER_AVAILABLE" };
+  }
 
   const candidates = await tablesDB.listRows({
     databaseId: DATABASE_ID,
