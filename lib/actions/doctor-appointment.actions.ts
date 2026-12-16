@@ -87,6 +87,9 @@ export async function acceptDoctorAppointment(appointmentId: string) {
   if (existing.doctorId !== doctor.$id || !["pending", "scheduled"].includes(String(existing.status))) {
     return { success: false as const, error: "This appointment is not assigned to your active doctor profile or is no longer awaiting action." };
   }
+  if (existing.rescheduleStatus === "doctor_proposed") {
+    return { success: false as const, error: "This appointment is waiting for the patient to respond to your proposed time." };
+  }
   const proposed = existing.rescheduleStatus === "patient_requested" && existing.proposedSchedule
     ? new Date(String(existing.proposedSchedule))
     : new Date(String(existing.schedule));
@@ -137,6 +140,9 @@ export async function proposeDoctorAppointmentTime(input: unknown) {
   const existing = await tablesDB.getRow({ ...config(), rowId: values.data.appointmentId });
   if (existing.doctorId !== doctor.$id || !["pending", "scheduled"].includes(String(existing.status))) {
     return { success: false as const, error: "This appointment is not assigned to your active profile or cannot be rescheduled." };
+  }
+  if (existing.rescheduleStatus === "doctor_proposed") {
+    return { success: false as const, error: "Wait for the patient to respond before sending another proposal." };
   }
 
   await assertDoctorAvailability(
