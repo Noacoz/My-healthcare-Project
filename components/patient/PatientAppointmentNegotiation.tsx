@@ -33,7 +33,12 @@ export function PatientAppointmentNegotiation({
         : "You declined the proposed time. Use the appointment change request above to suggest another date.");
       router.refresh();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Your response could not be saved.");
+      const code = cause instanceof Error ? cause.message : "";
+      setError(code === "PATIENT_TIME_CONFLICT"
+        ? "You already have another appointment at that time. Request a different date from your doctor."
+        : code === "DOCTOR_TIME_CONFLICT"
+          ? "That time has just been booked by another patient. Request a different date."
+          : cause instanceof Error ? cause.message : "Your response could not be saved.");
     } finally { setBusy(false); }
   }
 
