@@ -7,6 +7,7 @@ import { getActiveServiceCatalog } from "@/lib/actions/catalog.actions";
 import { getAvailableDoctors } from "@/lib/actions/doctor-directory.actions";
 import { getPatient } from "@/lib/actions/patient.actions";
 import { requirePatient } from "@/lib/auth";
+import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 
 const Appointment = async ({ params }: SearchParamProps) => {
   const { userId } = await params;
@@ -18,9 +19,10 @@ const Appointment = async ({ params }: SearchParamProps) => {
 
   if (!patient) redirect("/patients/" + user.$id + "/register");
 
-  const [doctorDirectory, serviceCatalog] = await Promise.all([
+  const [doctorDirectory, serviceCatalog, rules] = await Promise.all([
     getAvailableDoctors(),
     getActiveServiceCatalog(),
+    getClinicSchedulingRules(),
   ]);
 
   return (
@@ -62,6 +64,7 @@ const Appointment = async ({ params }: SearchParamProps) => {
               userId={user.$id}
               type="create"
               doctors={doctorDirectory.doctors}
+              timezone={rules.timezone}
               services={serviceCatalog.services as Array<{
                 id: string;
                 name: string;
