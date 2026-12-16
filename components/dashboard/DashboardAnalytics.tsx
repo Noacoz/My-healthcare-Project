@@ -14,6 +14,9 @@ type DashboardAnalyticsProps = {
   trendData: DashboardChartDatum[];
   statusNote?: string;
   trendNote?: string;
+  secondaryTrendTitle?: string;
+  secondaryTrendData?: DashboardChartDatum[];
+  secondaryTrendNote?: string;
 };
 
 function DonutChart({ data }: { data: DashboardChartDatum[] }) {
@@ -112,6 +115,9 @@ export function DashboardAnalytics({
   trendData,
   statusNote,
   trendNote,
+  secondaryTrendTitle,
+  secondaryTrendData = [],
+  secondaryTrendNote,
 }: DashboardAnalyticsProps) {
   return (
     <section aria-label={title} className="space-y-4">
@@ -120,13 +126,18 @@ export function DashboardAnalytics({
         <h2 className="mt-1 text-xl font-semibold text-white">{title}</h2>
         <p className="mt-1 text-sm leading-6 text-dark-700">{description}</p>
       </div>
-      <div className="grid min-w-0 gap-4 xl:grid-cols-2">
+      <div className={secondaryTrendTitle ? "grid min-w-0 gap-4 xl:grid-cols-3" : "grid min-w-0 gap-4 xl:grid-cols-2"}>
         <ChartPanel title="Appointment status distribution" note={statusNote}>
           <DonutChart data={statusData} />
         </ChartPanel>
         <ChartPanel title={trendTitle} note={trendNote}>
           <TrendBars data={trendData} />
         </ChartPanel>
+        {secondaryTrendTitle && (
+          <ChartPanel title={secondaryTrendTitle} note={secondaryTrendNote}>
+            <TrendBars data={secondaryTrendData} />
+          </ChartPanel>
+        )}
       </div>
     </section>
   );
