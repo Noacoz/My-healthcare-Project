@@ -167,6 +167,7 @@ export async function updatePatientAppointment(
     } else {
       data = {
         status: "cancelled",
+        cancelledFromStatus: String(existing.status),
         cancellationReason: values.cancellationReason,
       };
       notificationType = "appointment_cancelled";
