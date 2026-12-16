@@ -11,11 +11,13 @@ import {
   tablesDB,
 } from "@/lib/appwrite.config";
 import { requirePatient } from "@/lib/auth";
+import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import { findActiveDoctor } from "@/lib/doctor-directory";
 import {
   createCarePulseAuditEvent,
   createCarePulseNotification,
 } from "@/lib/server/operations";
+import { offerWaitlistForCancelledAppointment } from "@/lib/server/waitlist";
 import { parseStringify } from "@/lib/utils";
 
 const updateSchema = z.discriminatedUnion("type", [
@@ -120,6 +122,7 @@ export async function updatePatientAppointment(
     }
 
     const existingSchedule = new Date(String(existing.schedule)).getTime();
+    const schedulingRules = await getClinicSchedulingRules();
 
     if (!Number.isFinite(existingSchedule) || existingSchedule <= Date.now()) {
       throw new Error("APPOINTMENT_ALREADY_STARTED");
@@ -159,13 +162,19 @@ export async function updatePatientAppointment(
       data = {
         status: "cancelled",
         cancellationReason: values.cancellationReason,
+        proposedSchedule: null,
+        rescheduleStatus: null,
+        rescheduleReason: "",
       };
       notificationType = "appointment_cancelled";
       notificationTitle = "Appointment cancelled";
       notificationMessage =
         "Your appointment has been cancelled. Contact the clinic if you need help arranging another visit.";
-      auditAction = "appointment.cancelled";
-      auditSummary = "Patient cancelled their appointment.";
+      const insideNoticeWindow = schedulingRules.cancellationNoticeHours > 0 && existingSchedule - Date.now() < schedulingRules.cancellationNoticeHours * 60 * 60 * 1000;
+      auditAction = insideNoticeWindow ? "appointment.late_cancelled" : "appointment.cancelled";
+      auditSummary = insideNoticeWindow
+        ? "Patient cancelled inside the clinic's preferred cancellation notice window."
+        : "Patient cancelled their appointment.";
     }
 
     const updated = await tablesDB.updateRow({
@@ -173,6 +182,12 @@ export async function updatePatientAppointment(
       rowId: values.appointmentId,
       data,
     });
+
+    if (values.type === "cancel") {
+      await offerWaitlistForCancelledAppointment(values.appointmentId).catch((error: unknown) => {
+        console.error("Waitlist matching after cancellation failed:", error instanceof Error ? error.message : "UNKNOWN");
+      });
+    }
 
     const doctorUserId = await getAssignedDoctorUserId(existing.doctorId);
     const patientRowId = getPatientRowId(existing);
@@ -216,6 +231,7 @@ export async function updatePatientAppointment(
     revalidatePath("/admin");
     revalidatePath("/doctor");
     revalidatePath("/patients/" + account.$id + "/dashboard");
+    revalidatePath("/patients/" + account.$id + "/dashboard/appointments");
     revalidatePath("/patients/" + account.$id + "/new-appointment");
 
     return {
