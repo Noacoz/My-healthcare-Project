@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { AssignedPatientClinicalContext } from "@/components/doctor/AssignedPatientClinicalContext";
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
+import { AssignedPatientClinicalContext } from "@/components/doctor/AssignedPatientClinicalContext";
 import { DoctorAvailabilityManager } from "@/components/doctor/DoctorAvailabilityManager";
 import { DoctorEncounterForms } from "@/components/doctor/DoctorEncounterForms";
 import { DoctorOutcomeControls } from "@/components/doctor/DoctorOutcomeControls";
@@ -58,7 +58,7 @@ export default async function DoctorDashboard() {
   const clinicalNotes = clinicalData.notes as Array<{ $id: string }>;
   const prescriptions = clinicalData.prescriptions as Array<{ $id: string }>;
 
-  const appointments = data.appointments as Array<{
+  const appointments = data.appointments as unknown as Array<{
     $id: string;
     schedule: string | Date;
     status: Status;
@@ -103,10 +103,10 @@ export default async function DoctorDashboard() {
             $createdAt: string;
           }>}
           unreadCount={notifications.unreadCount}
-          reason={notifications.reason}
+          reason={notifications.ready ? undefined : notifications.reason}
         />
 
-        <section id="overview" className="grid gap-4 sm:grid-cols-3 xl:grid-cols-5">
+        <section className="grid gap-4 sm:grid-cols-3 xl:grid-cols-5">
           <article className="rounded-2xl border border-dark-400 bg-dark-200 p-5">
             <p className="text-sm text-dark-700">Assigned appointments</p>
             <p className="mt-3 text-3xl font-bold tabular-nums">{data.totalAppointments}</p>
