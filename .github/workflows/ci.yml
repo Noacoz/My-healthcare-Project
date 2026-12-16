@@ -33,8 +33,10 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Resolve upgraded lockfile
-        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Regenerate dependency lockfile from the manifest
+        run: |
+          rm -f package-lock.json
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
 
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
