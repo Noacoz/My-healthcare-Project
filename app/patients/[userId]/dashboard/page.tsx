@@ -249,7 +249,7 @@ export default async function PatientDashboard({
             )}
           </div>
 
-          <aside id="profile" className="space-y-6">
+          <aside className="space-y-6">
             <PatientProfileEditor
               patient={data.patient as unknown as {
                 name: string;
