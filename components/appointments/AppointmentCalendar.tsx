@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { parseDateTimeLocalInTimeZone } from "@/lib/timezone";
 import { useEffect, useMemo, useState } from "react";
 
 type CalendarAppointment = {
@@ -25,22 +26,32 @@ function dateKeyInZone(date: Date, timezone: string) {
   return values.year + "-" + values.month + "-" + values.day;
 }
 
-function todayInZone(timezone: string) {
+function datePartsInZone(date: Date, timezone: string) {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit",
-  }).formatToParts(new Date());
-  const values = Object.fromEntries(parts.map(part => [part.type, Number(part.value)]));
-  return new Date(values.year, values.month - 1, values.day, 12);
+  }).formatToParts(date);
+  return Object.fromEntries(parts.map(part => [part.type, part.value]));
+}
+
+function localNoonInZone(year: number, month: number, day: number, timezone: string) {
+  const local = String(year).padStart(4, "0") + "-" + String(month).padStart(2, "0") + "-" +
+    String(day).padStart(2, "0") + "T12:00";
+  return parseDateTimeLocalInTimeZone(local, timezone) || new Date();
+}
+
+function todayInZone(timezone: string) {
+  const values = datePartsInZone(new Date(), timezone);
+  return localNoonInZone(Number(values.year), Number(values.month), Number(values.day), timezone);
 }
 
 function addDays(date: Date, days: number) {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days, 12);
+  return new Date(date.getTime() + days * 24 * 60 * 60 * 1000);
 }
 
-function mondayOf(date: Date) {
-  const day = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 12);
-  day.setDate(day.getDate() - ((day.getDay() + 6) % 7));
-  return day;
+function mondayOf(date: Date, timezone: string) {
+  const weekday = new Intl.DateTimeFormat("en-US", { timeZone: timezone, weekday: "short" }).format(date);
+  const weekdayIndex = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(weekday);
+  return addDays(date, -((weekdayIndex + 6) % 7));
 }
 
 function formatTime(value: string | Date, timezone: string) {
@@ -86,9 +97,10 @@ export function AppointmentCalendar({
 
   const visibleDates = useMemo(() => {
     if (view === "day") return [anchor];
-    if (view === "week") return Array.from({ length: 7 }, (_, index) => addDays(mondayOf(anchor), index));
-    const first = new Date(anchor.getFullYear(), anchor.getMonth(), 1, 12);
-    return Array.from({ length: 42 }, (_, index) => addDays(mondayOf(first), index));
+    if (view === "week") return Array.from({ length: 7 }, (_, index) => addDays(mondayOf(anchor, timezone), index));
+    const values = datePartsInZone(anchor, timezone);
+    const first = localNoonInZone(Number(values.year), Number(values.month), 1, timezone);
+    return Array.from({ length: 42 }, (_, index) => addDays(mondayOf(first, timezone), index));
   }, [anchor, view]);
 
   const filtered = useMemo(
@@ -109,15 +121,18 @@ export function AppointmentCalendar({
     return result;
   }, [filtered, visibleDates, timezone]);
 
-  const move = (direction: number) => setAnchor(current => view === "month"
-    ? new Date(current.getFullYear(), current.getMonth() + direction, 15, 12)
-    : addDays(current, direction * (view === "week" ? 7 : 1)));
+  const move = (direction: number) => setAnchor(current => {
+    if (view !== "month") return addDays(current, direction * (view === "week" ? 7 : 1));
+    const values = datePartsInZone(current, timezone);
+    const monthDate = new Date(Date.UTC(Number(values.year), Number(values.month) - 1 + direction, 15));
+    return localNoonInZone(monthDate.getUTCFullYear(), monthDate.getUTCMonth() + 1, 15, timezone);
+  });
 
   const label = view === "month"
     ? formatDate(anchor, timezone, { month: "long", year: "numeric" })
     : view === "week"
-      ? formatDate(mondayOf(anchor), timezone, { month: "short", day: "numeric" }) + " – " +
-        formatDate(addDays(mondayOf(anchor), 6), timezone, { month: "short", day: "numeric", year: "numeric" })
+      ? formatDate(mondayOf(anchor, timezone), timezone, { month: "short", day: "numeric" }) + " – " +
+        formatDate(addDays(mondayOf(anchor, timezone), 6), timezone, { month: "short", day: "numeric", year: "numeric" })
       : formatDate(anchor, timezone, { weekday: "long", month: "long", day: "numeric", year: "numeric" });
 
   return (
@@ -160,7 +175,7 @@ export function AppointmentCalendar({
         {visibleDates.map(date => {
           const key = dateKeyInZone(date, timezone);
           const items = grouped.get(key) || [];
-          const inMonth = formatDate(date, timezone, { month: "numeric" }) === formatDate(anchor, timezone, { month: "numeric" });
+          const inMonth = formatDate(date, timezone, { month: "2-digit", year: "numeric" }) === formatDate(anchor, timezone, { month: "2-digit", year: "numeric" });
           const maxItems = view === "month" ? 3 : 30;
           return (
             <div key={key} className={(view === "month" && !inMonth ? "opacity-40 " : "") +
