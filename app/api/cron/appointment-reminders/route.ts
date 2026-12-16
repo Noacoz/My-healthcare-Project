@@ -171,10 +171,10 @@ async function runReminders() {
       ],
     }),
   ]);
-  const dueRows = [...new Map(
+  const dueRows = Array.from(new Map(
     [...pendingDue.rows, ...retryableProcessing.rows, ...unlockedProcessing.rows]
       .map(row => [String(row.$id), row])
-  ).values()];
+  ).values());
 
   let sent = 0;
   let failed = 0;
