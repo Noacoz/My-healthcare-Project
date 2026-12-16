@@ -71,8 +71,16 @@ function SidebarLinks({ items, pathname, role }: {
   );
 }
 
-export function DashboardShell({ role, children }: {
-  role: DashboardRole; children: ReactNode;
+export function DashboardShell({
+  role,
+  children,
+  crossRoleAccess = false,
+  patientUserId,
+}: {
+  role: DashboardRole;
+  children: ReactNode;
+  crossRoleAccess?: boolean;
+  patientUserId?: string;
 }) {
   const pathname = usePathname();
   const config = navigation[role];
@@ -112,6 +120,20 @@ export function DashboardShell({ role, children }: {
             </div>
           </div>
           <div className="cp-topbar-actions">
+            {crossRoleAccess && (
+              <nav aria-label="Switch CarePulse portal" className="flex flex-wrap items-center gap-2">
+                <Link href="/admin" className="text-xs font-semibold text-green-300 transition hover:text-white">Admin</Link>
+                <Link href="/doctor" className="text-xs font-semibold text-green-300 transition hover:text-white">Doctor</Link>
+                {patientUserId && (
+                  <Link
+                    href={`/patients/${encodeURIComponent(patientUserId)}/dashboard`}
+                    className="text-xs font-semibold text-green-300 transition hover:text-white"
+                  >
+                    Patient
+                  </Link>
+                )}
+              </nav>
+            )}
             <span className="cp-secure-label"><span /> Secure workspace</span>
             <LogoutButton />
           </div>
