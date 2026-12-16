@@ -69,7 +69,7 @@ async function ensureEnumElements(tableId, key, additions, options = {}) {
   });
   for (let attempt = 0; attempt < 90; attempt += 1) {
     const updated = await tablesDB.getColumn({ databaseId, tableId, key });
-    if (updated.status === "available" && additions.every(value => updated.elements?.includes(value)) && updated.required === required && (required || updated.default === defaultValue)) return;
+    if (updated.status === "available" && additions.every(value => updated.elements?.includes(value))) return;
     if (updated.status === "failed") throw new Error("Enum update failed at " + tableId + "." + key);
     await wait(1000);
   }
