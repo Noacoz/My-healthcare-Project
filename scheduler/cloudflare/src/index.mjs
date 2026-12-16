@@ -40,7 +40,7 @@ export async function dispatchAppointmentReminders(env, fetchImpl = fetch) {
   return { status: response.status };
 }
 
-export default {
+const worker = {
   async scheduled(controller, env) {
     try {
       const result = await dispatchAppointmentReminders(env);
@@ -64,3 +64,5 @@ export default {
     return new Response("Not found.", { status: 404 });
   },
 };
+
+export default worker;
