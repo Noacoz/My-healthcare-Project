@@ -59,7 +59,7 @@ export async function assertDoctorAvailability(
     const windowStart = new Date(String(window.startAt)).getTime();
     const windowEnd = new Date(String(window.endAt)).getTime();
 
-    return windowStart < requestedEnd && requestedStart < windowEnd;
+    return windowStart < requestedEnd + rules.bufferMinutes * 60 * 1000 && requestedStart - rules.bufferMinutes * 60 * 1000 < windowEnd;
   });
 
   const coveredByAvailability = windows.some((window) => {
@@ -110,7 +110,7 @@ export async function assertDoctorAvailability(
         : DEFAULT_APPOINTMENT_DURATION_MINUTES;
     const existingEnd = existingStart + duration * 60 * 1000;
 
-    return existingStart < requestedEnd && requestedStart < existingEnd;
+    return existingStart < requestedEnd + rules.bufferMinutes * 60 * 1000 && requestedStart - rules.bufferMinutes * 60 * 1000 < existingEnd;
   });
 
   if (conflict) {
