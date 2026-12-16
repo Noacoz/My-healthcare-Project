@@ -5,7 +5,7 @@ import { ID, Query } from "node-appwrite";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 
-import { DATABASE_ID, PATIENT_COLLECTION_ID, tablesDB } from "@/lib/appwrite.config";
+import { APPOINTMENT_COLLECTION_ID, DATABASE_ID, DOCTOR_COLLECTION_ID, PATIENT_COLLECTION_ID, tablesDB } from "@/lib/appwrite.config";
 import { requireAdmin, requirePatient } from "@/lib/auth";
 import { assertClinicAppointmentPolicy } from "@/lib/clinic-scheduling-rules";
 import { assertDoctorAvailability } from "@/lib/doctor-availability";
@@ -139,7 +139,7 @@ export async function respondToWaitlistOffer(entryId: string, response: "accept"
     return { success: true as const };
   }
   const sourceAppointmentId = String(row.offeredAppointmentId || "");
-  const source = await tablesDB.getRow({ databaseId: DATABASE_ID!, tableId: process.env.APPOINTMENT_COLLECTION_ID || "appointments", rowId: sourceAppointmentId }).catch(() => null);
+  const source = await tablesDB.getRow({ databaseId: DATABASE_ID!, tableId: APPOINTMENT_COLLECTION_ID!, rowId: sourceAppointmentId }).catch(() => null);
   const schedule = new Date(String(row.offeredStart || source?.schedule || ""));
   if (!source || source.status !== "cancelled" || !source.doctorId || !Number.isFinite(schedule.getTime()) || schedule.getTime() <= Date.now()) {
     await tablesDB.updateRow({ databaseId: DATABASE_ID!, tableId: "appointment_waitlist", rowId: entryId, data: { status: "expired", updatedAt: new Date().toISOString() } });
@@ -182,8 +182,8 @@ export async function respondToWaitlistOffer(entryId: string, response: "accept"
     databaseId: DATABASE_ID!, tableId: "appointment_waitlist", rowId: entryId,
     data: { status: "accepted", offeredAppointmentId: newAppointmentId, updatedAt: new Date().toISOString() },
   });
-  const doctorRows = await tablesDB.listRows({ databaseId: DATABASE_ID!, tableId: "doctors", queries: [Query.equal("$id", [String(source.doctorId)]), Query.limit(1)] }).catch(() => ({ rows: [] }));
-  const doctorUserId = typeof doctorRows.rows[0]?.userId === "string" ? doctorRows.rows[0].userId : "";
+  const doctorProfile = DOCTOR_COLLECTION_ID ? await tablesDB.getRow({ databaseId: DATABASE_ID!, tableId: DOCTOR_COLLECTION_ID, rowId: String(source.doctorId) }).catch(() => null) : null;
+  const doctorUserId = doctorProfile?.isActive === true && typeof doctorProfile.userId === "string" ? doctorProfile.userId : "";
   await Promise.all([
     createCarePulseNotification({ recipientUserId: account.$id, recipientRole: "patient", type: "appointment_scheduled", title: "Waitlist slot confirmed", message: "You accepted the available appointment slot. Your appointment is confirmed.", resourceType: "appointment", resourceId: newAppointmentId }),
     ...(doctorUserId ? [createCarePulseNotification({ recipientUserId: doctorUserId, recipientRole: "doctor", type: "appointment_scheduled", title: "Waitlist appointment confirmed", message: "A patient accepted an available appointment slot from the cancellation waitlist.", resourceType: "appointment", resourceId: newAppointmentId })] : []),
