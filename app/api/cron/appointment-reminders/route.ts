@@ -7,7 +7,6 @@ import {
   APPOINTMENT_COLLECTION_ID,
   DATABASE_ID,
   DOCTOR_COLLECTION_ID,
-  messaging,
   tablesDB,
 } from "@/lib/appwrite.config";
 import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
@@ -42,6 +41,7 @@ async function createReminderIfMissing(input: {
       Query.equal("appointmentId", [input.appointmentId]),
       Query.equal("recipientUserId", [input.recipientUserId]),
       Query.equal("reminderOffsetMinutes", [input.offset]),
+      Query.equal("appointmentSchedule", [input.appointmentSchedule]),
       Query.limit(1),
     ],
   });
@@ -75,20 +75,33 @@ async function runReminders() {
   const rules = await getClinicSchedulingRules();
   const now = new Date();
   const horizon = new Date(now.getTime() + 25 * 60 * 60 * 1000);
-  const appointments = await tablesDB.listRows({
-    databaseId: DATABASE_ID,
-    tableId: APPOINTMENT_COLLECTION_ID,
-    queries: [
-      Query.equal("status", ["scheduled"]),
-      Query.greaterThanEqual("schedule", now.toISOString()),
-      Query.lessThanEqual("schedule", horizon.toISOString()),
-      Query.limit(500),
-    ],
-  });
+  const appointmentRows: Awaited<ReturnType<typeof tablesDB.listRows>>["rows"] = [];
+  let appointmentTotal = 0;
+  for (let offset = 0; offset < 5000; offset += 500) {
+    const page = await tablesDB.listRows({
+      databaseId: DATABASE_ID,
+      tableId: APPOINTMENT_COLLECTION_ID,
+      queries: [
+        Query.equal("status", ["scheduled"]),
+        Query.greaterThanEqual("schedule", now.toISOString()),
+        Query.lessThanEqual("schedule", horizon.toISOString()),
+        Query.orderAsc("schedule"),
+        Query.limit(500),
+        ...(offset ? [Query.offset(offset)] : []),
+      ],
+    });
+    appointmentRows.push(...page.rows);
+    appointmentTotal = page.total;
+    if (appointmentRows.length >= appointmentTotal) break;
+    if (page.rows.length < 500) break;
+  }
+  if (appointmentRows.length < appointmentTotal) {
+    throw new Error("REMINDER_APPOINTMENT_SCAN_LIMIT_EXCEEDED");
+  }
 
   let queued = 0;
   if (rules.remindersEnabled) {
-    for (const appointment of appointments.rows) {
+    for (const appointment of appointmentRows) {
       const schedule = new Date(String(appointment.schedule));
       if (!Number.isFinite(schedule.getTime())) continue;
       const recipients: Array<{ userId: string; role: "patient" | "doctor" }> = [];
@@ -109,7 +122,7 @@ async function runReminders() {
         for (const offset of offsets) {
           const reminderAt = schedule.getTime() - offset * 60 * 1000;
           if (reminderAt > now.getTime() + FIFTEEN_MINUTES) continue;
-          if (reminderAt < now.getTime() - 24 * 60 * 60 * 1000) continue;
+          if (reminderAt < now.getTime() - FIFTEEN_MINUTES) continue;
           try {
             if (await createReminderIfMissing({
               appointmentId: String(appointment.$id),
@@ -141,6 +154,12 @@ async function runReminders() {
   let failed = 0;
   let skipped = 0;
   for (const reminder of due.rows) {
+    const scheduledFor = new Date(String(reminder.scheduledFor)).getTime();
+    if (!Number.isFinite(scheduledFor) || now.getTime() - scheduledFor > 60 * 60 * 1000) {
+      await tablesDB.updateRow({ databaseId: DATABASE_ID, tableId: REMINDERS_TABLE, rowId: reminder.$id, data: { status: "skipped", lockedUntil: null, lastError: "Reminder delivery window has passed." } });
+      skipped += 1;
+      continue;
+    }
     if (reminder.status === "processing" && reminder.lockedUntil && new Date(String(reminder.lockedUntil)).getTime() > Date.now()) continue;
     const attempts = Number(reminder.attempts) || 0;
     if (attempts >= 3) {
@@ -222,30 +241,12 @@ async function runReminders() {
         else throw error;
       }
 
-      let smsStatus: "not_requested" | "sent" | "failed" = "not_requested";
-      if (process.env.CARE_PULSE_SMS_REMINDERS_ENABLED === "true" && reminder.smsStatus !== "sent") {
-        try {
-          await messaging.createSms({
-            messageId: String(reminder.$id),
-            content: "CarePulse reminder: You have an appointment soon. Please sign in to review your appointment details.",
-            users: [String(reminder.recipientUserId)],
-          });
-          smsStatus = "sent";
-        } catch (error) {
-          const appwriteError = error as { code?: number; type?: string };
-          smsStatus = appwriteError?.code === 409 ? "sent" : "failed";
-          if (smsStatus === "failed") console.error("Appointment reminder SMS failed:", { code: appwriteError?.code, type: appwriteError?.type });
-        }
-      } else if (reminder.smsStatus === "sent") {
-        smsStatus = "sent";
-      }
-
-      if (!notificationSent && smsStatus !== "sent") throw new Error("NO_DELIVERY_CHANNEL_SUCCEEDED");
+      if (!notificationSent) throw new Error("IN_APP_NOTIFICATION_DELIVERY_FAILED");
       await tablesDB.updateRow({
         databaseId: DATABASE_ID,
         tableId: REMINDERS_TABLE,
         rowId: reminder.$id,
-        data: { status: "sent", sentAt: new Date().toISOString(), lockedUntil: null, smsStatus, lastError: notificationSent ? "" : "In-app notification failed; SMS delivered." },
+        data: { status: "sent", sentAt: new Date().toISOString(), lockedUntil: null, smsStatus: "not_requested", lastError: "" },
       });
       sent += 1;
     } catch (error) {
@@ -263,7 +264,7 @@ async function runReminders() {
   try { expiredOffers = await expireWaitlistOffers(); }
   catch (error) { console.error("Waitlist expiry sweep failed:", error instanceof Error ? error.message : "UNKNOWN"); }
 
-  return NextResponse.json({ success: true, queued, sent, failed, skipped, expiredOffers, checkedAppointments: appointments.rows.length, checkedAt: new Date().toISOString() });
+  return NextResponse.json({ success: true, queued, sent, failed, skipped, expiredOffers, checkedAppointments: appointmentRows.length, checkedAt: new Date().toISOString() });
 }
 
 async function handler(request: Request) {
