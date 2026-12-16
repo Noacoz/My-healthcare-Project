@@ -47,7 +47,10 @@ export async function offerWaitlistForCancelledAppointment(appointmentId: string
     const start = new Date(String(row.preferredStartAt)).getTime();
     const end = new Date(String(row.preferredEndAt)).getTime();
     const serviceMatches = !row.serviceId || row.serviceId === cancelled.serviceId;
-    return Number.isFinite(start) && Number.isFinite(end) && start <= slot.getTime() && slot.getTime() <= end && serviceMatches;
+    const duration = Number(row.durationMinutes);
+    const slotDuration = Number.isInteger(duration) && duration >= 5 && duration <= 480 ? duration : 30;
+    return Number.isFinite(start) && Number.isFinite(end) && start <= slot.getTime() &&
+      slot.getTime() + slotDuration * 60_000 <= end && serviceMatches;
   });
 
   if (!candidate) {
@@ -104,12 +107,17 @@ export async function offerWaitlistForCancelledAppointment(appointmentId: string
 
 export async function expireWaitlistOffers() {
   if (!DATABASE_ID) return 0;
+  const now = Date.now();
   const result = await tablesDB.listRows({
     databaseId: DATABASE_ID,
     tableId: WAITLIST_TABLE,
-    queries: [Query.equal("status", ["offered"]), Query.limit(100)],
+    queries: [
+      Query.equal("status", ["offered"]),
+      Query.lessThanEqual("offerExpiresAt", new Date(now).toISOString()),
+      Query.orderAsc("offerExpiresAt"),
+      Query.limit(100),
+    ],
   });
-  const now = Date.now();
   let expired = 0;
   for (const row of result.rows) {
     if (!row.offerExpiresAt || new Date(String(row.offerExpiresAt)).getTime() > now) continue;
