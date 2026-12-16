@@ -14,19 +14,20 @@ import { getDoctorAvailability } from "@/lib/actions/availability.actions";
 import { getDoctorClinicalData } from "@/lib/actions/clinical.actions";
 import { getMyNotifications } from "@/lib/actions/notification.actions";
 import { getDoctorPortalData } from "@/lib/actions/portal.actions";
-import { requireDoctor } from "@/lib/auth";
+import { isCrossRoleAccount, requireDoctor } from "@/lib/auth";
 import { appointmentStatusFromRows, monthlyRecordChartData } from "@/lib/dashboard-analytics";
 import { formatDateTime } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
 export default async function DoctorDashboard() {
-  await requireDoctor().catch(() => redirect("/doctor/login"));
+  const account = await requireDoctor().catch(() => redirect("/doctor/login"));
+  const crossRoleAccess = isCrossRoleAccount(account);
   const data = await getDoctorPortalData();
 
   if (!data.ready) {
     return (
-      <DashboardShell role="doctor">
+      <DashboardShell role="doctor" crossRoleAccess={crossRoleAccess} patientUserId={account.$id}>
       <main className="flex min-h-screen flex-col bg-dark-300 text-white">
         <header className="border-b border-dark-400 px-5 py-4 md:px-10">
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-4">
@@ -72,7 +73,7 @@ export default async function DoctorDashboard() {
   const appointmentTrend = monthlyRecordChartData(appointments, "schedule");
 
   return (
-    <DashboardShell role="doctor">
+    <DashboardShell role="doctor" crossRoleAccess={crossRoleAccess} patientUserId={account.$id}>
     <main className="min-h-screen bg-dark-300 text-white">
       <header className="sticky top-0 z-20 border-b border-dark-400 bg-dark-300/95 px-5 py-4 backdrop-blur md:px-10">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4">
