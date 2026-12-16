@@ -174,6 +174,9 @@ export const createAppointment = async (input: CreateAppointmentParams) => {
     if (!doctorAssignment.isValid) {
       throw new Error("DOCTOR_PROFILE_NOT_FOUND");
     }
+    if (doctorAssignment.registryAvailable !== true || !doctorAssignment.doctorId || !doctorAssignment.doctorUserId) {
+      throw new Error("DOCTOR_PROFILE_NOT_LINKED");
+    }
 
     const service = await resolveAppointmentService(values.serviceId);
 
@@ -599,6 +602,9 @@ export const updateAppointment = async (input: UpdateAppointmentParams) => {
 
     if (error instanceof Error && error.message === "DOCTOR_PROFILE_NOT_FOUND") {
       throw new Error("The selected doctor is not active in the clinic directory.");
+    }
+    if (error instanceof Error && error.message === "DOCTOR_PROFILE_NOT_LINKED") {
+      throw new Error("This doctor must be linked to a verified CarePulse account and publish availability before online booking.");
     }
 
     if (error instanceof Error && error.message === "DOCTOR_PROFILE_NOT_LINKED") {
