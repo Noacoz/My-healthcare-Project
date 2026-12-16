@@ -167,6 +167,7 @@ async function main() {
     { key: "doctorId_status_idx", columns: ["doctorId", "status"] },
     { key: "userId_status_idx", columns: ["userId", "status"] },
     { key: "offeredAppointmentId_idx", columns: ["offeredAppointmentId"] },
+    { key: "offeredAppointmentId_status_idx", columns: ["offeredAppointmentId", "status"] },
   ]);
 
   const reminders = "appointment_reminders";
@@ -205,6 +206,9 @@ async function main() {
   ]);
 
   await ensureIndex(appointmentsTable, "doctorId_schedule_idx", "key", ["doctorId", "schedule"]);
+  await ensureIndex(appointmentsTable, "schedule_idx", "key", ["schedule"]);
+  await ensureIndex(appointmentsTable, "status_schedule_idx", "key", ["status", "schedule"]);
+  await ensureIndex(appointmentsTable, "userId_status_idx", "key", ["userId", "status"]);
   await ensureIndex(appointmentsTable, "userId_schedule_idx", "key", ["userId", "schedule"]);
   await ensureEnumElements(appointmentsTable, "status", ["completed", "no_show"]);
 
