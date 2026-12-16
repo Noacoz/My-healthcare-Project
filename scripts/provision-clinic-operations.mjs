@@ -82,6 +82,10 @@ async function ensureIndex(tableId, key, type, columns) {
 }
 
 async function main() {
+  const appointments = process.env.APPOINTMENT_COLLECTION_ID;
+  if (!appointments) throw new Error("Missing required environment variable: APPOINTMENT_COLLECTION_ID");
+  await ensureColumn(appointments, "cancelledFromStatus", "enum", () => db.createEnumColumn({ databaseId, tableId: appointments, key: "cancelledFromStatus", elements: ["pending", "scheduled"], required: false }));
+
   const reminders = "appointment_reminders";
   await ensureTable(reminders, "Appointment reminders");
   await ensureColumn(reminders, "appointmentId", "varchar", () => db.createVarcharColumn({ databaseId, tableId: reminders, key: "appointmentId", size: 36, required: true }));
