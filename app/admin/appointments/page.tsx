@@ -6,8 +6,8 @@ import { getAdminServiceCatalog } from "@/lib/actions/catalog.actions";
 import { requireAdmin } from "@/lib/auth";
 import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import { getActiveDoctorDirectory } from "@/lib/doctor-directory";
-import type { Appointment } from "@/types/appwrite.types";
 import { formatInTimeZone } from "@/lib/timezone";
+import type { Appointment } from "@/types/appwrite.types";
 
 export const dynamic = "force-dynamic";
 
