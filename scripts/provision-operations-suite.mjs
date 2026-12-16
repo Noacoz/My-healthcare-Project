@@ -54,15 +54,18 @@ async function ensureColumn(tableId, key, expectedType, create) {
   throw new Error("Timed out waiting for " + tableId + "." + key);
 }
 
-async function ensureEnumElements(tableId, key, additions) {
+async function ensureEnumElements(tableId, key, additions, options = {}) {
   const column = await tablesDB.getColumn({ databaseId, tableId, key });
   if (!matchesType(column, "enum") || column.status !== "available") throw new Error("Expected an available enum at " + tableId + "." + key);
   const existing = Array.isArray(column.elements) ? column.elements : [];
   const elements = [...new Set([...existing, ...additions])];
-  if (elements.length === existing.length) return;
+  const required = options.required ?? column.required;
+  const defaultValue = options.default ?? column.default ?? null;
+  const schemaChanged = elements.length !== existing.length || required !== column.required || (!required && defaultValue !== column.default);
+  if (!schemaChanged) return;
   await tablesDB.updateEnumColumn({
-    databaseId, tableId, key, elements, required: column.required,
-    ...(!column.required ? { xdefault: column.default ?? null } : {}),
+    databaseId, tableId, key, elements, required,
+    ...(!required ? { xdefault: defaultValue } : {}),
   });
   for (let attempt = 0; attempt < 90; attempt += 1) {
     const updated = await tablesDB.getColumn({ databaseId, tableId, key });
@@ -223,7 +226,7 @@ async function main() {
   await ensureIndex(appointmentsTable, "status_schedule_idx", "key", ["status", "schedule"]);
   await ensureIndex(appointmentsTable, "userId_status_idx", "key", ["userId", "status"]);
   await ensureIndex(appointmentsTable, "userId_schedule_idx", "key", ["userId", "schedule"]);
-  await ensureEnumElements(appointmentsTable, "status", ["completed", "no_show"]);
+  await ensureEnumElements(appointmentsTable, "status", ["completed", "no_show"], { required: false, default: "pending" });
 
   try {
     await tablesDB.getRow({ databaseId, tableId: rules, rowId: "default" });
