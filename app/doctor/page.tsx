@@ -5,6 +5,7 @@ import { DashboardAnalytics } from "@/components/dashboard/DashboardAnalytics";
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
 import { AssignedPatientClinicalContext } from "@/components/doctor/AssignedPatientClinicalContext";
 import { DoctorAvailabilityManager } from "@/components/doctor/DoctorAvailabilityManager";
+import { DoctorAppointmentControls } from "@/components/doctor/DoctorAppointmentControls";
 import { DoctorEncounterForms } from "@/components/doctor/DoctorEncounterForms";
 import { DoctorOutcomeControls } from "@/components/doctor/DoctorOutcomeControls";
 import { LogoutButton } from "@/components/LogoutButton";
@@ -73,6 +74,9 @@ export default async function DoctorDashboard() {
     status: Status;
     reason: string;
     patient?: { $id: string; name: string } | string | null;
+    proposedSchedule?: string | Date | null;
+    rescheduleStatus?: string | null;
+    rescheduleReason?: string | null;
   }>;
 
   const statusChart = appointmentStatusFromRows(appointments);
@@ -210,6 +214,16 @@ export default async function DoctorDashboard() {
                             appointmentId={appointment.$id}
                             schedule={appointment.schedule}
                           />
+                        )}
+                        {["pending", "scheduled"].includes(appointment.status) && (
+                          <DoctorAppointmentControls
+                            appointmentId={appointment.$id}
+                            status={appointment.status}
+                            rescheduleStatus={appointment.rescheduleStatus}
+                          />
+                        )}
+                        {appointment.rescheduleStatus === "doctor_proposed" && appointment.proposedSchedule && (
+                          <p className="text-xs text-amber-300">Proposed: {formatDateTime(appointment.proposedSchedule).dateTime}</p>
                         )}
                       </div>
                     </article>
