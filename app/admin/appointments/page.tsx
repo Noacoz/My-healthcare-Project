@@ -68,6 +68,7 @@ export default async function AdminAppointmentsPage() {
           appointments={appointments.documents as unknown as Appointment[]}
           doctors={directory.doctors}
           services={(catalog?.services || []) as unknown as Array<{ id: string; name: string; description?: string; durationMinutes: number; departmentName?: string }>}
+          timezone={rules.timezone}
         />
       </section>
     </main>
