@@ -5,10 +5,12 @@ import { DashboardShell } from "@/components/dashboard/DashboardShell";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 import { PatientAppointmentNegotiation } from "@/components/patient/PatientAppointmentNegotiation";
 import { PatientAppointmentTimeline } from "@/components/patient/PatientAppointmentTimeline";
+import { PatientWaitlistPanel } from "@/components/patient/PatientWaitlistPanel";
 import { PatientAppointmentControls } from "@/components/PatientAppointmentControls";
 import { StatusBadge } from "@/components/StatusBadge";
 import { getMyNotifications } from "@/lib/actions/notification.actions";
 import { getPatientPortalData } from "@/lib/actions/portal.actions";
+import { getMyAppointmentWaitlist } from "@/lib/actions/waitlist.actions";
 import { requirePatient } from "@/lib/auth";
 import { formatDateTime } from "@/lib/utils";
 
@@ -18,7 +20,7 @@ export default async function PatientAppointmentsPage({ params }: SearchParamPro
   const { userId } = await params;
   const account = await requirePatient().catch(() => redirect("/"));
   if (account.$id !== userId) redirect("/");
-  const [data, notifications] = await Promise.all([getPatientPortalData(), getMyNotifications()]);
+  const [data, notifications, waitlist] = await Promise.all([getPatientPortalData(), getMyNotifications(), getMyAppointmentWaitlist()]);
   if (!data.patient) redirect("/patients/" + account.$id + "/register");
   const rows = data.appointments as Array<{
     $id: string; schedule: string | Date; status: Status; primaryPhysician: string; reason: string;
@@ -32,6 +34,7 @@ export default async function PatientAppointmentsPage({ params }: SearchParamPro
       <div className="flex flex-wrap gap-3"><div className="rounded-xl border border-dark-400 bg-dark-200 px-4 py-3 text-sm">Total appointments <strong className="ml-2">{data.totalAppointments}</strong></div><a href={"/patients/" + account.$id + "/new-appointment"} className="rounded-xl bg-green-600 px-4 py-3 text-sm font-semibold text-white">Book an appointment</a></div>
       <AppointmentCalendar appointments={rows} heading="Your appointment calendar" />
       <PatientAppointmentTimeline appointments={rows} />
+      <PatientWaitlistPanel entries={waitlist.entries as Array<{ $id: string; status: string; primaryPhysician: string; preferredStartAt: string | Date; preferredEndAt: string | Date; offeredSchedule?: string | Date | null; offerExpiresAt?: string | Date | null }>} cancelledAppointmentIds={rows.filter(row => row.status === "cancelled").map(row => row.$id)} ready={waitlist.ready} />
       <section className="space-y-4">
         {rows.length === 0 ? <div className="rounded-2xl border border-dashed border-dark-500 p-10 text-center"><h2 className="font-semibold">No appointments yet</h2><p className="mt-2 text-sm text-dark-700">Your booking requests and confirmed visits will appear here.</p></div> :
           rows.map(row => {
