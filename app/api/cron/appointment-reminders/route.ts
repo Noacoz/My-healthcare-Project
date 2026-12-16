@@ -142,20 +142,49 @@ async function runReminders() {
     }
   }
 
-  const due = await tablesDB.listRows({
-    databaseId: DATABASE_ID,
-    tableId: REMINDERS_TABLE,
-    queries: [
-      Query.equal("status", ["pending", "failed", "processing"]),
-      Query.lessThanEqual("scheduledFor", now.toISOString()),
-      Query.limit(100),
-    ],
-  });
+  const [pendingDue, retryableProcessing, unlockedProcessing] = await Promise.all([
+    tablesDB.listRows({
+      databaseId: DATABASE_ID,
+      tableId: REMINDERS_TABLE,
+      queries: [
+        Query.equal("status", ["pending", "failed"]),
+        Query.lessThanEqual("scheduledFor", now.toISOString()),
+        Query.orderAsc("scheduledFor"),
+        Query.limit(100),
+      ],
+    }),
+    tablesDB.listRows({
+      databaseId: DATABASE_ID,
+      tableId: REMINDERS_TABLE,
+      queries: [
+        Query.equal("status", ["processing"]),
+        Query.lessThanEqual("scheduledFor", now.toISOString()),
+        Query.lessThanEqual("lockedUntil", now.toISOString()),
+        Query.orderAsc("scheduledFor"),
+        Query.limit(100),
+      ],
+    }),
+    tablesDB.listRows({
+      databaseId: DATABASE_ID,
+      tableId: REMINDERS_TABLE,
+      queries: [
+        Query.equal("status", ["processing"]),
+        Query.lessThanEqual("scheduledFor", now.toISOString()),
+        Query.isNull("lockedUntil"),
+        Query.orderAsc("scheduledFor"),
+        Query.limit(100),
+      ],
+    }),
+  ]);
+  const dueRows = [...new Map(
+    [...pendingDue.rows, ...retryableProcessing.rows, ...unlockedProcessing.rows]
+      .map(row => [String(row.$id), row])
+  ).values()];
 
   let sent = 0;
   let failed = 0;
   let skipped = 0;
-  for (const reminder of due.rows) {
+  for (const reminder of dueRows) {
     const scheduledFor = new Date(String(reminder.scheduledFor)).getTime();
     if (!Number.isFinite(scheduledFor) || now.getTime() - scheduledFor > MAX_REMINDER_LATE_MS) {
       await tablesDB.updateRow({ databaseId: DATABASE_ID, tableId: REMINDERS_TABLE, rowId: reminder.$id, data: { status: "skipped", lockedUntil: null, lastError: "Reminder delivery window has passed." } });
