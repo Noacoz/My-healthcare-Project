@@ -10,6 +10,7 @@ import { APPOINTMENT_COLLECTION_ID, DATABASE_ID, DOCTOR_COLLECTION_ID, PATIENT_C
 import { requireAdmin, requirePatient } from "@/lib/auth";
 import { assertClinicAppointmentPolicy } from "@/lib/clinic-scheduling-rules";
 import { assertDoctorAvailability } from "@/lib/doctor-availability";
+import { findActiveDoctor } from "@/lib/doctor-directory";
 import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import { createCarePulseAuditEvent, createCarePulseNotification } from "@/lib/server/operations";
 import { offerWaitlistForCancelledSlot } from "@/lib/server/waitlist";
@@ -83,6 +84,12 @@ export async function joinAppointmentWaitlist(input: unknown) {
       value.preferredEnd.getTime() - value.preferredStart.getTime() > 31 * 24 * 60 * 60_000) {
     return { success: false as const, error: "The preferred window must be in the future and no longer than 31 days." };
   }
+  let selectedDoctorId = "";
+  if (value.doctorName) {
+    const doctor = await findActiveDoctor(value.doctorName);
+    if (!doctor.isValid || !doctor.doctorId) return { success: false as const, error: "Select an active doctor from the clinic directory." };
+    selectedDoctorId = doctor.doctorId;
+  }
   const patientRows = await tablesDB.listRows({ databaseId: DATABASE_ID!, tableId: PATIENT_COLLECTION_ID!, queries: [Query.equal("userId", [account.$id]), Query.limit(1)] });
   const patient = patientRows.rows[0];
   if (!patient) return { success: false as const, error: "Complete your patient profile before joining the waitlist." };
@@ -93,7 +100,7 @@ export async function joinAppointmentWaitlist(input: unknown) {
     databaseId: DATABASE_ID!, tableId: "appointment_waitlist", rowId: ID.unique(),
     data: {
       patientUserId: account.$id, patientId: String(patient.$id),
-      doctorName: value.doctorName || "", doctorId: "",
+      doctorName: value.doctorName || "", doctorId: selectedDoctorId,
       preferredStart: value.preferredStart.toISOString(), preferredEnd: value.preferredEnd.toISOString(),
       flexibility: value.flexibility, status: "active", offeredAppointmentId: "",
       offerExpiresAt: null, offeredStart: null, offeredEnd: null,
@@ -159,7 +166,7 @@ export async function respondToWaitlistOffer(entryId: string, response: "accept"
   try {
     created = await tablesDB.createRow({
       databaseId: DATABASE_ID!,
-      tableId: process.env.APPOINTMENT_COLLECTION_ID || "appointments",
+      tableId: APPOINTMENT_COLLECTION_ID!,
       rowId: newAppointmentId,
       data: {
         userId: account.$id,
