@@ -18,6 +18,7 @@ import {
 } from "@/lib/auth";
 
 async function clearOtherRoleSessions() {
+  const cookieStore = await cookies();
   const cookieNames = [
     SESSION_COOKIE,
     PATIENT_SESSION_COOKIE,
@@ -26,7 +27,7 @@ async function clearOtherRoleSessions() {
 
   await Promise.all(
     cookieNames.map(async (cookieName) => {
-      const secret = cookies().get(cookieName)?.value;
+      const secret = cookieStore.get(cookieName)?.value;
 
       if (secret) {
         try {
@@ -41,7 +42,7 @@ async function clearOtherRoleSessions() {
         }
       }
 
-      cookies().delete(cookieName);
+      cookieStore.delete(cookieName);
     })
   );
 }
@@ -276,8 +277,9 @@ export async function verifyPatientOtp({
     );
 
     await clearOtherRoleSessions();
+    const cookieStore = await cookies();
 
-    cookies().set(PATIENT_SESSION_COOKIE, session.secret, {
+    cookieStore.set(PATIENT_SESSION_COOKIE, session.secret, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
       sameSite: "strict",

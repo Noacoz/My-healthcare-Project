@@ -12,10 +12,11 @@ function safeDownloadName(value: string) {
 
 export async function GET(
   _request: Request,
-  { params }: { params: { recordId: string } }
+  { params }: { params: Promise<{ recordId: string }> }
 ) {
   try {
-    const file = await getMedicalRecordForDownload(params.recordId);
+    const { recordId } = await params;
+    const file = await getMedicalRecordForDownload(recordId);
     const name = safeDownloadName(file.fileName);
 
     return new Response(new Uint8Array(file.content), {

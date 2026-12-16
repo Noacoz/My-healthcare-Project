@@ -9,9 +9,13 @@ import { formatDateTime } from "@/lib/utils";
 
 const RequestSuccess = async ({
   searchParams,
-  params: { userId },
+  params,
 }: SearchParamProps) => {
-  const rawAppointmentId = searchParams?.appointmentId;
+  const [{ userId }, resolvedSearchParams] = await Promise.all([
+    params,
+    searchParams,
+  ]);
+  const rawAppointmentId = resolvedSearchParams?.appointmentId;
   const appointmentId =
     typeof rawAppointmentId === "string" ? rawAppointmentId : "";
 

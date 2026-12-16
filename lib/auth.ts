@@ -8,7 +8,8 @@ export const PATIENT_SESSION_COOKIE = "cp-patient-session";
 export const DOCTOR_SESSION_COOKIE = "cp-doctor-session";
 
 async function getAccountFromCookie(cookieName: string) {
-  const secret = cookies().get(cookieName)?.value;
+  const cookieStore = await cookies();
+  const secret = cookieStore.get(cookieName)?.value;
   if (!secret) throw new Error("UNAUTHORIZED");
 
   const client = new Client()

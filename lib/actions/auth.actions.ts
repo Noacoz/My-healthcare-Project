@@ -38,8 +38,9 @@ function createSessionClient(secret: string) {
     .setSession(secret);
 }
 
-function setSessionCookie(name: string, secret: string, expiresAt: string) {
-  cookies().set(name, secret, {
+async function setSessionCookie(name: string, secret: string, expiresAt: string) {
+  const cookieStore = await cookies();
+  cookieStore.set(name, secret, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "strict",
@@ -49,6 +50,7 @@ function setSessionCookie(name: string, secret: string, expiresAt: string) {
 }
 
 async function clearRoleSessions() {
+  const cookieStore = await cookies();
   const cookieNames = [
     SESSION_COOKIE,
     PATIENT_SESSION_COOKIE,
@@ -57,7 +59,7 @@ async function clearRoleSessions() {
 
   await Promise.all(
     cookieNames.map(async (cookieName) => {
-      const secret = cookies().get(cookieName)?.value;
+      const secret = cookieStore.get(cookieName)?.value;
 
       if (secret) {
         try {
@@ -67,7 +69,7 @@ async function clearRoleSessions() {
         }
       }
 
-      cookies().delete(cookieName);
+      cookieStore.delete(cookieName);
     })
   );
 }
@@ -103,7 +105,7 @@ async function createRoleSession(
     }
 
     await clearRoleSessions();
-    setSessionCookie(cookieName, session.secret, session.expire);
+    await setSessionCookie(cookieName, session.secret, session.expire);
     return { ok: true };
   } catch (error: unknown) {
     if (sessionSecret) {
@@ -138,6 +140,7 @@ export async function doctorLogin(
 }
 
 export async function logout() {
+  const cookieStore = await cookies();
   const cookieNames = [
     SESSION_COOKIE,
     PATIENT_SESSION_COOKIE,
@@ -146,7 +149,7 @@ export async function logout() {
 
   await Promise.all(
     cookieNames.map(async (cookieName) => {
-      const secret = cookies().get(cookieName)?.value;
+      const secret = cookieStore.get(cookieName)?.value;
 
       if (secret) {
         try {
@@ -156,7 +159,7 @@ export async function logout() {
         }
       }
 
-      cookies().delete(cookieName);
+      cookieStore.delete(cookieName);
     })
   );
 }

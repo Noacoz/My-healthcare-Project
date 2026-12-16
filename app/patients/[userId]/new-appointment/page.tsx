@@ -8,7 +8,8 @@ import { getAvailableDoctors } from "@/lib/actions/doctor-directory.actions";
 import { getPatient } from "@/lib/actions/patient.actions";
 import { requirePatient } from "@/lib/auth";
 
-const Appointment = async ({ params: { userId } }: SearchParamProps) => {
+const Appointment = async ({ params }: SearchParamProps) => {
+  const { userId } = await params;
   const user = await requirePatient().catch(() => redirect("/"));
 
   if (user.$id !== userId) redirect("/");

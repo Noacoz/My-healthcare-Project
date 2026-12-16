@@ -17,8 +17,9 @@ import { formatDateTime } from "@/lib/utils";
 export const dynamic = "force-dynamic";
 
 export default async function PatientDashboard({
-  params: { userId },
+  params,
 }: SearchParamProps) {
+  const { userId } = await params;
   const account = await requirePatient().catch(() => redirect("/"));
 
   if (account.$id !== userId) redirect("/");
