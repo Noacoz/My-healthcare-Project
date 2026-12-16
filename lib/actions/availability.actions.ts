@@ -43,7 +43,9 @@ function requireAvailabilityConfig() {
   }
 }
 
-async function listValidationRows(tableId: string, filters: string[]) {
+type AvailabilityValidationRow = { $id: string; status?: string; startAt?: string | Date; endAt?: string | Date; schedule?: string | Date; durationMinutes?: number | string };
+
+async function listValidationRows(tableId: string, filters: string[]): Promise<AvailabilityValidationRow[]> {
   const rows: Awaited<ReturnType<typeof tablesDB.listRows>>["rows"] = [];
   let total = 0;
   for (let offset = 0; offset < 5000; offset += 500) {
@@ -54,7 +56,7 @@ async function listValidationRows(tableId: string, filters: string[]) {
     });
     rows.push(...page.rows);
     total = page.total;
-    if (rows.length >= total) return rows;
+    if (rows.length >= total) return rows as unknown as AvailabilityValidationRow[];
     if (page.rows.length < 500) break;
   }
   if (rows.length < total) throw new Error("AVAILABILITY_VALIDATION_LIMIT_EXCEEDED");
