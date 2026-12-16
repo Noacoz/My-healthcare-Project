@@ -60,7 +60,7 @@ export function monthlyRecordChartData(
   for (const row of rows) {
     const raw = row[field];
     if (!raw) continue;
-    const date = new Date(raw);
+    const date = raw instanceof Date ? raw : new Date(raw);
     if (!Number.isFinite(date.getTime())) continue;
     const key = `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
     const bucket = byKey.get(key);
