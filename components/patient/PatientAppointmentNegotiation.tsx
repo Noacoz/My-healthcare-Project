@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { respondToDoctorAppointmentProposal } from "@/lib/actions/doctor-appointment.actions";
+import { formatInTimeZone } from "@/lib/timezone";
 
 export function PatientAppointmentNegotiation({
   appointmentId,
@@ -11,12 +12,14 @@ export function PatientAppointmentNegotiation({
   rescheduleStatus,
   rescheduleReason,
   editable,
+  timezone,
 }: {
   appointmentId: string;
   proposedSchedule?: string | Date | null;
   rescheduleStatus?: string | null;
   rescheduleReason?: string | null;
   editable: boolean;
+  timezone: string;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -33,14 +36,19 @@ export function PatientAppointmentNegotiation({
         : "You declined the proposed time. Use the appointment change request above to suggest another date.");
       router.refresh();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Your response could not be saved.");
+      const code = cause instanceof Error ? cause.message : "";
+      setError(code === "PATIENT_TIME_CONFLICT"
+        ? "You already have another appointment at that time. Request a different date from your doctor."
+        : code === "DOCTOR_TIME_CONFLICT"
+          ? "That time has just been booked by another patient. Request a different date."
+          : cause instanceof Error ? cause.message : "Your response could not be saved.");
     } finally { setBusy(false); }
   }
 
   if (rescheduleStatus === "patient_requested") {
     return <div className="mt-4 rounded-xl border border-amber-800/60 bg-amber-950/15 p-4">
       <p className="text-sm text-amber-200">Your alternative-time request is waiting for the doctor. Your existing appointment has not been changed.</p>
-      {proposedSchedule && <p className="mt-1 text-xs text-dark-700">Requested: {new Date(String(proposedSchedule)).toLocaleString()}</p>}
+      {proposedSchedule && <p className="mt-1 text-xs text-dark-700">Requested: {formatInTimeZone(String(proposedSchedule), timezone)}</p>}
     </div>;
   }
 
