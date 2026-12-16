@@ -1,8 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { parseDateTimeLocalInTimeZone } from "@/lib/timezone";
 import { useEffect, useMemo, useState } from "react";
+
+import { parseDateTimeLocalInTimeZone } from "@/lib/timezone";
 
 type CalendarAppointment = {
   $id: string;
@@ -101,7 +102,7 @@ export function AppointmentCalendar({
     const values = datePartsInZone(anchor, timezone);
     const first = localNoonInZone(Number(values.year), Number(values.month), 1, timezone);
     return Array.from({ length: 42 }, (_, index) => addDays(mondayOf(first, timezone), index));
-  }, [anchor, view]);
+  }, [anchor, view, timezone]);
 
   const filtered = useMemo(
     () => appointments.filter(item => showCancelled || item.status !== "cancelled"),
