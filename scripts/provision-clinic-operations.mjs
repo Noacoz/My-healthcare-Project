@@ -62,12 +62,17 @@ async function ensureIndex(tableId, key, type, columns) {
       throw new Error("Index definition mismatch: " + tableId + "." + key);
     }
     if (index.status === "failed") throw new Error("Index failed: " + tableId + "." + key);
-    return;
-  } catch (error) { if (!missing(error)) throw error; }
-  await db.createIndex({ databaseId, tableId, key, type, columns });
+  } catch (error) {
+    if (!missing(error)) throw error;
+    await db.createIndex({ databaseId, tableId, key, type, columns });
+  }
   for (let attempt = 0; attempt < 180; attempt++) {
     try {
       const index = await db.getIndex({ databaseId, tableId, key });
+      const actual = Array.isArray(index.columns) ? index.columns : [];
+      if (index.type !== type || actual.length !== columns.length || columns.some((v, i) => actual[i] !== v)) {
+        throw new Error("Index definition mismatch: " + tableId + "." + key);
+      }
       if (index.status === "available") return;
       if (index.status === "failed") throw new Error("Index creation failed: " + tableId + "." + key);
     } catch (error) { if (!missing(error)) throw error; }
