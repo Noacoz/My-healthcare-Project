@@ -36,7 +36,9 @@ async function resolveRole(): Promise<{
   try {
     const account = await requireDoctor();
     return { role: "doctor", accountId: account.$id };
-  } catch {}
+  } catch {
+    // Continue to the next role-specific session cookie.
+  }
 
   try {
     const account = await requirePatient();
