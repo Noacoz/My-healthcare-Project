@@ -1,4 +1,5 @@
 import { AdminAppointmentsTable } from "@/components/admin/AdminAppointmentsTable";
+import { ClinicWorkloadPanel } from "@/components/admin/ClinicWorkloadPanel";
 import { AppointmentCalendar } from "@/components/appointments/AppointmentCalendar";
 import { PasskeyModal } from "@/components/PasskeyModal";
 import { getAdminAppointmentCalendar, getRecentAppointmentList } from "@/lib/actions/appointment.actions";
@@ -46,6 +47,13 @@ export default async function AdminAppointmentsPage() {
           Review new requests, confirm bookings, resolve schedule changes and monitor cancellations. Doctors handle their own appointment acceptance and proposed times; administrators retain clinic-wide oversight.
         </p>
       </header>
+      <ClinicWorkloadPanel
+        doctors={directory.doctors}
+        appointments={calendar.appointments as unknown as Array<{ $id: string; doctorId?: string; schedule: string | Date; status: string; durationMinutes?: number }>}
+        timezone={rules.timezone}
+        dailyCap={rules.maxDailyAppointments}
+        truncated={calendar.truncated}
+      />
       <AppointmentCalendar appointments={calendar.appointments as unknown as Array<{ $id: string; schedule: string | Date; status: string; primaryPhysician: string; patient?: { name?: string } | string | null; rescheduleStatus?: string | null }>} heading="Clinic appointment calendar" timezone={rules.timezone} />
       {calendar.truncated && <p role="status" className="rounded-lg border border-amber-800 bg-amber-950/20 p-3 text-sm text-amber-100">The calendar is showing the first 500 appointments. Use date filters or archive older records to keep the operational view responsive.</p>}
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
