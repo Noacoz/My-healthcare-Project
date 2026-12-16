@@ -27,8 +27,7 @@ export default async function PatientAppointmentsPage({ params }: SearchParamPro
   ]);
   if (!data.patient) redirect("/patients/" + account.$id + "/register");
   const rows = data.appointments as Array<{
-    $id: string; $createdAt?: string; schedule: string | Date; status: Status; primaryPhysician: string; reason: string; cancellationReason?: string;
-    cancellationReason?: string; proposedSchedule?: string | Date | null;
+    $id: string; $createdAt?: string; schedule: string | Date; status: Status; primaryPhysician: string; reason: string; cancellationReason?: string; proposedSchedule?: string | Date | null;
     rescheduleStatus?: string | null; rescheduleReason?: string | null;
   }>;
   return <DashboardShell role="patient" patientUserId={account.$id}>
