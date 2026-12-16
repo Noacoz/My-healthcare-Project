@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { ID, Query } from "node-appwrite";
 import { z } from "zod";
 
-import { APPOINTMENT_COLLECTION_ID, DATABASE_ID, DOCTOR_COLLECTION_ID, PATIENT_COLLECTION_ID, tablesDB } from "@/lib/appwrite.config";
+import { APPOINTMENT_COLLECTION_ID, AUDIT_LOG_COLLECTION_ID, DATABASE_ID, DOCTOR_COLLECTION_ID, PATIENT_COLLECTION_ID, tablesDB } from "@/lib/appwrite.config";
 import { requireAdmin, requirePatient } from "@/lib/auth";
 import { assertClinicAppointmentPolicy } from "@/lib/clinic-scheduling-rules";
 import { assertDoctorAvailability } from "@/lib/doctor-availability";
@@ -255,4 +255,29 @@ export async function getClinicCalendarData() {
     total: result.total,
     truncated: result.total > result.rows.length,
   });
+}
+
+export async function getPatientAppointmentTimeline(appointmentId: string) {
+  const account = await requirePatient();
+  if (!appointmentId.trim() || appointmentId.length > 36 || !DATABASE_ID || !APPOINTMENT_COLLECTION_ID) return [];
+  const appointment = await tablesDB.getRow({ databaseId: DATABASE_ID, tableId: APPOINTMENT_COLLECTION_ID, rowId: appointmentId }).catch(() => null);
+  if (!appointment || appointment.userId !== account.$id) return [];
+  if (!AUDIT_LOG_COLLECTION_ID) return [];
+  try {
+    const result = await tablesDB.listRows({
+      databaseId: DATABASE_ID,
+      tableId: AUDIT_LOG_COLLECTION_ID,
+      queries: [
+        Query.equal("resourceId", [appointmentId]),
+        Query.orderAsc("$createdAt"),
+        Query.limit(50),
+        Query.select(["$id", "$createdAt", "actorRole", "action", "summary"]),
+      ],
+    });
+    return parseStringify(result.rows);
+  } catch (error: unknown) {
+    const appwriteError = error as { code?: number };
+    if (appwriteError.code === 400 || appwriteError.code === 404) return [];
+    throw new Error("Appointment history is temporarily unavailable.");
+  }
 }
