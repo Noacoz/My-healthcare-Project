@@ -2,7 +2,6 @@ import "server-only";
 
 import { Query } from "node-appwrite";
 
-import { Doctors } from "@/constants";
 import {
   DATABASE_ID,
   DOCTOR_COLLECTION_ID,
@@ -26,20 +25,15 @@ type DoctorDirectoryResult = {
   reason?: string;
 };
 
-function fallbackDoctorDirectory(): DoctorOption[] {
-  return Doctors.map((doctor) => ({
-    name: doctor.name,
-    image: doctor.image,
-  }));
-}
-
 export async function getActiveDoctorDirectory(): Promise<DoctorDirectoryResult> {
   if (!DATABASE_ID || !DOCTOR_COLLECTION_ID) {
     return {
-      ready: true,
+      ready: false,
       registryAvailable: false,
-      usingLegacyDirectory: true,
-      doctors: fallbackDoctorDirectory(),
+      usingLegacyDirectory: false,
+      doctors: [],
+      reason:
+        "The verified doctor registry is not configured. Online bookings are paused until the clinic provisions and verifies doctor profiles.",
     };
   }
 
@@ -79,10 +73,12 @@ export async function getActiveDoctorDirectory(): Promise<DoctorDirectoryResult>
 
     if (appwriteError?.code === 404) {
       return {
-        ready: true,
+        ready: false,
         registryAvailable: false,
-        usingLegacyDirectory: true,
-        doctors: fallbackDoctorDirectory(),
+        usingLegacyDirectory: false,
+        doctors: [],
+        reason:
+          "The verified doctor registry is not provisioned. Online bookings are paused until the clinic provisions and verifies doctor profiles.",
       };
     }
 
@@ -108,7 +104,7 @@ export async function findActiveDoctor(name: string) {
       registryAvailable: false as const,
       doctorId: undefined,
       doctorUserId: undefined,
-      isValid: Doctors.some((doctor) => doctor.name === name),
+      isValid: false,
     };
   }
 
@@ -173,7 +169,7 @@ export async function findActiveDoctor(name: string) {
         registryAvailable: false as const,
         doctorId: undefined,
         doctorUserId: undefined,
-        isValid: Doctors.some((doctor) => doctor.name === name),
+        isValid: false,
       };
     }
 
