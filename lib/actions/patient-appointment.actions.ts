@@ -123,6 +123,9 @@ export async function updatePatientAppointment(
     if (!["pending", "scheduled"].includes(String(existing.status))) {
       throw new Error("APPOINTMENT_NOT_EDITABLE");
     }
+    if (values.type === "reschedule" && existing.rescheduleStatus) {
+      throw new Error("RESCHEDULE_DECISION_PENDING");
+    }
 
     const existingSchedule = new Date(String(existing.schedule)).getTime();
 
@@ -248,9 +251,10 @@ export async function updatePatientAppointment(
         "APPOINTMENT_ALREADY_STARTED",
         "INVALID_NEW_SCHEDULE",
         "APPOINTMENT_DOCTOR_NOT_ASSIGNED",
+        "RESCHEDULE_DECISION_PENDING",
       ].includes(error.message)
     ) {
-      throw new Error("This appointment can no longer be changed.");
+      throw new Error(error instanceof Error && error.message === "RESCHEDULE_DECISION_PENDING" ? "A time-change request is already awaiting a response." : "This appointment can no longer be changed.");
     }
 
     if (error instanceof Error && error.message === "DOCTOR_AVAILABILITY_NOT_CONFIGURED") {
