@@ -8,6 +8,7 @@ import { DoctorOutcomeControls } from "@/components/doctor/DoctorOutcomeControls
 import { StatusBadge } from "@/components/StatusBadge";
 import { getDoctorPortalData } from "@/lib/actions/portal.actions";
 import { requireDoctor, isCrossRoleAccount } from "@/lib/auth";
+import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import { formatDateTime } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -20,6 +21,7 @@ export default async function DoctorAppointmentsPage() {
       <main className="mx-auto max-w-5xl p-8"><h1 className="text-3xl font-bold">Appointments</h1><p role="status" className="mt-4 rounded-xl border border-amber-900 bg-amber-950/30 p-4 text-amber-100">{data.reason}</p></main>
     </DashboardShell>;
   }
+  const rules = await getClinicSchedulingRules();
   const rows = data.appointments as unknown as Array<{
     $id: string; schedule: string | Date; status: Status; reason: string;
     patient?: { $id: string; name: string } | string | null;
@@ -32,7 +34,7 @@ export default async function DoctorAppointmentsPage() {
   return <DashboardShell role="doctor" crossRoleAccess={isCrossRoleAccount(account)} patientUserId={account.$id}>
     <main className="mx-auto w-full max-w-7xl space-y-8 p-5 md:p-10">
       <header><p className="text-sm uppercase tracking-[0.18em] text-green-400">Clinical workspace</p><h1 className="mt-2 text-3xl font-bold">Appointments</h1><p className="mt-2 text-sm text-dark-700">Review requests, resolve proposed times and manage your confirmed schedule.</p></header>
-      <AppointmentCalendar appointments={rows} heading="Doctor schedule" />
+      <AppointmentCalendar appointments={rows} heading="Doctor schedule" timezone={rules.timezone} />
       <section className="grid gap-4 sm:grid-cols-3">
         <article className="rounded-2xl border border-dark-400 bg-dark-200 p-5"><p className="text-sm text-dark-700">Awaiting action</p><p className="mt-2 text-3xl font-bold">{pending.length}</p></article>
         <article className="rounded-2xl border border-dark-400 bg-dark-200 p-5"><p className="text-sm text-dark-700">Confirmed</p><p className="mt-2 text-3xl font-bold">{upcoming.length}</p></article>
