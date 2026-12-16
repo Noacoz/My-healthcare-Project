@@ -40,6 +40,7 @@ export async function getPatientPortalData() {
       tableId: APPOINTMENT_COLLECTION_ID!,
       queries: [
         Query.equal("userId", [account.$id]),
+        Query.orderDesc("schedule"),
         Query.limit(500),
       ],
     });
