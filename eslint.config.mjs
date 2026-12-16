@@ -33,6 +33,19 @@ const eslintConfig = defineConfig([
     },
   },
   {
+    files: ["scripts/**/*.mjs"],
+    languageOptions: {
+      globals: {
+        console: "readonly",
+        process: "readonly",
+        setTimeout: "readonly",
+      },
+    },
+    rules: {
+      "no-undef": "error",
+    },
+  },
+  {
     files: [
       "app/admin/reports/page.tsx",
       "app/doctor/page.tsx",

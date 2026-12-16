@@ -7,7 +7,7 @@ on:
     branches: [main]
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   verify:
@@ -33,13 +33,11 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Regenerate dependency lockfile from the manifest
-        run: |
-          rm -f package-lock.json
-          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
+
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
 
       - name: Validate migration script syntax
         run: |
@@ -54,16 +52,3 @@ jobs:
 
       - name: Build Next.js application
         run: npm run build
-
-      - name: Commit verified package lock
-        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: |
-          if git diff --quiet -- package-lock.json; then
-            echo "Lockfile is already current."
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package-lock.json
-          git commit -m "chore: update verified npm lockfile"
-          git push origin HEAD:main
