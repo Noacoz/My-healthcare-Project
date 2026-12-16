@@ -281,3 +281,18 @@ export async function getPatientAppointmentTimeline(appointmentId: string) {
     throw new Error("Appointment history is temporarily unavailable.");
   }
 }
+
+export async function getAdminAppointmentWaitlist() {
+  await requireAdmin();
+  requireOperationsSchema();
+  const result = await tablesDB.listRows({
+    databaseId: DATABASE_ID!,
+    tableId: "appointment_waitlist",
+    queries: [
+      Query.orderAsc("createdAt"),
+      Query.limit(200),
+      Query.select(["$id", "patientUserId", "doctorName", "preferredStart", "preferredEnd", "flexibility", "status", "offeredStart", "offerExpiresAt", "reason", "createdAt"]),
+    ],
+  });
+  return parseStringify(result.rows);
+}
