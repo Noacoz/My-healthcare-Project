@@ -256,6 +256,22 @@ export const createAppointment = async (input: CreateAppointmentParams) => {
       throw new Error("That time conflicts with another appointment. Choose another time.");
     }
 
+    if (error instanceof Error && error.message === "DOCTOR_AVAILABILITY_NOT_CONFIGURED") {
+      throw new Error("This doctor has not published availability yet. Please contact the clinic or choose another doctor.");
+    }
+    if (error instanceof Error && error.message === "CLINIC_MINIMUM_NOTICE") {
+      throw new Error("That time is too soon to book under the clinic notice policy.");
+    }
+    if (error instanceof Error && error.message === "CLINIC_MAX_ADVANCE") {
+      throw new Error("That date is outside the clinic booking window.");
+    }
+    if (error instanceof Error && error.message === "CLINIC_SLOT_INTERVAL") {
+      throw new Error("Choose a time that matches the clinic booking interval.");
+    }
+    if (error instanceof Error && error.message === "CLINIC_DAILY_LIMIT") {
+      throw new Error("The doctor has reached the clinic's daily appointment capacity for that date.");
+    }
+
     if (error instanceof Error && error.message === "INVALID_SERVICE") {
       throw new Error("The selected clinic service is no longer available.");
     }
