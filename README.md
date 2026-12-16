@@ -15,6 +15,7 @@ If you're getting started and need assistance or face any bugs, join our active 
 - TailwindCSS
 - ShadCN
 - Twilio
+- Vercel AI Gateway
 
 ## <a name="features">🔋 Features</a>
 
@@ -35,6 +36,8 @@ If you're getting started and need assistance or face any bugs, join our active 
 👉 **File Upload Using Appwrite Storage**: Users can upload and store files securely within the app using Appwrite storage services.
 
 👉 **Manage and Track Application Performance Using Sentry**: The application uses Sentry to monitor and track its performance and detect any errors.
+
+👉 **AI-Powered CarePulse Assistant**: A role-aware, read-only AI assistant available throughout the application. It explains authorised appointment metrics for administrators, doctors and patients, and guides users around the platform. It uses aggregate counts only, does not access clinical notes or medical records, and is not a diagnostic or treatment tool. Chat messages are sent to Vercel AI Gateway for model processing and are not stored in the CarePulse Appwrite database.
 
 and many more, including code architecture and reusability
 

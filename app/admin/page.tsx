@@ -2,8 +2,8 @@ import Image from "next/image";
 import Link from "next/link";
 
 import { AdminAppointmentsTable } from "@/components/admin/AdminAppointmentsTable";
-import { DashboardAnalytics } from "@/components/dashboard/DashboardAnalytics";
 import { AdminNavigation } from "@/components/admin/AdminNavigation";
+import { DashboardAnalytics } from "@/components/dashboard/DashboardAnalytics";
 import { LogoutButton } from "@/components/LogoutButton";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 import { PasskeyModal } from "@/components/PasskeyModal";
@@ -12,8 +12,8 @@ import { getRecentAppointmentList } from "@/lib/actions/appointment.actions";
 import { getAdminServiceCatalog } from "@/lib/actions/catalog.actions";
 import { getMyNotifications } from "@/lib/actions/notification.actions";
 import { requireAdmin } from "@/lib/auth";
-import { getActiveDoctorDirectory } from "@/lib/doctor-directory";
 import { appointmentStatusChartData, monthlyRecordChartData } from "@/lib/dashboard-analytics";
+import { getActiveDoctorDirectory } from "@/lib/doctor-directory";
 import type { Appointment } from "@/types/appwrite.types";
 
 const AdminPage = async () => {

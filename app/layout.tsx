@@ -3,6 +3,7 @@ import "./globals.css";
 import { Plus_Jakarta_Sans as FontSans } from "next/font/google";
 import { ThemeProvider } from "next-themes";
 
+import { CarePulseAssistant } from "@/components/ai/CarePulseAssistant";
 import { cn } from "@/lib/utils";
 
 const fontSans = FontSans({
@@ -14,7 +15,7 @@ const fontSans = FontSans({
 export const metadata: Metadata = {
   title: "CarePulse",
   description:
-    "A healthcare patient management System designed to streamline patient registration, appointment scheduling, and medical records management for healthcare providers.",
+    "An AI-assisted healthcare management platform with a role-aware assistant for explaining authorised appointment metrics and guiding patients, clinicians, and administrators.",
   icons: {
     icon: "/assets/icons/logo-icon.svg",
   },
@@ -35,6 +36,7 @@ export default function RootLayout({
       >
         <ThemeProvider attribute="class" defaultTheme="dark">
           {children}
+          <CarePulseAssistant />
         </ThemeProvider>
       </body>
     </html>
