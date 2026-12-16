@@ -213,6 +213,15 @@ export const AppointmentForm = ({
         "The selected clinic service is no longer available.",
         "Live appointment availability could not be verified. Contact the clinic to book.",
         "Choose one of the currently available appointment slots shown above.",
+        "The selected doctor is not active in the clinic directory.",
+        "This doctor must be linked to a verified CarePulse account and publish availability before online booking.",
+        "This doctor has not published availability yet. Please contact the clinic or choose another doctor.",
+        "The patient already has another appointment during that time. Choose a different time.",
+        "The clinic has not finished setting up doctor availability. Contact the clinic to book.",
+        "That time is too soon to book under the clinic notice policy.",
+        "That date is outside the clinic booking window.",
+        "Choose a time that matches the clinic booking interval.",
+        "The doctor has reached the clinic's daily appointment capacity for that date.",
       ];
       setSubmitError(
         error instanceof Error && safeMessages.includes(error.message)
