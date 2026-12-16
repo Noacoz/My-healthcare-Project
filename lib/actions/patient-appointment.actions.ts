@@ -14,11 +14,11 @@ import { requirePatient } from "@/lib/auth";
 import { assertClinicAppointmentPolicy, assertPatientChangePolicy } from "@/lib/clinic-scheduling-rules";
 import { assertDoctorAvailability } from "@/lib/doctor-availability";
 import { findActiveDoctor } from "@/lib/doctor-directory";
-import { offerWaitlistForCancelledSlot } from "@/lib/server/waitlist";
 import {
   createCarePulseAuditEvent,
   createCarePulseNotification,
 } from "@/lib/server/operations";
+import { offerWaitlistForCancelledSlot } from "@/lib/server/waitlist";
 import { parseStringify } from "@/lib/utils";
 
 const updateSchema = z.discriminatedUnion("type", [
