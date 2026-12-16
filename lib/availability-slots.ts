@@ -72,6 +72,7 @@ export function generateBookableSlots(input: {
   rules: ClinicSchedulingRules;
   now: number;
   maxSlots?: number;
+  maxCandidateChecks?: number;
 }) {
   const { rules } = input;
   const durationMs = input.durationMinutes * 60_000;
@@ -94,10 +95,16 @@ export function generateBookableSlots(input: {
   }
 
   const limit = input.maxSlots ?? 200;
+  const maxCandidateChecks = input.maxCandidateChecks ?? 100_000;
   const slots: BookableSlot[] = [];
   const seenStartTimes = new Set<number>();
+  let truncated = false;
+  let candidateChecks = 0;
+  const orderedWindows = [...input.availableWindows].sort((left, right) =>
+    new Date(String(left.startAt)).getTime() - new Date(String(right.startAt)).getTime()
+  );
 
-  for (const window of input.availableWindows) {
+  for (const window of orderedWindows) {
     const windowStart = new Date(String(window.startAt)).getTime();
     const windowEnd = new Date(String(window.endAt)).getTime();
     if (!Number.isFinite(windowStart) || !Number.isFinite(windowEnd) || windowEnd - windowStart < durationMs) continue;
@@ -108,6 +115,11 @@ export function generateBookableSlots(input: {
     );
 
     while (candidateStart + durationMs <= windowEnd && candidateStart <= latest) {
+      candidateChecks += 1;
+      if (candidateChecks > maxCandidateChecks) {
+        truncated = true;
+        break;
+      }
       const candidateEnd = candidateStart + durationMs;
       const dayKey = clinicDateKey(new Date(candidateStart), input.timezone);
       const aligned = localMinuteOfDay(new Date(candidateStart), formatter) % rules.slotIntervalMinutes === 0;
@@ -132,25 +144,33 @@ export function generateBookableSlots(input: {
       );
 
       if (!atCapacity && !blocked && !doctorConflict && !patientConflict && !seenStartTimes.has(candidateStart)) {
-        seenStartTimes.add(candidateStart);
-        slots.push({
+        const slot: BookableSlot = {
           $id: window.$id + "_" + candidateStart,
           startAt: new Date(candidateStart).toISOString(),
           endAt: new Date(candidateEnd).toISOString(),
           windowId: window.$id,
           durationMinutes: input.durationMinutes,
-        });
-        if (slots.length > limit) {
-          return {
-            slots: slots.slice(0, limit),
-            truncated: true,
-          };
+        };
+        if (slots.length < limit) {
+          slots.push(slot);
+          seenStartTimes.add(candidateStart);
+        } else {
+          truncated = true;
+          const latestRetained = new Date(slots[slots.length - 1].startAt).getTime();
+          if (candidateStart < latestRetained) {
+            slots.push(slot);
+            slots.sort((left, right) => new Date(left.startAt).getTime() - new Date(right.startAt).getTime());
+            const removed = slots.pop();
+            if (removed) seenStartTimes.delete(new Date(removed.startAt).getTime());
+            seenStartTimes.add(candidateStart);
+          }
         }
       }
       candidateStart += intervalMs;
     }
+    if (candidateChecks > maxCandidateChecks) break;
   }
 
   slots.sort((left, right) => new Date(left.startAt).getTime() - new Date(right.startAt).getTime());
-  return { slots, truncated: false };
+  return { slots, truncated };
 }
