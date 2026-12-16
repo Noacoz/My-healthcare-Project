@@ -10,7 +10,6 @@ import {
   tablesDB,
 } from "@/lib/appwrite.config";
 import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
-import { createCarePulseNotification } from "@/lib/server/operations";
 import { expireWaitlistOffers } from "@/lib/server/waitlist";
 
 export const dynamic = "force-dynamic";
@@ -141,7 +140,8 @@ async function runReminders() {
   let failed = 0;
   let skipped = 0;
   for (const reminder of due.rows) {
-    if (reminder.status === "processing" && reminder.lockedUntil && new Date(String(reminder.lockedUntil)).getTime() > Date.now()) continue;\n    const attempts = Number(reminder.attempts) || 0;
+    if (reminder.status === "processing" && reminder.lockedUntil && new Date(String(reminder.lockedUntil)).getTime() > Date.now()) continue;
+    const attempts = Number(reminder.attempts) || 0;
     if (attempts >= 3) {
       await tablesDB.updateRow({ databaseId: DATABASE_ID, tableId: REMINDERS_TABLE, rowId: reminder.$id, data: { status: "skipped", lastError: "Maximum delivery attempts reached." } });
       skipped += 1;
