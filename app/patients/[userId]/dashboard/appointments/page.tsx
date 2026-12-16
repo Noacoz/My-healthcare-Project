@@ -2,7 +2,6 @@ import { redirect } from "next/navigation";
 
 import { AppointmentCalendar } from "@/components/appointments/AppointmentCalendar";
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
-import { AppointmentCalendar } from "@/components/appointments/AppointmentCalendar";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 import { PatientAppointmentNegotiation } from "@/components/patient/PatientAppointmentNegotiation";
 import { PatientAppointmentTimeline } from "@/components/patient/PatientAppointmentTimeline";
