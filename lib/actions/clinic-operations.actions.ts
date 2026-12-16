@@ -228,3 +228,22 @@ export async function getClinicDoctorWorkload() {
   }).sort((a,b) => b.nextSevenDays - a.nextSevenDays);
   return parseStringify({ workload, appointmentsInSample: appointmentResult.rows.length, timezone: rules.timezone, truncated: appointmentResult.total > appointmentResult.rows.length });
 }
+
+export async function getClinicCalendarData() {
+  await requireAdmin();
+  requireOperationsSchema();
+  const result = await tablesDB.listRows({
+    databaseId: DATABASE_ID!,
+    tableId: APPOINTMENT_COLLECTION_ID!,
+    queries: [
+      Query.orderAsc("schedule"),
+      Query.limit(500),
+      Query.select(["$id", "$createdAt", "schedule", "status", "reason", "durationMinutes", "primaryPhysician", "doctorId", "patient.$id", "patient.name"]),
+    ],
+  });
+  return parseStringify({
+    appointments: result.rows,
+    total: result.total,
+    truncated: result.total > result.rows.length,
+  });
+}
