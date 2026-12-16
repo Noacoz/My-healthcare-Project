@@ -4,7 +4,7 @@ import { ColumnDef } from "@tanstack/react-table";
 import Image from "next/image";
 
 import { Doctors } from "@/constants";
-import { formatDateTime } from "@/lib/utils";
+import { formatInTimeZone } from "@/lib/timezone";
 import { Appointment } from "@/types/appwrite.types";
 
 import { AppointmentModal } from "../AppointmentModal";
@@ -28,7 +28,8 @@ type ServiceOption = {
 
 export const createAppointmentColumns = (
   doctors: DoctorOption[] = Doctors,
-  services: ServiceOption[] = []
+  services: ServiceOption[] = [],
+  timezone = "Africa/Nairobi"
 ): ColumnDef<Appointment>[] => [
   {
     header: "#",
@@ -65,7 +66,7 @@ export const createAppointmentColumns = (
     header: "Appointment",
     cell: ({ row }) => (
       <p className="text-14-regular min-w-[100px]">
-        {formatDateTime(row.original.schedule).dateTime}
+        {formatInTimeZone(row.original.schedule, timezone)}
       </p>
     ),
   },
@@ -112,6 +113,7 @@ export const createAppointmentColumns = (
               appointment={appointment}
               doctors={doctors}
               services={services}
+              timezone={timezone}
               type="schedule"
               title="Schedule Appointment"
               description="Please confirm the appointment details."
@@ -120,6 +122,7 @@ export const createAppointmentColumns = (
               appointment={appointment}
               doctors={doctors}
               services={services}
+              timezone={timezone}
               type="cancel"
               title="Cancel Appointment"
               description="Are you sure you want to cancel this appointment?"
