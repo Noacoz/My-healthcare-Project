@@ -156,7 +156,7 @@ export async function getDoctorPortalData() {
       tableId: APPOINTMENT_COLLECTION_ID,
       queries: [
         Query.equal("doctorId", [doctorProfile.$id]),
-        Query.orderAsc("schedule"),
+        Query.orderDesc("schedule"),
         Query.limit(500),
         Query.select([
           "$id",
