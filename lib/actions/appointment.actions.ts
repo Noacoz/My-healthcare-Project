@@ -466,6 +466,7 @@ export const updateAppointment = async (input: UpdateAppointmentParams) => {
       notificationType = "appointment_cancelled";
       data = {
         status: "cancelled",
+        cancelledFromStatus: String(existing.status),
         cancellationReason: values.cancellationReason,
       };
 
