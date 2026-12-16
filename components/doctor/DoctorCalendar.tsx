@@ -68,9 +68,9 @@ export function DoctorCalendar({ appointments, clinicWide = false }: { appointme
           <p className="mt-1 text-sm text-dark-700">{clinicWide ? "Clinic-wide bookings across active doctors." : "Your assigned bookings."} Times are shown in your device's local time zone.</p>
         </div>
         <div className="flex items-center gap-2">
-          <button type="button" onClick={() => setWeekOffset(value => value - 1)} className="rounded-lg border border-dark-500 px-3 py-2 text-sm hover:border-green-500" aria-label="Previous week">←</button>
+          <button type="button" onClick={() => { setWeekOffset(value => value - 1); setSelectedDay(day => new Date(day.getTime() - 7 * DAY_MS)); }} className="rounded-lg border border-dark-500 px-3 py-2 text-sm hover:border-green-500" aria-label="Previous week">←</button>
           <button type="button" onClick={() => { setWeekOffset(0); setSelectedDay(new Date()); }} className="rounded-lg border border-dark-500 px-3 py-2 text-sm hover:border-green-500">Today</button>
-          <button type="button" onClick={() => setWeekOffset(value => value + 1)} className="rounded-lg border border-dark-500 px-3 py-2 text-sm hover:border-green-500" aria-label="Next week">→</button>
+          <button type="button" onClick={() => { setWeekOffset(value => value + 1); setSelectedDay(day => new Date(day.getTime() + 7 * DAY_MS)); }} className="rounded-lg border border-dark-500 px-3 py-2 text-sm hover:border-green-500" aria-label="Next week">→</button>
         </div>
       </div>
       <p className="text-sm font-medium">{weekStart.toLocaleDateString(undefined, { month: "long", day: "numeric" })} – {weekEnd.toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })}</p>
