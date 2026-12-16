@@ -11,7 +11,7 @@ import {
   PATIENT_COLLECTION_ID,
   tablesDB,
 } from "@/lib/appwrite.config";
-import { requirePatient } from "@/lib/auth";
+import { requireAdmin, requireDoctor, requirePatient } from "@/lib/auth";
 import { assertDoctorAvailability } from "@/lib/doctor-availability";
 import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import { createCarePulseAuditEvent, createCarePulseNotification } from "@/lib/server/operations";
@@ -200,5 +200,35 @@ export async function respondToWaitlistOffer(entryId: string, response: "accept"
     if (message === "DOCTOR_NOT_AVAILABLE") return { success: false as const, error: "The released slot is no longer inside the doctor's published availability." };
     console.error("Waitlist response failed:", { code: appwriteError?.code, type: appwriteError?.type });
     return { success: false as const, error: "The waitlist response could not be completed." };
+  }
+}
+
+
+export async function getDoctorAppointmentWaitlist() {
+  const account = await requireDoctor();
+  if (!DATABASE_ID || !DOCTOR_COLLECTION_ID) return { ready: false as const, entries: [] };
+  const doctors = await tablesDB.listRows({ databaseId: DATABASE_ID, tableId: DOCTOR_COLLECTION_ID, queries: [Query.equal("userId", [account.$id]), Query.equal("isActive", [true]), Query.limit(1)] });
+  const doctor = doctors.rows[0];
+  if (!doctor) return { ready: false as const, entries: [] };
+  try {
+    const result = await tablesDB.listRows({ databaseId: DATABASE_ID, tableId: WAITLIST_TABLE, queries: [Query.equal("doctorId", [String(doctor.$id)]), Query.equal("status", ["waiting", "offered"]), Query.orderAsc("$createdAt"), Query.limit(100)] });
+    return { ready: true as const, entries: parseStringify(result.rows) };
+  } catch (error) {
+    const appwriteError = error as { code?: number };
+    if (appwriteError?.code === 404 || appwriteError?.code === 400) return { ready: false as const, entries: [] };
+    throw error;
+  }
+}
+
+export async function getAdminAppointmentWaitlist() {
+  await requireAdmin();
+  if (!DATABASE_ID) return { ready: false as const, entries: [] };
+  try {
+    const result = await tablesDB.listRows({ databaseId: DATABASE_ID, tableId: WAITLIST_TABLE, queries: [Query.orderDesc("$createdAt"), Query.limit(200)] });
+    return { ready: true as const, entries: parseStringify(result.rows) };
+  } catch (error) {
+    const appwriteError = error as { code?: number };
+    if (appwriteError?.code === 404 || appwriteError?.code === 400) return { ready: false as const, entries: [] };
+    throw error;
   }
 }
