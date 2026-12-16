@@ -177,6 +177,8 @@ async function main() {
   ], [
     { key: "doctorId_status_idx", columns: ["doctorId", "status"] },
     { key: "userId_status_idx", columns: ["userId", "status"] },
+    { key: "userId_doctorId_status_idx", columns: ["userId", "doctorId", "status"] },
+    { key: "status_offerExpiresAt_idx", columns: ["status", "offerExpiresAt"] },
     { key: "offeredAppointmentId_idx", columns: ["offeredAppointmentId"] },
     { key: "offeredAppointmentId_status_idx", columns: ["offeredAppointmentId", "status"] },
   ]);
