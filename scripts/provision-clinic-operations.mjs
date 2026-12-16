@@ -117,6 +117,7 @@ async function main() {
   await ensureColumn(waitlist, "offeredEnd", "datetime", () => db.createDatetimeColumn({ databaseId, tableId: waitlist, key: "offeredEnd", required: false }));
   await ensureColumn(waitlist, "createdAt", "datetime", () => db.createDatetimeColumn({ databaseId, tableId: waitlist, key: "createdAt", required: true }));
   await ensureColumn(waitlist, "updatedAt", "datetime", () => db.createDatetimeColumn({ databaseId, tableId: waitlist, key: "updatedAt", required: true }));
+  await ensureIndex(waitlist, "waitlist_status_idx", "key", ["status"]);
   await ensureIndex(waitlist, "waitlist_patient_status_idx", "key", ["patientUserId", "status"]);
   await ensureIndex(waitlist, "waitlist_doctor_status_idx", "key", ["doctorId", "status"]);
 
@@ -136,6 +137,10 @@ async function main() {
   await ensureColumn(rules, "waitlistEnabled", "boolean", () => db.createBooleanColumn({ databaseId, tableId: rules, key: "waitlistEnabled", required: true }));
   await ensureColumn(rules, "remindersEnabled", "boolean", () => db.createBooleanColumn({ databaseId, tableId: rules, key: "remindersEnabled", required: true }));
   await ensureIndex(rules, "rule_key_unique", "unique", ["ruleKey"]);
+
+  const audit = "audit_logs";
+  await ensureTable(audit, "Audit logs");
+  await ensureIndex(audit, "resource_id_idx", "key", ["resourceId"]);
   console.log("Clinic operations schema verified. No existing patient or appointment rows were changed.");
 }
 
