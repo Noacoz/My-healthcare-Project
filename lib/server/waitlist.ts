@@ -20,6 +20,8 @@ export async function offerWaitlistForCancelledAppointment(appointmentId: string
 
   const cancelled = await tablesDB.getRow({ databaseId: DATABASE_ID, tableId: APPOINTMENT_COLLECTION_ID, rowId: appointmentId });
   if (cancelled.status !== "cancelled" || typeof cancelled.doctorId !== "string") return { offered: false as const, reason: "NOT_ELIGIBLE" };
+  const doctor = await tablesDB.getRow({ databaseId: DATABASE_ID, tableId: DOCTOR_COLLECTION_ID, rowId: cancelled.doctorId });
+  if (doctor.isActive !== true) return { offered: false as const, reason: "DOCTOR_INACTIVE" };
   const slot = new Date(String(cancelled.schedule));
   if (!Number.isFinite(slot.getTime()) || slot.getTime() <= Date.now()) return { offered: false as const, reason: "SLOT_PASSED" };
 
