@@ -43,6 +43,24 @@ function requireAvailabilityConfig() {
   }
 }
 
+async function listValidationRows(tableId: string, filters: string[]) {
+  const rows: Awaited<ReturnType<typeof tablesDB.listRows>>["rows"] = [];
+  let total = 0;
+  for (let offset = 0; offset < 5000; offset += 500) {
+    const page = await tablesDB.listRows({
+      databaseId: DATABASE_ID!,
+      tableId,
+      queries: [...filters, Query.orderAsc("$id"), Query.limit(500), ...(offset ? [Query.offset(offset)] : [])],
+    });
+    rows.push(...page.rows);
+    total = page.total;
+    if (rows.length >= total) return rows;
+    if (page.rows.length < 500) break;
+  }
+  if (rows.length < total) throw new Error("AVAILABILITY_VALIDATION_LIMIT_EXCEEDED");
+  return rows;
+}
+
 export async function getDoctorAvailability() {
   try {
     const account = await requireDoctor();
@@ -60,7 +78,7 @@ export async function getDoctorAvailability() {
       queries: [
         Query.equal("doctorId", [String(profile.$id)]),
         Query.orderAsc("startAt"),
-        Query.limit(100),
+        Query.limit(500),
       ],
     });
 
@@ -145,14 +163,7 @@ export async function createDoctorAvailability(input: unknown) {
       throw new Error("DOCTOR_PROFILE_INACTIVE");
     }
 
-    const existing = await tablesDB.listRows({
-      databaseId: DATABASE_ID!,
-      tableId: AVAILABILITY_COLLECTION_ID!,
-      queries: [
-        Query.equal("doctorId", [String(profile.$id)]),
-        Query.limit(100),
-      ],
-    });
+    const existing = { rows: await listValidationRows(AVAILABILITY_COLLECTION_ID!, [Query.equal("doctorId", [String(profile.$id)])]) };
 
     const newStart = values.startAt.getTime();
     const newEnd = values.endAt.getTime();
@@ -269,15 +280,10 @@ export async function cancelDoctorAvailability(windowId: string) {
       };
     }
 
-    const appointments = await tablesDB.listRows({
-      databaseId: DATABASE_ID!,
-      tableId: APPOINTMENT_COLLECTION_ID!,
-      queries: [
-        Query.equal("doctorId", [String(profile.$id)]),
-        Query.equal("status", ["pending", "scheduled"]),
-        Query.limit(500),
-      ],
-    });
+    const appointments = { rows: await listValidationRows(APPOINTMENT_COLLECTION_ID!, [
+      Query.equal("doctorId", [String(profile.$id)]),
+      Query.equal("status", ["pending", "scheduled"]),
+    ]) };
 
     const windowStart = new Date(String(row.startAt)).getTime();
     const windowEnd = new Date(String(row.endAt)).getTime();
@@ -368,15 +374,10 @@ export async function blockDoctorAvailability(input: unknown) {
       throw new Error("DOCTOR_PROFILE_INACTIVE");
     }
 
-    const appointments = await tablesDB.listRows({
-      databaseId: DATABASE_ID!,
-      tableId: APPOINTMENT_COLLECTION_ID!,
-      queries: [
-        Query.equal("doctorId", [String(profile.$id)]),
-        Query.equal("status", ["pending", "scheduled"]),
-        Query.limit(500),
-      ],
-    });
+    const appointments = { rows: await listValidationRows(APPOINTMENT_COLLECTION_ID!, [
+      Query.equal("doctorId", [String(profile.$id)]),
+      Query.equal("status", ["pending", "scheduled"]),
+    ]) };
 
     const start = values.startAt.getTime();
     const end = values.endAt.getTime();
