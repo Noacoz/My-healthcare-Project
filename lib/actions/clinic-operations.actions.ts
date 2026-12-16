@@ -214,8 +214,9 @@ export async function getClinicDoctorWorkload() {
   const now = new Date();
   const todayKey = now.toLocaleDateString("en-CA", { timeZone: rules.timezone });
   const weekEnd = now.getTime() + 7 * 24 * 60 * 60_000;
+  const appointmentRows = appointmentResult.rows as unknown as Array<{ $id: string; doctorId?: string; schedule: string; status: string; durationMinutes?: number }>;
   const workload = doctorResult.rows.filter(doctor => doctor.isActive === true).map(doctor => {
-    const rows = appointmentResult.rows.filter(row => row.doctorId === doctor.$id);
+    const rows = appointmentRows.filter(row => row.doctorId === doctor.$id);
     const valid = rows.map(row => ({ ...row, date: new Date(String(row.schedule)) })).filter(row => Number.isFinite(row.date.getTime()));
     const active = valid.filter(row => ["pending", "scheduled"].includes(String(row.status)));
     const today = active.filter(row => row.date.toLocaleDateString("en-CA", { timeZone: rules.timezone }) === todayKey);
@@ -233,7 +234,7 @@ export async function getClinicDoctorWorkload() {
       noShow: valid.filter(row => row.status === "no_show").length,
     };
   }).sort((a,b) => b.nextSevenDays - a.nextSevenDays);
-  return parseStringify({ workload, appointmentsInSample: appointmentResult.rows.length, timezone: rules.timezone, truncated: appointmentResult.total > appointmentResult.rows.length });
+  return parseStringify({ workload, appointmentsInSample: appointmentRows.length, timezone: rules.timezone, truncated: appointmentResult.total > appointmentRows.length });
 }
 
 export async function getClinicCalendarData() {
