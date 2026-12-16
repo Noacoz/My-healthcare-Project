@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { AdminNavigation } from "@/components/admin/AdminNavigation";
+import { DashboardAnalytics } from "@/components/dashboard/DashboardAnalytics";
 import { LogoutButton } from "@/components/LogoutButton";
 import { PasskeyModal } from "@/components/PasskeyModal";
 import { getAdminPatientDirectory } from "@/lib/actions/admin.actions";
@@ -8,6 +9,7 @@ import { getRecentAppointmentList } from "@/lib/actions/appointment.actions";
 import { getAdminAuditTrail } from "@/lib/actions/audit.actions";
 import { getAdminServiceCatalog } from "@/lib/actions/catalog.actions";
 import { requireAdmin } from "@/lib/auth";
+import { appointmentStatusChartData, monthlyRecordChartData } from "@/lib/dashboard-analytics";
 
 export const dynamic = "force-dynamic";
 
@@ -35,6 +37,15 @@ export default async function AdminReportsPage() {
     status: Status;
     schedule: Date | string;
   }>;
+
+  const statusChart = appointmentStatusChartData({
+    pending: appointments.pendingCount,
+    scheduled: appointments.scheduledCount,
+    cancelled: appointments.cancelledCount,
+    completed: appointments.completedCount,
+    no_show: appointments.noShowCount,
+  });
+  const appointmentTrend = monthlyRecordChartData(rows, "schedule");
 
   const upcomingInSample = rows.filter((row) => {
     return new Date(String(row.schedule)).getTime() > Date.now() &&
@@ -100,6 +111,16 @@ export default async function AdminReportsPage() {
             <p className="mt-2 text-xs text-dark-600">Latest appointments returned</p>
           </article>
         </section>
+
+        <DashboardAnalytics
+          title="Clinic activity"
+          description="A visual summary of appointment outcomes and recent appointment volume."
+          statusData={statusChart}
+          trendTitle="Appointments by month"
+          trendData={appointmentTrend}
+          statusNote={appointments.countsAreRecentSample ? "Counts are calculated from the latest 25 appointments because full status counts are not currently available." : "Counts use Appwrite status totals across the appointment table."}
+          trendNote="Trend is calculated from the latest 25 appointment records returned by the current dashboard query; it is not a full historical series."
+        />
 
         <section className="overflow-hidden rounded-2xl border border-dark-400 bg-dark-200">
           <div className="border-b border-dark-400 px-5 py-4">
