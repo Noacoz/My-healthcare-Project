@@ -15,6 +15,8 @@ function explainActionError(error: unknown) {
   const code = error instanceof Error ? error.message : "";
   const messages: Record<string, string> = {
     DOCTOR_AVAILABILITY_NOT_CONFIGURED: "The doctor availability calendar is not provisioned yet. Ask the administrator to complete the operations schema setup.",
+    DOCTOR_PROFILE_INACTIVE: "Your doctor profile is inactive. Ask an administrator to verify your profile before changing appointments.",
+    DOCTOR_PROFILE_NOT_FOUND: "Your verified doctor profile could not be found. Ask an administrator to review the doctor registry.",
     DOCTOR_NOT_AVAILABLE: "That time is outside your published availability. Choose a time inside an available window.",
     DOCTOR_TIME_CONFLICT: "That time overlaps another active appointment. Choose a different time.",
     PATIENT_TIME_CONFLICT: "The patient already has another appointment during that time. Choose a different time.",
