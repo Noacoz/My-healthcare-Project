@@ -166,6 +166,7 @@ async function main() {
   ], [
     { key: "doctorId_status_idx", columns: ["doctorId", "status"] },
     { key: "userId_status_idx", columns: ["userId", "status"] },
+    { key: "offeredAppointmentId_idx", columns: ["offeredAppointmentId"] },
   ]);
 
   const reminders = "appointment_reminders";
