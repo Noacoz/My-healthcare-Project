@@ -214,13 +214,11 @@ export async function POST(request: Request) {
     );
   }
 
-  const gatewayToken =
-    request.headers.get("x-vercel-oidc-token") ||
-    process.env.AI_GATEWAY_API_KEY;
+  const groqApiKey = process.env.GROQ_API_KEY;
 
-  if (!gatewayToken) {
+  if (!groqApiKey) {
     return jsonResponse(
-      { error: "The AI service is not configured for this deployment yet." },
+      { error: "The AI assistant is not configured yet. Please contact the CarePulse administrator." },
       503
     );
   }
@@ -246,15 +244,15 @@ export async function POST(request: Request) {
 
   try {
     const response = await fetch(
-      "https://ai-gateway.vercel.sh/v1/chat/completions",
+      "https://api.groq.com/openai/v1/chat/completions",
       {
         method: "POST",
         headers: {
-          Authorization: "Bearer " + gatewayToken,
+          Authorization: "Bearer " + groqApiKey,
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          model: process.env.CARE_PULSE_AI_MODEL || "openai/gpt-5.4-mini",
+          model: process.env.CARE_PULSE_AI_MODEL || "openai/gpt-oss-120b",
           messages: [
             { role: "system", content: instructionsFor(identity.role, metrics) },
             ...messages,
@@ -272,18 +270,22 @@ export async function POST(request: Request) {
         status: response.status,
       });
 
-      if (response.status === 403) {
+      if (response.status === 401 || response.status === 403) {
         return jsonResponse(
-          {
-            error:
-              "CarePulse AI is not enabled for this Vercel team yet. A team owner must add a payment method to activate AI Gateway credits, or configure an approved provider credential.",
-          },
+          { error: "The AI provider rejected the server credentials. Please contact the CarePulse administrator." },
           503
         );
       }
 
+      if (response.status === 429) {
+        return jsonResponse(
+          { error: "The AI assistant is temporarily at capacity. Please wait a moment and try again." },
+          429
+        );
+      }
+
       return jsonResponse(
-        { error: "The AI assistant is temporarily unavailable. Please try again." },
+        { error: "The AI assistant could not process that request. Please try again." },
         502
       );
     }
