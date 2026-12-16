@@ -45,10 +45,10 @@ async function findOwnProfile(userId: string) {
 }
 
 export async function getMyDoctorProfile() {
-  await requireDoctor();
+  const account = await requireDoctor();
 
   try {
-    const profile = await findOwnProfile((await requireDoctor()).$id);
+    const profile = await findOwnProfile(account.$id);
     return {
       ready: true as const,
       profile: profile ? parseStringify(profile) : null,
