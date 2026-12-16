@@ -11,8 +11,8 @@ import {
   tablesDB,
 } from "@/lib/appwrite.config";
 import { requireDoctor, requirePatient } from "@/lib/auth";
-import { assertDoctorAvailability } from "@/lib/doctor-availability";
 import { assertClinicAppointmentPolicy } from "@/lib/clinic-scheduling-rules";
+import { assertDoctorAvailability } from "@/lib/doctor-availability";
 import {
   createCarePulseAuditEvent,
   createCarePulseNotification,
