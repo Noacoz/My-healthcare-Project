@@ -103,9 +103,9 @@ export function AppointmentCalendar({
       const time = new Date(item.schedule);
       if (Number.isFinite(time.getTime())) result.get(dateKeyInZone(time, timezone))?.push(item);
     }
-    for (const items of result.values()) {
+    result.forEach(items => {
       items.sort((a, b) => new Date(a.schedule).getTime() - new Date(b.schedule).getTime());
-    }
+    });
     return result;
   }, [filtered, visibleDates, timezone]);
 
