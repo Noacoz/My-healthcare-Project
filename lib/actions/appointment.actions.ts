@@ -387,7 +387,7 @@ export async function getAdminAppointmentCalendar() {
   const result = await tablesDB.listRows({
     ...tableConfig(APPOINTMENT_COLLECTION_ID),
     queries: [
-      Query.orderAsc("schedule"),
+      Query.orderDesc("schedule"),
       Query.limit(500),
       Query.select(["$id", "$createdAt", "userId", "doctorId", "schedule", "status", "primaryPhysician", "durationMinutes", "reason", "rescheduleStatus", "proposedSchedule", "rescheduleReason", "patient.$id", "patient.name"]),
     ],
