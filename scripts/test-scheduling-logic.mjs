@@ -17,7 +17,7 @@ async function loadTypeScriptModule(relativePath) {
 const { generateBookableSlots } = await loadTypeScriptModule("lib/availability-slots.ts");
 const { parseDateTimeLocalInTimeZone, formatInTimeZone } = await loadTypeScriptModule("lib/timezone.ts");
 const { isAuthorizedCronRequest } = await loadTypeScriptModule("lib/cron-auth.ts");
-const { getReminderAppointmentWindow, decideReminderClaim } = await loadTypeScriptModule("lib/reminder-scheduler-logic.ts");
+const { getReminderAppointmentWindow, decideReminderClaim, getReminderRunHealth } = await loadTypeScriptModule("lib/reminder-scheduler-logic.ts");
 
 const now = Date.parse("2026-12-16T08:00:00.000Z");
 const rules = {
@@ -202,5 +202,44 @@ assert.equal(decideReminderClaim({
   status: "sent",
   scheduledFor: "2026-12-16T07:30:00.000Z",
 }, now, 60 * 60 * 1000, 3), "terminal");
+
+
+assert.deepEqual(getReminderRunHealth({
+  queueScanFailed: false,
+  deliveryFailed: 0,
+  waitlistSweepFailed: false,
+}), {
+  success: true,
+  statusCode: 200,
+  queueScanComplete: true,
+  deliveryComplete: true,
+  waitlistSweepComplete: true,
+});
+assert.deepEqual(getReminderRunHealth({
+  queueScanFailed: false,
+  deliveryFailed: 1,
+  waitlistSweepFailed: false,
+}), {
+  success: false,
+  statusCode: 503,
+  queueScanComplete: true,
+  deliveryComplete: false,
+  waitlistSweepComplete: true,
+}, "partial reminder delivery failures must be visible to the scheduler");
+assert.deepEqual(getReminderRunHealth({
+  queueScanFailed: true,
+  deliveryFailed: 0,
+  waitlistSweepFailed: false,
+}).statusCode, 503, "an incomplete appointment queue scan must fail the scheduled invocation");
+assert.deepEqual(getReminderRunHealth({
+  queueScanFailed: false,
+  deliveryFailed: 0,
+  waitlistSweepFailed: true,
+}).statusCode, 503, "a failed waitlist expiry sweep must be visible to operations");
+assert.throws(() => getReminderRunHealth({
+  queueScanFailed: false,
+  deliveryFailed: -1,
+  waitlistSweepFailed: false,
+}), RangeError);
 
 console.log("PASS: scheduling, timezone, UTF-8 cron-auth and reminder-claim logic assertions.");
