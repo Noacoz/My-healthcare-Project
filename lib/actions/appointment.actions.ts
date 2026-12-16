@@ -7,6 +7,7 @@ import { z } from "zod";
 import { requireAdmin, requirePatient } from "@/lib/auth";
 import { assertDoctorAvailability, assertPatientAvailability } from "@/lib/doctor-availability";
 import { findActiveDoctor } from "@/lib/doctor-directory";
+import { offerWaitlistForCancelledAppointment } from "@/lib/server/waitlist";
 import {
   createCarePulseAuditEvent,
   createCarePulseNotification,
