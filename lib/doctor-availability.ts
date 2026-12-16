@@ -12,7 +12,16 @@ import { clinicDateKey, getClinicSchedulingRules } from "@/lib/clinic-scheduling
 
 const DEFAULT_APPOINTMENT_DURATION_MINUTES = 30;
 
-async function listValidationRows(tableId: string, filters: string[]) {
+type ValidationRow = {
+  $id: string;
+  status?: string;
+  schedule?: string | Date;
+  durationMinutes?: string | number;
+  startAt?: string | Date;
+  endAt?: string | Date;
+};
+
+async function listValidationRows(tableId: string, filters: string[]): Promise<ValidationRow[]> {
   const rows: Awaited<ReturnType<typeof tablesDB.listRows>>["rows"] = [];
   let total = 0;
   for (let offset = 0; offset < 5000; offset += 500) {
@@ -27,7 +36,7 @@ async function listValidationRows(tableId: string, filters: string[]) {
     if (page.rows.length < 500) break;
   }
   if (rows.length < total) throw new Error("APPOINTMENT_VALIDATION_LIMIT_EXCEEDED");
-  return rows;
+  return rows as unknown as ValidationRow[];
 }
 
 type AvailabilityWindow = {
