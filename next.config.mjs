@@ -1,4 +1,7 @@
-import { withSentryConfig } from "@sentry/nextjs";
+import { createRequire } from "node:module";
+
+const require = createRequire(import.meta.url);
+const { withSentryConfig } = require("@sentry/nextjs");
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
