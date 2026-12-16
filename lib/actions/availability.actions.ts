@@ -12,8 +12,8 @@ import {
   tablesDB,
 } from "@/lib/appwrite.config";
 import { requireAdmin, requireDoctor, requirePatient } from "@/lib/auth";
-import { findActiveDoctor } from "@/lib/doctor-directory";
 import { clinicDateKey, getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
+import { findActiveDoctor } from "@/lib/doctor-directory";
 import { createCarePulseAuditEvent } from "@/lib/server/operations";
 import { parseStringify } from "@/lib/utils";
 
@@ -60,7 +60,7 @@ async function listValidationRows(tableId: string, filters: string[]): Promise<A
     if (page.rows.length < 500) break;
   }
   if (rows.length < total) throw new Error("AVAILABILITY_VALIDATION_LIMIT_EXCEEDED");
-  return rows;
+  return rows as unknown as AvailabilityValidationRow[];
 }
 
 export async function getDoctorAvailability() {
