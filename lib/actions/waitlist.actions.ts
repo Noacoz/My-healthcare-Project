@@ -81,6 +81,10 @@ export async function joinAppointmentWaitlist(input: unknown) {
         acceptedAppointmentId: "",
       },
     });
+    await offerWaitlistForCancelledAppointment(appointmentId).catch(error => {
+      console.error("Immediate waitlist matching failed:", error instanceof Error ? error.message : "UNKNOWN");
+    });
+    const refreshedEntry = await tablesDB.getRow({ databaseId: DATABASE_ID, tableId: WAITLIST_TABLE, rowId: String(entry.$id) });
     await createCarePulseAuditEvent({
       actorUserId: account.$id,
       actorRole: "patient",
@@ -91,7 +95,7 @@ export async function joinAppointmentWaitlist(input: unknown) {
       summary: "Patient joined a doctor cancellation waitlist.",
     });
     revalidatePath("/patients/" + account.$id + "/dashboard/appointments");
-    return { success: true as const, entry: parseStringify(entry) };
+    return { success: true as const, entry: parseStringify(refreshedEntry) };
   } catch (error) {
     const appwriteError = error as { code?: number; type?: string };
     console.error("Waitlist join failed:", { code: appwriteError?.code, type: appwriteError?.type });
