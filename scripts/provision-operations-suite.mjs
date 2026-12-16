@@ -74,14 +74,25 @@ async function ensureEnumElements(tableId, key, additions) {
 }
 
 async function ensureIndex(tableId, key, type, columns) {
+  let create = false;
   try {
     const existing = await tablesDB.getIndex({ databaseId, tableId, key });
     if (existing.status === "available") {
-      if (existing.type !== type || existing.columns?.join("|") !== columns.join("|")) throw new Error("Index definition mismatch at " + tableId + "." + key);
-      return;
+      const matches = existing.type === type && existing.columns?.join("|") === columns.join("|");
+      if (matches) return;
+      const legacyReminderIndex = tableId === "appointment_reminders" &&
+        key === "appointment_recipient_offset_unique" &&
+        existing.type === "unique" &&
+        existing.columns?.join("|") === ["appointmentId", "recipientUserId", "reminderOffsetMinutes"].join("|");
+      if (!legacyReminderIndex) throw new Error("Index definition mismatch at " + tableId + "." + key);
+      await tablesDB.deleteIndex({ databaseId, tableId, key });
+      create = true;
     }
   } catch (error) {
     if (!notFound(error)) throw error;
+    create = true;
+  }
+  if (create) {
     await tablesDB.createIndex({ databaseId, tableId, key, type, columns });
   }
   for (let attempt = 0; attempt < 180; attempt += 1) {
@@ -185,7 +196,7 @@ async function main() {
     { key: "lastError", type: "text", create: columnCreators.text(reminders, "lastError", false) },
     { key: "smsStatus", type: "enum", create: columnCreators.enum(reminders, "smsStatus", ["not_requested", "sent", "failed"], false) },
   ], [
-    { key: "appointment_recipient_offset_unique", type: "unique", columns: ["appointmentId", "recipientUserId", "reminderOffsetMinutes"] },
+    { key: "appointment_recipient_offset_unique", type: "unique", columns: ["appointmentId", "recipientUserId", "reminderOffsetMinutes", "appointmentSchedule"] },
     { key: "status_scheduledFor_idx", columns: ["status", "scheduledFor"] },
   ]);
 
