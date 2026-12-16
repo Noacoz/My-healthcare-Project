@@ -258,6 +258,10 @@ export const createAppointment = async (input: CreateAppointmentParams) => {
       throw new Error("The patient already has another appointment during that time. Choose a different time.");
     }
 
+    if (error instanceof Error && error.message === "PATIENT_TIME_CONFLICT") {
+      throw new Error("The patient already has another appointment during that time. Choose another time.");
+    }
+
     if (error instanceof Error && error.message === "DOCTOR_TIME_CONFLICT") {
       throw new Error("That time conflicts with another appointment. Choose another time.");
     }
