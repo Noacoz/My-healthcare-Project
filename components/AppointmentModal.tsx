@@ -24,6 +24,7 @@ export const AppointmentModal = ({
   description,
   doctors,
   services,
+  timezone = "Africa/Nairobi",
 }: {
   appointment: Appointment;
   doctors?: Array<{ name: string; image: string; specialty?: string; department?: string }>;
@@ -31,6 +32,7 @@ export const AppointmentModal = ({
   type: "schedule" | "cancel";
   title: string;
   description: string;
+  timezone?: string;
 }) => {
   const [open, setOpen] = useState(false);
 
@@ -56,6 +58,7 @@ export const AppointmentModal = ({
           appointment={appointment}
           doctors={doctors}
           services={services}
+          timezone={timezone}
           setOpen={setOpen}
         />
       </DialogContent>
