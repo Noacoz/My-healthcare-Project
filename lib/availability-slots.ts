@@ -95,6 +95,7 @@ export function generateBookableSlots(input: {
 
   const limit = input.maxSlots ?? 200;
   const slots: BookableSlot[] = [];
+  const seenStartTimes = new Set<number>();
 
   for (const window of input.availableWindows) {
     const windowStart = new Date(String(window.startAt)).getTime();
@@ -130,7 +131,8 @@ export function generateBookableSlots(input: {
         overlaps(candidateStart, candidateEnd, appointment)
       );
 
-      if (!atCapacity && !blocked && !doctorConflict && !patientConflict) {
+      if (!atCapacity && !blocked && !doctorConflict && !patientConflict && !seenStartTimes.has(candidateStart)) {
+        seenStartTimes.add(candidateStart);
         slots.push({
           $id: window.$id + "_" + candidateStart,
           startAt: new Date(candidateStart).toISOString(),
