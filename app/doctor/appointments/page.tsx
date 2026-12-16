@@ -19,7 +19,7 @@ export default async function DoctorAppointmentsPage() {
       <main className="mx-auto max-w-5xl p-8"><h1 className="text-3xl font-bold">Appointments</h1><p role="status" className="mt-4 rounded-xl border border-amber-900 bg-amber-950/30 p-4 text-amber-100">{data.reason}</p></main>
     </DashboardShell>;
   }
-  const rows = data.appointments as Array<{
+  const rows = data.appointments as unknown as Array<{
     $id: string; schedule: string | Date; status: Status; reason: string;
     patient?: { $id: string; name: string } | string | null;
     proposedSchedule?: string | Date | null; rescheduleStatus?: string | null; rescheduleReason?: string | null;
