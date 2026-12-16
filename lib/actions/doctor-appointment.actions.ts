@@ -12,6 +12,7 @@ import {
 } from "@/lib/appwrite.config";
 import { requireDoctor, requirePatient } from "@/lib/auth";
 import { assertDoctorAvailability } from "@/lib/doctor-availability";
+import { assertClinicAppointmentPolicy } from "@/lib/clinic-scheduling-rules";
 import {
   createCarePulseAuditEvent,
   createCarePulseNotification,
@@ -97,6 +98,7 @@ export async function acceptDoctorAppointment(appointmentId: string) {
     return { success: false as const, error: "The requested appointment time must be in the future." };
   }
 
+  await assertClinicAppointmentPolicy({ doctorId: String(doctor.$id), schedule: proposed, durationMinutes: Number(existing.durationMinutes) || 30, excludeAppointmentId: appointmentId });
   await assertDoctorAvailability(String(doctor.$id), proposed, Number(existing.durationMinutes) || 30, appointmentId);
   const updated = await tablesDB.updateRow({
     ...config(),
@@ -145,6 +147,7 @@ export async function proposeDoctorAppointmentTime(input: unknown) {
     return { success: false as const, error: "Wait for the patient to respond before sending another proposal." };
   }
 
+  await assertClinicAppointmentPolicy({ doctorId: String(doctor.$id), schedule: values.data.proposedSchedule, durationMinutes: Number(existing.durationMinutes) || 30, excludeAppointmentId: values.data.appointmentId });
   await assertDoctorAvailability(
     String(doctor.$id),
     values.data.proposedSchedule,
@@ -208,6 +211,7 @@ export async function respondToDoctorAppointmentProposal(
     if (typeof existing.doctorId !== "string" || !existing.doctorId) {
       return { success: false as const, error: "The assigned doctor could not be verified." };
     }
+    await assertClinicAppointmentPolicy({ doctorId: existing.doctorId, schedule, durationMinutes: Number(existing.durationMinutes) || 30, excludeAppointmentId: appointmentId });
     await assertDoctorAvailability(existing.doctorId, schedule, Number(existing.durationMinutes) || 30, appointmentId);
     data = {
       schedule: schedule.toISOString(),
