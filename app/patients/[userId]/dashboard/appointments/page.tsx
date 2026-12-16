@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 import { PatientAppointmentNegotiation } from "@/components/patient/PatientAppointmentNegotiation";
+import { AppointmentTimeline } from "@/components/patient/AppointmentTimeline";
 import { PatientAppointmentControls } from "@/components/PatientAppointmentControls";
 import { StatusBadge } from "@/components/StatusBadge";
 import { getMyNotifications } from "@/lib/actions/notification.actions";
@@ -19,7 +20,7 @@ export default async function PatientAppointmentsPage({ params }: SearchParamPro
   const [data, notifications] = await Promise.all([getPatientPortalData(), getMyNotifications()]);
   if (!data.patient) redirect("/patients/" + account.$id + "/register");
   const rows = data.appointments as Array<{
-    $id: string; schedule: string | Date; status: Status; primaryPhysician: string; reason: string;
+    $id: string; $createdAt?: string; schedule: string | Date; status: Status; primaryPhysician: string; reason: string; cancellationReason?: string;
     cancellationReason?: string; proposedSchedule?: string | Date | null;
     rescheduleStatus?: string | null; rescheduleReason?: string | null;
   }>;
@@ -36,6 +37,7 @@ export default async function PatientAppointmentsPage({ params }: SearchParamPro
               <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start"><div><h2 className="font-semibold">Dr. {row.primaryPhysician}</h2><p className="mt-1 text-sm text-dark-700">{formatDateTime(row.schedule).dateTime}</p><p className="mt-2 text-sm">{row.reason}</p>{row.cancellationReason && <p className="mt-2 text-sm text-red-300">Cancellation reason: {row.cancellationReason}</p>}</div><StatusBadge status={row.status} /></div>
               {editable && !["doctor_proposed", "patient_requested"].includes(String(row.rescheduleStatus || "")) && <PatientAppointmentControls appointmentId={row.$id} />}
               <PatientAppointmentNegotiation appointmentId={row.$id} proposedSchedule={row.proposedSchedule} rescheduleStatus={row.rescheduleStatus} rescheduleReason={row.rescheduleReason} editable={editable} />
+              <AppointmentTimeline appointment={row} />
             </article>;
           })}
       </section>
