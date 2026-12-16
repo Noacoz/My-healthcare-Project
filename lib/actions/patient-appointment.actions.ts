@@ -17,6 +17,7 @@ import {
   createCarePulseNotification,
 } from "@/lib/server/operations";
 import { parseStringify } from "@/lib/utils";
+import { offerWaitlistForCancelledAppointment } from "@/lib/server/waitlist";
 
 const updateSchema = z.discriminatedUnion("type", [
   z.object({
@@ -173,6 +174,12 @@ export async function updatePatientAppointment(
       rowId: values.appointmentId,
       data,
     });
+
+    if (values.type === "cancel") {
+      await offerWaitlistForCancelledAppointment(values.appointmentId).catch((error: unknown) => {
+        console.error("Waitlist matching after cancellation failed:", error instanceof Error ? error.message : "UNKNOWN");
+      });
+    }
 
     const doctorUserId = await getAssignedDoctorUserId(existing.doctorId);
     const patientRowId = getPatientRowId(existing);
