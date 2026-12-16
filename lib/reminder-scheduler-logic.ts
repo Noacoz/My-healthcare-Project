@@ -60,3 +60,29 @@ export function decideReminderClaim(
 
   return "claim";
 }
+
+
+export type ReminderRunHealthInput = {
+  queueScanFailed: boolean;
+  deliveryFailed: number;
+  waitlistSweepFailed: boolean;
+};
+
+export function getReminderRunHealth(input: ReminderRunHealthInput) {
+  if (!Number.isInteger(input.deliveryFailed) || input.deliveryFailed < 0) {
+    throw new RangeError("deliveryFailed must be a non-negative integer.");
+  }
+
+  const queueScanComplete = !input.queueScanFailed;
+  const deliveryComplete = input.deliveryFailed === 0;
+  const waitlistSweepComplete = !input.waitlistSweepFailed;
+  const success = queueScanComplete && deliveryComplete && waitlistSweepComplete;
+
+  return {
+    success,
+    statusCode: success ? 200 : 503,
+    queueScanComplete,
+    deliveryComplete,
+    waitlistSweepComplete,
+  } as const;
+}
