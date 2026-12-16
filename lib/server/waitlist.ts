@@ -4,6 +4,7 @@ import { ID, Query } from "node-appwrite";
 
 import { APPOINTMENT_COLLECTION_ID, DATABASE_ID, tablesDB } from "@/lib/appwrite.config";
 import { createCarePulseNotification } from "@/lib/server/operations";
+import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 
 export async function offerWaitlistForCancelledSlot(appointmentId: string) {
   if (!DATABASE_ID || !APPOINTMENT_COLLECTION_ID || !appointmentId) return false;
@@ -20,14 +21,15 @@ export async function offerWaitlistForCancelledSlot(appointmentId: string) {
   const candidates = [...result.rows].sort((a,b) =>
     new Date(String(a.createdAt)).getTime() - new Date(String(b.createdAt)).getTime()
   );
-  const slotDate = schedule.toLocaleDateString("en-CA", { timeZone: "Africa/Nairobi" });
+  const rules = await getClinicSchedulingRules();
+  const slotDate = schedule.toLocaleDateString("en-CA", { timeZone: rules.timezone });
   const candidate = candidates.find(entry => {
     if (entry.doctorName && entry.doctorName !== appointment.primaryPhysician) return false;
     const start = new Date(String(entry.preferredStart));
     const end = new Date(String(entry.preferredEnd));
     if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime())) return false;
     if (entry.flexibility === "same_day") {
-      return start.toLocaleDateString("en-CA", { timeZone: "Africa/Nairobi" }) === slotDate;
+      return start.toLocaleDateString("en-CA", { timeZone: rules.timezone }) === slotDate;
     }
     if (entry.flexibility === "same_week") {
       const diff = Math.abs(schedule.getTime() - start.getTime());
