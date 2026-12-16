@@ -484,6 +484,9 @@ export const updateAppointment = async (input: UpdateAppointmentParams) => {
         ...(doctorAssignment.doctorId
           ? { doctorId: doctorAssignment.doctorId }
           : {}),
+        proposedSchedule: null,
+        rescheduleStatus: null,
+        rescheduleReason: "",
       };
 
       smsMessage =
@@ -496,6 +499,9 @@ export const updateAppointment = async (input: UpdateAppointmentParams) => {
       data = {
         status: "cancelled",
         cancellationReason: values.cancellationReason,
+        proposedSchedule: null,
+        rescheduleStatus: null,
+        rescheduleReason: "",
       };
 
       smsMessage =
