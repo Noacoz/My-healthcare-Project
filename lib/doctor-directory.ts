@@ -3,6 +3,7 @@ import "server-only";
 import { Query } from "node-appwrite";
 
 import { Doctors } from "@/constants";
+import { isCrossRoleAccount } from "@/lib/auth";
 import {
   DATABASE_ID,
   DOCTOR_COLLECTION_ID,
@@ -156,8 +157,8 @@ export async function findActiveDoctor(name: string) {
     }
 
     const accountHasDoctorRole =
-      account.labels.includes("doctor") &&
-      !account.labels.includes("admin") &&
+      (isCrossRoleAccount(account) ||
+        (account.labels.includes("doctor") && !account.labels.includes("admin"))) &&
       account.emailVerification === true;
 
     return {
