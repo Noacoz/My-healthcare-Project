@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
 
 type CalendarAppointment = {
   $id: string;
@@ -76,13 +76,10 @@ export function AppointmentCalendar({
   const [anchor, setAnchor] = useState(() => todayInZone(timezone));
   const [view, setView] = useState<ViewMode>("week");
   const [showCancelled, setShowCancelled] = useState(false);
-  const [lastUpdated, setLastUpdated] = useState<number | null>(null);
 
   useEffect(() => {
-    setLastUpdated(Date.now());
     const timer = window.setInterval(() => {
       router.refresh();
-      setLastUpdated(Date.now());
     }, Math.max(30000, refreshEveryMs));
     return () => window.clearInterval(timer);
   }, [router, refreshEveryMs]);
@@ -195,7 +192,7 @@ export function AppointmentCalendar({
 
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-dark-400 pt-3 text-xs text-dark-600">
         <p>{filtered.length} appointments in current data · {appointments.length - filtered.length} cancelled hidden</p>
-        <p>{lastUpdated ? "Auto-refresh active · " + new Date(lastUpdated).toLocaleTimeString() : "Starting live refresh…"}</p>
+        <p>Auto-refresh active · Next refresh within one minute</p>
       </div>
       {appointments.length === 0 && <p className="rounded-lg border border-dashed border-dark-500 p-5 text-center text-sm text-dark-700">No appointment records are available yet.</p>}
     </section>
