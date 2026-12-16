@@ -1,5 +1,3 @@
-import { timingSafeEqual } from "node:crypto";
-
 import { NextResponse } from "next/server";
 import { ID, Query } from "node-appwrite";
 
@@ -10,6 +8,7 @@ import {
   tablesDB,
 } from "@/lib/appwrite.config";
 import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
+import { isAuthorizedCronRequest } from "@/lib/cron-auth";
 import { expireWaitlistOffers } from "@/lib/server/waitlist";
 
 export const dynamic = "force-dynamic";
@@ -20,11 +19,7 @@ const FIFTEEN_MINUTES = 15 * 60 * 1000;
 const MAX_REMINDER_LATE_MS = 60 * 60 * 1000;
 
 function authorized(request: Request) {
-  const secret = process.env.CRON_SECRET;
-  const header = request.headers.get("authorization") || "";
-  const supplied = header.startsWith("Bearer ") ? header.slice(7) : "";
-  if (!secret || !supplied || secret.length !== supplied.length) return false;
-  return timingSafeEqual(Buffer.from(secret), Buffer.from(supplied));
+  return isAuthorizedCronRequest(request.headers.get("authorization"), process.env.CRON_SECRET);
 }
 
 async function createReminderIfMissing(input: {
