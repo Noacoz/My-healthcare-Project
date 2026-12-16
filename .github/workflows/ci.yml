@@ -43,6 +43,7 @@ jobs:
         run: |
           node --check scripts/provision-doctor-registry.mjs
           node --check scripts/provision-clinical-workflows.mjs
+          node --check scripts/provision-appointment-negotiation.mjs
 
       - name: Run ESLint
         run: npm run lint
