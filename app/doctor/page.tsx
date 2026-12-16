@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { DashboardShell } from "@/components/dashboard/DashboardShell";
 import { DashboardAnalytics } from "@/components/dashboard/DashboardAnalytics";
+import { DashboardShell } from "@/components/dashboard/DashboardShell";
 import { AssignedPatientClinicalContext } from "@/components/doctor/AssignedPatientClinicalContext";
 import { DoctorAvailabilityManager } from "@/components/doctor/DoctorAvailabilityManager";
 import { DoctorEncounterForms } from "@/components/doctor/DoctorEncounterForms";
@@ -15,8 +15,8 @@ import { getDoctorClinicalData } from "@/lib/actions/clinical.actions";
 import { getMyNotifications } from "@/lib/actions/notification.actions";
 import { getDoctorPortalData } from "@/lib/actions/portal.actions";
 import { requireDoctor } from "@/lib/auth";
-import { formatDateTime } from "@/lib/utils";
 import { appointmentStatusFromRows, monthlyRecordChartData } from "@/lib/dashboard-analytics";
+import { formatDateTime } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
