@@ -17,10 +17,11 @@ export default async function AdminAppointmentsPage() {
     return <PasskeyModal />;
   }
 
-  const [appointments, directory, catalog] = await Promise.all([
+  const [appointments, directory, catalog, rules] = await Promise.all([
     getRecentAppointmentList(),
     getActiveDoctorDirectory(),
     getAdminServiceCatalog().catch(() => null),
+    getClinicSchedulingRules(),
   ]);
 
   const negotiationRows = appointments.documents as unknown as Array<{
