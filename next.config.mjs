@@ -1,4 +1,6 @@
-import { withSentryConfig } from "@sentry/nextjs";
+import sentryNextjs from "@sentry/nextjs";
+
+const { withSentryConfig } = sentryNextjs;
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {

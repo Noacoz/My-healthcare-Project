@@ -1,0 +1,120 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import {
+  Activity, Building2, CalendarDays, ClipboardList, FileText, HeartPulse,
+  LayoutDashboard, Stethoscope, Users, type LucideIcon,
+} from "lucide-react";
+import type { ReactNode } from "react";
+
+import { LogoutButton } from "@/components/LogoutButton";
+
+type DashboardRole = "admin" | "doctor" | "patient";
+type NavigationItem = { href: string; label: string; icon: LucideIcon };
+
+const navigation: Record<DashboardRole, { label: string; items: NavigationItem[] }> = {
+  admin: {
+    label: "Administration",
+    items: [
+      { href: "/admin", label: "Overview", icon: LayoutDashboard },
+      { href: "/admin/patients", label: "Patients", icon: Users },
+      { href: "/admin/doctors", label: "Doctors", icon: Stethoscope },
+      { href: "/admin/services", label: "Departments & services", icon: Building2 },
+      { href: "/admin/reports", label: "Reports", icon: FileText },
+    ],
+  },
+  doctor: {
+    label: "Clinical workspace",
+    items: [
+      { href: "/doctor", label: "Overview", icon: LayoutDashboard },
+      { href: "/doctor#appointments", label: "Appointments", icon: CalendarDays },
+      { href: "/doctor#availability", label: "Availability", icon: Activity },
+      { href: "/doctor#clinical-workspace", label: "Clinical workspace", icon: ClipboardList },
+    ],
+  },
+  patient: {
+    label: "Patient portal",
+    items: [
+      { href: "#overview", label: "Overview", icon: LayoutDashboard },
+      { href: "#appointments", label: "Appointments", icon: CalendarDays },
+      { href: "#profile", label: "My profile", icon: HeartPulse },
+    ],
+  },
+};
+
+function SidebarLinks({ items, pathname, role }: {
+  items: NavigationItem[]; pathname: string; role: DashboardRole;
+}) {
+  return (
+    <nav aria-label={navigation[role].label} className="cp-nav-list">
+      {items.map((item) => {
+        const targetPath = item.href.split("#")[0];
+        const active = role === "patient"
+          ? item.href === "#overview"
+          : role === "doctor"
+            ? item.href === "/doctor" && pathname === "/doctor"
+            : pathname === targetPath;
+        const Icon = item.icon;
+        return (
+          <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined}
+            className={active ? "cp-nav-link cp-nav-link-active" : "cp-nav-link"}>
+            <Icon aria-hidden="true" size={18} strokeWidth={1.8} />
+            <span>{item.label}</span>
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
+export function DashboardShell({ role, children }: {
+  role: DashboardRole; children: ReactNode;
+}) {
+  const pathname = usePathname();
+  const config = navigation[role];
+
+  return (
+    <div className="cp-dashboard">
+      <aside className="cp-sidebar">
+        <Link href="/" className="cp-brand" aria-label="CarePulse home">
+          <span className="cp-brand-mark"><HeartPulse size={22} strokeWidth={2.2} /></span>
+          <span>Care<span>Pulse</span></span>
+        </Link>
+        <div className="cp-sidebar-caption">{config.label}</div>
+        <SidebarLinks items={config.items} pathname={pathname} role={role} />
+        <div className="cp-sidebar-footer">
+          <div className="cp-sidebar-footer-icon"><Activity size={18} /></div>
+          <div><p>CarePulse workspace</p><span>Secure clinical operations</span></div>
+        </div>
+      </aside>
+
+      <div className="cp-dashboard-main">
+        <header className="cp-topbar">
+          <div className="cp-topbar-leading">
+            <details className="cp-mobile-menu">
+              <summary aria-label="Open dashboard navigation">
+                <span className="cp-menu-lines" aria-hidden="true"><i /><i /><i /></span>
+                <span>Menu</span>
+              </summary>
+              <div className="cp-mobile-panel">
+                <SidebarLinks items={config.items} pathname={pathname} role={role} />
+              </div>
+            </details>
+            <div>
+              <p className="cp-topbar-eyebrow">CarePulse / {config.label}</p>
+              <p className="cp-topbar-title">
+                {role === "admin" ? "Clinic overview" : role === "doctor" ? "Doctor dashboard" : "Your health"}
+              </p>
+            </div>
+          </div>
+          <div className="cp-topbar-actions">
+            <span className="cp-secure-label"><span /> Secure workspace</span>
+            <LogoutButton />
+          </div>
+        </header>
+        <div className="cp-dashboard-content">{children}</div>
+      </div>
+    </div>
+  );
+}

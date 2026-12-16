@@ -133,7 +133,7 @@ export function DoctorAvailabilityManager({
   };
 
   return (
-    <section className="space-y-5 rounded-2xl border border-dark-400 bg-dark-200 p-5 md:p-6">
+    <section id="availability" className="space-y-5 rounded-2xl border border-dark-400 bg-dark-200 p-5 md:p-6">
       <div>
         <h2 className="text-xl font-semibold">Availability</h2>
         <p className="mt-1 text-sm leading-6 text-dark-700">
