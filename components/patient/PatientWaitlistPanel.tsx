@@ -3,12 +3,12 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { clinicLocalInputToDate } from "@/lib/timezone";
 import {
   cancelAppointmentWaitlist,
   joinAppointmentWaitlist,
   respondToWaitlistOffer,
 } from "@/lib/actions/clinic-operations.actions";
+import { clinicLocalInputToDate } from "@/lib/timezone";
 
 type WaitlistEntry = {
   $id: string; status: string; doctorName?: string; preferredStart: string;
