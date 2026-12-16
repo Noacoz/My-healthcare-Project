@@ -117,13 +117,7 @@ async function ensureColumn(tableId, key, expectedType, create) {
 
 async function ensureIndex(tableId, key, type, columns) {
   try {
-    const existing = await tablesDB.getIndex({ databaseId, tableId, key });
-    if (existing.status === "available") return;
-    if (existing.status === "failed") {
-      throw new Error(
-        "Existing index is failed: " + tableId + "." + key + " " + existing.error
-      );
-    }
+    await tablesDB.getIndex({ databaseId, tableId, key });
   } catch (error) {
     if (!isNotFound(error)) throw error;
 
@@ -142,7 +136,24 @@ async function ensureIndex(tableId, key, type, columns) {
     try {
       const index = await tablesDB.getIndex({ databaseId, tableId, key });
 
-      if (index.status === "available") return;
+      if (index.status === "available") {
+        const actualColumns = Array.isArray(index.columns) ? index.columns : [];
+        const columnsMatch =
+          actualColumns.length === columns.length &&
+          columns.every((column, position) => actualColumns[position] === column);
+
+        if (index.type !== type || !columnsMatch) {
+          throw new Error(
+            "Index definition mismatch at " + tableId + "." + key +
+            ": expected " + type + " on [" + columns.join(", ") +
+            "], found " + String(index.type) + " on [" +
+            actualColumns.join(", ") + "]."
+          );
+        }
+
+        return;
+      }
+
       if (index.status === "failed") {
         throw new Error(
           "Index creation failed: " + tableId + "." + key + " " + index.error
