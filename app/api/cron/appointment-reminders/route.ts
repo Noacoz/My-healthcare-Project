@@ -17,6 +17,7 @@ export const maxDuration = 60;
 
 const REMINDERS_TABLE = "appointment_reminders";
 const FIFTEEN_MINUTES = 15 * 60 * 1000;
+const MAX_REMINDER_LATE_MS = 60 * 60 * 1000;
 
 function authorized(request: Request) {
   const secret = process.env.CRON_SECRET;
@@ -122,7 +123,7 @@ async function runReminders() {
         for (const offset of offsets) {
           const reminderAt = schedule.getTime() - offset * 60 * 1000;
           if (reminderAt > now.getTime() + FIFTEEN_MINUTES) continue;
-          if (reminderAt < now.getTime() - FIFTEEN_MINUTES) continue;
+          if (reminderAt < now.getTime() - MAX_REMINDER_LATE_MS) continue;
           try {
             if (await createReminderIfMissing({
               appointmentId: String(appointment.$id),
@@ -155,7 +156,7 @@ async function runReminders() {
   let skipped = 0;
   for (const reminder of due.rows) {
     const scheduledFor = new Date(String(reminder.scheduledFor)).getTime();
-    if (!Number.isFinite(scheduledFor) || now.getTime() - scheduledFor > 60 * 60 * 1000) {
+    if (!Number.isFinite(scheduledFor) || now.getTime() - scheduledFor > MAX_REMINDER_LATE_MS) {
       await tablesDB.updateRow({ databaseId: DATABASE_ID, tableId: REMINDERS_TABLE, rowId: reminder.$id, data: { status: "skipped", lockedUntil: null, lastError: "Reminder delivery window has passed." } });
       skipped += 1;
       continue;
