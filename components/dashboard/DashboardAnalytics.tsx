@@ -1,6 +1,4 @@
-"use client";
-
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 export type DashboardChartDatum = {
   label: string;
@@ -93,7 +91,7 @@ function TrendBars({ data }: { data: DashboardChartDatum[] }) {
 function ChartPanel({ title, note, children }: {
   title: string;
   note?: string;
-  children: React.ReactNode;
+  children: ReactNode;
 }) {
   return (
     <article className="min-w-0 rounded-2xl border border-dark-400 bg-dark-200 p-5 md:p-6">
