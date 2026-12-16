@@ -52,7 +52,7 @@ export default async function DoctorWorkloadPage() {
           {weekdays.map(({ day, count }) => <article key={day.toISOString()} className="rounded-xl border border-dark-400 bg-dark-300 p-3"><p className="text-xs text-dark-700">{day.toLocaleDateString(undefined, { weekday: "short" })}</p><p className="mt-2 text-2xl font-semibold">{count}</p><p className="text-xs text-dark-600">{day.toLocaleDateString(undefined, { day: "numeric", month: "short" })}</p></article>)}
         </div>
       </section>
-      <p className="text-xs leading-5 text-dark-600">Data scope: latest {appointments.length} appointments returned for your verified doctor profile (maximum 100). Duration uses the appointment's stored duration or a 30-minute fallback. This is an operational snapshot, not a measure of clinical complexity or a complete historical productivity score.</p>
+      <p className="text-xs leading-5 text-dark-600">Data scope: latest {appointments.length} appointments returned for your verified doctor profile (maximum 100). Duration uses the appointment&apos;s stored duration or a 30-minute fallback. This is an operational snapshot, not a measure of clinical complexity or a complete historical productivity score.</p>
     </main>
   </DashboardShell>;
 }
