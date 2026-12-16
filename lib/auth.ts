@@ -3,6 +3,15 @@ import { Account, Client } from "node-appwrite";
 
 import { ENDPOINT, PROJECT_ID } from "@/lib/appwrite.config";
 
+const CROSS_ROLE_EMAIL = process.env.CARE_PULSE_CROSS_ROLE_EMAIL?.trim().toLowerCase();
+
+export function isCrossRoleAccount(user: { email?: string | null }) {
+  return Boolean(
+    CROSS_ROLE_EMAIL &&
+      user.email?.trim().toLowerCase() === CROSS_ROLE_EMAIL
+  );
+}
+
 export const SESSION_COOKIE = "cp-session";
 export const PATIENT_SESSION_COOKIE = "cp-patient-session";
 export const DOCTOR_SESSION_COOKIE = "cp-doctor-session";
@@ -31,7 +40,10 @@ export async function requireUser() {
 export async function requirePatient() {
   const user = await getAccountFromCookie(PATIENT_SESSION_COOKIE);
 
-  if (user.labels.includes("admin") || user.labels.includes("doctor")) {
+  if (
+    !isCrossRoleAccount(user) &&
+    (user.labels.includes("admin") || user.labels.includes("doctor"))
+  ) {
     throw new Error("FORBIDDEN");
   }
 
@@ -41,7 +53,10 @@ export async function requirePatient() {
 export async function requireDoctor() {
   const user = await getAccountFromCookie(DOCTOR_SESSION_COOKIE);
 
-  if (!user.labels.includes("doctor") || user.labels.includes("admin")) {
+  if (
+    !isCrossRoleAccount(user) &&
+    (!user.labels.includes("doctor") || user.labels.includes("admin"))
+  ) {
     throw new Error("FORBIDDEN");
   }
 
@@ -51,7 +66,10 @@ export async function requireDoctor() {
 export async function requireAdmin() {
   const user = await requireUser();
 
-  if (!user.labels.includes("admin") || user.labels.includes("doctor")) {
+  if (
+    !isCrossRoleAccount(user) &&
+    (!user.labels.includes("admin") || user.labels.includes("doctor"))
+  ) {
     throw new Error("FORBIDDEN");
   }
 
