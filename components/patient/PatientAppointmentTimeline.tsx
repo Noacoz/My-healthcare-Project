@@ -2,6 +2,8 @@
 
 import { useMemo, useState } from "react";
 
+import { formatInTimeZone } from "@/lib/timezone";
+
 type TimelineItem = {
   $id: string;
   schedule: string | Date;
@@ -16,9 +18,8 @@ type TimelineItem = {
 
 type Filter = "all" | "upcoming" | "past" | "needs_action";
 
-function formatDate(value: string | Date) {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "Date unavailable" : date.toLocaleString([], {
+function formatDate(value: string | Date, timezone: string) {
+  return formatInTimeZone(value, timezone, {
     weekday: "short", month: "short", day: "numeric", year: "numeric",
     hour: "numeric", minute: "2-digit",
   });
@@ -28,7 +29,7 @@ function label(status: string) {
   return status.replaceAll("_", " ").replace(/\b\w/g, character => character.toUpperCase());
 }
 
-export function PatientAppointmentTimeline({ appointments, referenceTime }: { appointments: TimelineItem[]; referenceTime: number }) {
+export function PatientAppointmentTimeline({ appointments, referenceTime, timezone }: { appointments: TimelineItem[]; referenceTime: number; timezone: string }) {
   const [filter, setFilter] = useState<Filter>("all");
   const [expanded, setExpanded] = useState<string | null>(null);
   const now = referenceTime;
@@ -61,9 +62,9 @@ export function PatientAppointmentTimeline({ appointments, referenceTime }: { ap
           {rows.map(item => <li key={item.$id} className="relative">
             <span aria-hidden="true" className={"absolute -left-[26px] top-2 h-3 w-3 rounded-full border-2 " + (item.status === "scheduled" ? "border-green-400 bg-green-900" : item.status === "cancelled" ? "border-red-400 bg-red-950" : "border-amber-300 bg-amber-950")} />
             <article className="rounded-xl border border-dark-400 bg-dark-300 p-4">
-              <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="text-xs text-dark-600">{formatDate(item.schedule)}</p><h3 className="mt-1 font-semibold">Dr. {item.primaryPhysician}</h3></div><span className="rounded-full border border-dark-500 px-2.5 py-1 text-[11px]">{label(item.status)}</span></div>
+              <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="text-xs text-dark-600">{formatDate(item.schedule, timezone)}</p><h3 className="mt-1 font-semibold">Dr. {item.primaryPhysician}</h3></div><span className="rounded-full border border-dark-500 px-2.5 py-1 text-[11px]">{label(item.status)}</span></div>
               <p className="mt-2 text-sm text-dark-700">{item.reason}</p>
-              {item.rescheduleStatus && item.proposedSchedule && <div className="mt-3 rounded-lg border border-amber-800/70 bg-amber-950/20 p-3"><p className="text-xs font-semibold text-amber-200">{item.rescheduleStatus === "doctor_proposed" ? "Doctor proposed a new time" : "You requested a new time"}</p><p className="mt-1 text-sm">{formatDate(item.proposedSchedule)}</p>{item.rescheduleReason && <p className="mt-1 text-xs text-dark-600">{item.rescheduleReason}</p>}</div>}
+              {item.rescheduleStatus && item.proposedSchedule && <div className="mt-3 rounded-lg border border-amber-800/70 bg-amber-950/20 p-3"><p className="text-xs font-semibold text-amber-200">{item.rescheduleStatus === "doctor_proposed" ? "Doctor proposed a new time" : "You requested a new time"}</p><p className="mt-1 text-sm">{formatDate(item.proposedSchedule, timezone)}</p>{item.rescheduleReason && <p className="mt-1 text-xs text-dark-600">{item.rescheduleReason}</p>}</div>}
               {item.cancellationReason && <p className="mt-2 text-xs text-red-300">Cancellation reason: {item.cancellationReason}</p>}
               <button type="button" onClick={() => setExpanded(expanded === item.$id ? null : item.$id)} aria-expanded={expanded === item.$id} className="mt-3 text-xs font-semibold text-green-300 hover:text-green-200">{expanded === item.$id ? "Hide details" : "View details"}</button>
               {expanded === item.$id && <dl className="mt-3 grid gap-2 border-t border-dark-400 pt-3 text-xs sm:grid-cols-2"><div><dt className="text-dark-600">Appointment reference</dt><dd className="mt-1 break-all font-mono">{item.$id}</dd></div><div><dt className="text-dark-600">Current status</dt><dd className="mt-1">{label(item.status)}</dd></div></dl>}
