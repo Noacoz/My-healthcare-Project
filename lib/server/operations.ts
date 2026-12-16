@@ -64,7 +64,7 @@ export async function createCarePulseNotification(input: NotificationInput): Pro
     await tablesDB.createRow({
       databaseId: DATABASE_ID,
       tableId: NOTIFICATION_COLLECTION_ID,
-      rowId: ID.unique(),
+      rowId: input.notificationId || ID.unique(),
       data: {
         ...input,
         isRead: false,
