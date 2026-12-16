@@ -245,7 +245,7 @@ export default async function PatientDashboard({
                           )}
                         </div>
                       </div>
-                      {editable && <PatientAppointmentControls appointmentId={appointment.$id} />}
+                      {editable && !["doctor_proposed", "patient_requested"].includes(String(appointment.rescheduleStatus || "")) && <PatientAppointmentControls appointmentId={appointment.$id} />}
                       <PatientAppointmentNegotiation
                         appointmentId={appointment.$id}
                         proposedSchedule={appointment.proposedSchedule}
