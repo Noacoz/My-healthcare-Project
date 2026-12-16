@@ -211,7 +211,7 @@ export async function updatePatientAppointment(
             resourceId: String(updated.$id),
           })]
         : []),
-      ...(values.type === "cancel" ? [offerWaitlistForCancelledSlot(String(updated.$id))] : []),
+      ...(values.type === "cancel" ? [offerWaitlistForCancelledSlot(String(updated.$id)).catch(() => false)] : []),
       createCarePulseAuditEvent({
         actorUserId: account.$id,
         actorRole: "patient",
