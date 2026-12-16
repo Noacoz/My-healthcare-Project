@@ -1,9 +1,9 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { Query } from "node-appwrite";
+
 import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import { offerWaitlistForCancelledSlot } from "@/lib/server/waitlist";
-
 import {
   APPOINTMENT_COLLECTION_ID,
   DATABASE_ID,
@@ -16,8 +16,8 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const OFFSETS = [
-  { minutes: 1440, graceMinutes: 240, label: "24-hour" },
-  { minutes: 120, graceMinutes: 60, label: "2-hour" },
+  { minutes: 1440, graceMinutes: 240 },
+  { minutes: 120, graceMinutes: 180 },
 ];
 
 function authorised(request: Request) {
