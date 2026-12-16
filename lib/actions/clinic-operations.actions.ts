@@ -291,7 +291,7 @@ export async function getAdminAppointmentWaitlist() {
     queries: [
       Query.orderAsc("createdAt"),
       Query.limit(200),
-      Query.select(["$id", "patientUserId", "doctorName", "preferredStart", "preferredEnd", "flexibility", "status", "offeredStart", "offerExpiresAt", "reason", "createdAt"]),
+      Query.select(["$id", "doctorName", "preferredStart", "preferredEnd", "flexibility", "status", "offeredStart", "offerExpiresAt", "reason", "createdAt"]),
     ],
   });
   return parseStringify(result.rows);
