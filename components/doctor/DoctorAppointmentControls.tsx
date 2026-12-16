@@ -7,6 +7,7 @@ import {
   acceptDoctorAppointment,
   proposeDoctorAppointmentTime,
 } from "@/lib/actions/doctor-appointment.actions";
+import { parseDateTimeLocalInTimeZone } from "@/lib/timezone";
 
 function explainActionError(error: unknown) {
   const code = error instanceof Error ? error.message : "";
@@ -27,10 +28,12 @@ export function DoctorAppointmentControls({
   appointmentId,
   status,
   rescheduleStatus,
+  timezone,
 }: {
   appointmentId: string;
   status: string;
   rescheduleStatus?: string | null;
+  timezone: string;
 }) {
   const router = useRouter();
   const [dateTime, setDateTime] = useState("");
@@ -55,11 +58,9 @@ export function DoctorAppointmentControls({
     event.preventDefault();
     setBusy(true); setError(""); setMessage("");
     try {
-      const result = await proposeDoctorAppointmentTime({
-        appointmentId,
-        proposedSchedule: new Date(dateTime),
-        reason,
-      });
+      const proposedSchedule = parseDateTimeLocalInTimeZone(dateTime, timezone);
+      if (!proposedSchedule) { setError("Enter a valid time in the clinic timezone."); return; }
+      const result = await proposeDoctorAppointmentTime({ appointmentId, proposedSchedule, reason });
       if (!result.success) { setError(result.error); return; }
       setDateTime(""); setReason("");
       setMessage("Alternative time sent to the patient. The original booking remains unchanged until the patient responds.");
