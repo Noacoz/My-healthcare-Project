@@ -1,10 +1,10 @@
 import "server-only";
 
-import { ID, Query } from "node-appwrite";
+import { Query } from "node-appwrite";
 
 import { APPOINTMENT_COLLECTION_ID, DATABASE_ID, tablesDB } from "@/lib/appwrite.config";
-import { createCarePulseNotification } from "@/lib/server/operations";
 import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
+import { createCarePulseNotification } from "@/lib/server/operations";
 
 export async function offerWaitlistForCancelledSlot(appointmentId: string) {
   if (!DATABASE_ID || !APPOINTMENT_COLLECTION_ID || !appointmentId) return false;
