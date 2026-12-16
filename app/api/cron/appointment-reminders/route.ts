@@ -167,30 +167,46 @@ async function runReminders() {
       const message = reminder.recipientRole === "doctor"
         ? "You have a patient appointment coming up. Open CarePulse to review your schedule."
         : "Your CarePulse appointment is coming up. Open your patient portal to review the date and time.";
-      const notificationSent = await createCarePulseNotification({
-        recipientUserId: String(reminder.recipientUserId),
-        recipientRole: reminder.recipientRole as "patient" | "doctor",
-        type: "appointment_reminder",
-        title: offsetLabel + " appointment reminder",
-        message,
-        resourceType: "appointment",
-        resourceId: String(reminder.appointmentId),
-      });
+      let notificationSent = false;
+      try {
+        await tablesDB.createRow({
+          databaseId: DATABASE_ID,
+          tableId: "notifications",
+          rowId: String(reminder.$id),
+          data: {
+            recipientUserId: String(reminder.recipientUserId),
+            recipientRole: reminder.recipientRole,
+            type: "appointment_reminder",
+            title: offsetLabel + " appointment reminder",
+            message,
+            resourceType: "appointment",
+            resourceId: String(reminder.appointmentId),
+            isRead: false,
+          },
+        });
+        notificationSent = true;
+      } catch (error) {
+        const appwriteError = error as { code?: number };
+        if (appwriteError?.code === 409) notificationSent = true;
+        else throw error;
+      }
 
       let smsStatus: "not_requested" | "sent" | "failed" = "not_requested";
-      if (process.env.CARE_PULSE_SMS_REMINDERS_ENABLED === "true") {
+      if (process.env.CARE_PULSE_SMS_REMINDERS_ENABLED === "true" && reminder.smsStatus !== "sent") {
         try {
           await messaging.createSms({
-            messageId: ID.unique(),
+            messageId: String(reminder.$id),
             content: "CarePulse reminder: You have an appointment soon. Please sign in to review your appointment details.",
             users: [String(reminder.recipientUserId)],
           });
           smsStatus = "sent";
         } catch (error) {
-          smsStatus = "failed";
           const appwriteError = error as { code?: number; type?: string };
-          console.error("Appointment reminder SMS failed:", { code: appwriteError?.code, type: appwriteError?.type });
+          smsStatus = appwriteError?.code === 409 ? "sent" : "failed";
+          if (smsStatus === "failed") console.error("Appointment reminder SMS failed:", { code: appwriteError?.code, type: appwriteError?.type });
         }
+      } else if (reminder.smsStatus === "sent") {
+        smsStatus = "sent";
       }
 
       if (!notificationSent && smsStatus !== "sent") throw new Error("NO_DELIVERY_CHANNEL_SUCCEEDED");
