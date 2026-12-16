@@ -50,16 +50,12 @@ export async function getActiveDoctorDirectory(): Promise<DoctorDirectoryResult>
 
     const doctors = result.rows
       .filter((row) => row.isActive === true && typeof row.name === "string")
-      .map((row) => {
-        const legacy = Doctors.find((doctor) => doctor.name === row.name);
-
-        return {
-          name: String(row.name),
-          image: legacy?.image || "/assets/images/dr-green.png",
-          specialty: typeof row.specialty === "string" ? row.specialty : "",
-          department: typeof row.department === "string" ? row.department : "",
-        };
-      })
+      .map((row) => ({
+        name: String(row.name),
+        image: "/assets/images/dr-green.png",
+        specialty: typeof row.specialty === "string" ? row.specialty : "",
+        department: typeof row.department === "string" ? row.department : "",
+      }))
       .sort((left, right) => left.name.localeCompare(right.name));
 
     return {
