@@ -35,6 +35,7 @@ function getNavigation(role: DashboardRole, patientUserId?: string) {
         { href: "/doctor", label: "Overview", icon: LayoutDashboard },
         { href: "/doctor/appointments", label: "Appointments", icon: CalendarDays },
         { href: "/doctor/calendar", label: "Calendar", icon: CalendarDays },
+        { href: "/doctor/workload", label: "Workload", icon: Activity },
         { href: "/doctor/availability", label: "Availability", icon: Activity },
         { href: "/doctor/profile", label: "My profile", icon: UserRound },
       ],
