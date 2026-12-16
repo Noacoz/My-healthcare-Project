@@ -5,7 +5,7 @@ import { ID, Query } from "node-appwrite";
 import { z } from "zod";
 
 import { requireAdmin, requirePatient } from "@/lib/auth";
-import { assertDoctorAvailability } from "@/lib/doctor-availability";
+import { assertDoctorAvailability, assertPatientAvailability } from "@/lib/doctor-availability";
 import { findActiveDoctor } from "@/lib/doctor-directory";
 import {
   createCarePulseAuditEvent,
@@ -183,6 +183,7 @@ export const createAppointment = async (input: CreateAppointmentParams) => {
         service.durationMinutes
       );
     }
+    await assertPatientAvailability(account.$id, values.schedule, service.durationMinutes);
 
     const data = {
       userId: account.$id,
@@ -250,6 +251,10 @@ export const createAppointment = async (input: CreateAppointmentParams) => {
 
     if (error instanceof Error && error.message === "DOCTOR_NOT_AVAILABLE") {
       throw new Error("The selected time is outside the doctor's published availability.");
+    }
+
+    if (error instanceof Error && error.message === "PATIENT_TIME_CONFLICT") {
+      throw new Error("The patient already has another appointment during that time. Choose a different time.");
     }
 
     if (error instanceof Error && error.message === "DOCTOR_TIME_CONFLICT") {
@@ -443,6 +448,7 @@ export const updateAppointment = async (input: UpdateAppointmentParams) => {
         service.durationMinutes,
         input.appointmentId
       );
+      await assertPatientAvailability(String(existing.userId), values.schedule, service.durationMinutes, input.appointmentId);
 
       if (!availability.registryAvailable) {
         throw new Error("DOCTOR_AVAILABILITY_NOT_CONFIGURED");
