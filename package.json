@@ -14,7 +14,7 @@
     "appwrite:provision-clinical": "node --env-file=.env.local scripts/provision-clinical-workflows.mjs",
     "appwrite:provision-appointment-negotiation": "node --env-file=.env.local scripts/provision-appointment-negotiation.mjs",
     "appwrite:provision-operations": "node --env-file=.env.local scripts/provision-operations-suite.mjs",
-    "test:unit": "node scripts/test-scheduling-logic.mjs"
+    "test:unit": "node scripts/test-scheduling-logic.mjs && node --test scheduler/cloudflare/test/worker.test.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.4.0",
