@@ -54,7 +54,8 @@ Make sure you have the following installed on your machine:
 **Cloning the Repository**
 
 ```bash
-https://github.com/Noacoz/My-healthcare-Project.git
+git clone https://github.com/Noacoz/My-healthcare-Project.git
+cd My-healthcare-Project
 ```
 
 **Installation**
@@ -70,19 +71,24 @@ npm install
 Create a new file named `.env.local` in the root of your project and add the following content:
 
 ```env
-#APPWRITE
+# Appwrite — server-side credentials must remain private.
 NEXT_PUBLIC_ENDPOINT=https://cloud.appwrite.io/v1
 PROJECT_ID=
 API_KEY=
-DATABASE_ID=
-PATIENT_COLLECTION_ID=
-APPOINTMENT_COLLECTION_ID=
-NEXT_PUBLIC_BUCKET_ID=
-
-NEXT_PUBLIC_ADMIN_PASSKEY=111111
+DATABASE_ID=carepulse
+PATIENT_COLLECTION_ID=patients
+DOCTOR_COLLECTION_ID=doctors
+APPOINTMENT_COLLECTION_ID=appointments
+NEXT_PUBLIC_BUCKET_ID=patient-documents
 ```
 
-Replace the placeholder values with your actual Appwrite credentials. You can obtain these credentials by signing up on the [Appwrite website](https://appwrite.io/).
+Create the Appwrite project and resources for your own environment, then replace these example IDs with the IDs from that project. The endpoint may differ by your Appwrite region.
+
+**Security requirements**
+- Keep `API_KEY` server-side. Never rename it with a `NEXT_PUBLIC_` prefix, expose it in client code, or commit it to Git.
+- Keep `.env.local` out of version control. Use your deployment platform's encrypted environment-variable settings for hosted environments.
+- The current admin, doctor and patient authentication uses Appwrite sessions and account labels. Do not configure or rely on the old `NEXT_PUBLIC_ADMIN_PASSKEY` example; a value prefixed with `NEXT_PUBLIC_` is exposed to browser bundles and is not a secret.
+- Use separate Appwrite projects for development and production. Do not point local experiments or preview deployments at production patient data.
 
 **Running the Project**
 
