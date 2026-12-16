@@ -21,7 +21,6 @@ export default async function DoctorWorkloadPage() {
   }>;
   const now = new Date();
   const todayStart = new Date(now); todayStart.setHours(0, 0, 0, 0);
-  const tomorrow = new Date(todayStart); tomorrow.setDate(tomorrow.getDate() + 1);
   const weekEnd = new Date(todayStart); weekEnd.setDate(weekEnd.getDate() + 7);
   const valid = appointments.map(row => ({ ...row, at: new Date(String(row.schedule)) }))
     .filter(row => Number.isFinite(row.at.getTime()));
