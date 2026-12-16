@@ -1,15 +1,16 @@
 "use server";
 
+import { createHash } from "node:crypto";
+
 import { revalidatePath } from "next/cache";
 import { ID, Query } from "node-appwrite";
-import { createHash } from "node:crypto";
 import { z } from "zod";
 
 import { APPOINTMENT_COLLECTION_ID, DATABASE_ID, DOCTOR_COLLECTION_ID, PATIENT_COLLECTION_ID, tablesDB } from "@/lib/appwrite.config";
 import { requireAdmin, requirePatient } from "@/lib/auth";
 import { assertClinicAppointmentPolicy } from "@/lib/clinic-scheduling-rules";
 import { assertDoctorAvailability } from "@/lib/doctor-availability";
-import { DEFAULT_CLINIC_RULES, getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
+import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import { createCarePulseAuditEvent, createCarePulseNotification } from "@/lib/server/operations";
 import { offerWaitlistForCancelledSlot } from "@/lib/server/waitlist";
 import { parseStringify } from "@/lib/utils";
