@@ -1,0 +1,165 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+import ts from "typescript";
+
+async function loadTypeScriptModule(relativePath) {
+  const source = await readFile(new URL("../" + relativePath, import.meta.url), "utf8");
+  const compiled = ts.transpileModule(source, {
+    compilerOptions: {
+      target: ts.ScriptTarget.ES2022,
+      module: ts.ModuleKind.ESNext,
+    },
+  });
+  return import("data:text/javascript;base64," + Buffer.from(compiled.outputText).toString("base64"));
+}
+
+const { generateBookableSlots } = await loadTypeScriptModule("lib/availability-slots.ts");
+const { parseDateTimeLocalInTimeZone, formatInTimeZone } = await loadTypeScriptModule("lib/timezone.ts");
+const { isAuthorizedCronRequest } = await loadTypeScriptModule("lib/cron-auth.ts");
+
+const now = Date.parse("2026-12-16T08:00:00.000Z");
+const rules = {
+  timezone: "Africa/Nairobi",
+  minNoticeMinutes: 0,
+  maxAdvanceDays: 365,
+  slotIntervalMinutes: 30,
+  bufferMinutes: 0,
+  maxDailyAppointments: 0,
+};
+const window = {
+  $id: "window-1",
+  startAt: "2026-12-16T09:00:00.000Z",
+  endAt: "2026-12-16T12:00:00.000Z",
+};
+const base = {
+  availableWindows: [window],
+  unavailableWindows: [],
+  doctorAppointments: [],
+  patientAppointments: [],
+  timezone: "Africa/Nairobi",
+  durationMinutes: 30,
+  rules,
+  now,
+};
+
+let result = generateBookableSlots(base);
+assert.equal(result.slots.length, 6);
+assert.equal(result.slots[0].startAt, "2026-12-16T09:00:00.000Z");
+assert.equal(result.slots[0].endAt, "2026-12-16T09:30:00.000Z");
+
+result = generateBookableSlots({
+  ...base,
+  doctorAppointments: [{ schedule: "2026-12-16T09:30:00.000Z", durationMinutes: 30 }],
+});
+assert.equal(result.slots.length, 5, "doctor overlap removes the conflicting slot");
+
+result = generateBookableSlots({
+  ...base,
+  patientAppointments: [{ schedule: "2026-12-16T10:00:00.000Z", durationMinutes: 30 }],
+});
+assert.equal(result.slots.length, 5, "patient overlap removes the conflicting slot");
+
+result = generateBookableSlots({
+  ...base,
+  unavailableWindows: [{
+    $id: "block",
+    startAt: "2026-12-16T10:30:00.000Z",
+    endAt: "2026-12-16T11:00:00.000Z",
+  }],
+});
+assert.equal(result.slots.length, 5, "unavailable windows block candidate slots");
+
+result = generateBookableSlots({
+  ...base,
+  rules: { ...rules, bufferMinutes: 15 },
+  doctorAppointments: [{ schedule: "2026-12-16T09:30:00.000Z", durationMinutes: 30 }],
+});
+assert.equal(result.slots.some(slot => slot.startAt === "2026-12-16T09:00:00.000Z"), false);
+assert.equal(result.slots.some(slot => slot.startAt === "2026-12-16T10:00:00.000Z"), false);
+
+result = generateBookableSlots({
+  ...base,
+  rules: { ...rules, maxDailyAppointments: 1 },
+  doctorAppointments: [{ schedule: "2026-12-16T08:00:00.000Z", durationMinutes: 30 }],
+});
+assert.equal(result.slots.length, 0, "daily cap blocks further slots");
+
+result = generateBookableSlots({
+  ...base,
+  rules: { ...rules, minNoticeMinutes: 90 },
+});
+assert.equal(result.slots[0].startAt, "2026-12-16T09:30:00.000Z");
+
+result = generateBookableSlots({ ...base, maxSlots: 2 });
+assert.deepEqual(
+  result.slots.map(slot => slot.startAt),
+  ["2026-12-16T09:00:00.000Z", "2026-12-16T09:30:00.000Z"],
+);
+assert.equal(result.truncated, true);
+
+const lateWindow = { ...window, $id: "late", startAt: "2026-12-16T10:00:00.000Z", endAt: "2026-12-16T12:00:00.000Z" };
+const earlyWindow = { ...window, $id: "early", startAt: "2026-12-16T09:00:00.000Z", endAt: "2026-12-16T10:00:00.000Z" };
+result = generateBookableSlots({ ...base, availableWindows: [lateWindow, earlyWindow] });
+assert.deepEqual(
+  result.slots.map(slot => slot.startAt),
+  [
+    "2026-12-16T09:00:00.000Z",
+    "2026-12-16T09:30:00.000Z",
+    "2026-12-16T10:00:00.000Z",
+    "2026-12-16T10:30:00.000Z",
+    "2026-12-16T11:00:00.000Z",
+    "2026-12-16T11:30:00.000Z",
+  ],
+  "unsorted windows still return chronological slots",
+);
+
+const overlapA = { ...window, $id: "A", startAt: "2026-12-16T09:00:00.000Z", endAt: "2026-12-16T11:00:00.000Z" };
+const overlapB = { ...window, $id: "B", startAt: "2026-12-16T10:00:00.000Z", endAt: "2026-12-16T12:00:00.000Z" };
+result = generateBookableSlots({ ...base, availableWindows: [overlapB, overlapA] });
+assert.equal(result.slots.length, 6, "overlapping windows do not duplicate slots");
+assert.equal(new Set(result.slots.map(slot => slot.startAt)).size, 6);
+
+result = generateBookableSlots({ ...base, maxCandidateChecks: 1 });
+assert.equal(result.slots.length, 1);
+assert.equal(result.truncated, true, "bounded scans report incomplete coverage");
+
+result = generateBookableSlots({ ...base, rules: { ...rules, maxAdvanceDays: 0 } });
+assert.equal(result.slots.length, 0, "invalid zero-day booking horizon yields no slots");
+
+const fiveMinuteRules = { ...rules, slotIntervalMinutes: 5 };
+result = generateBookableSlots({
+  ...base,
+  rules: fiveMinuteRules,
+  durationMinutes: 5,
+  availableWindows: [{
+    $id: "five-minute",
+    startAt: "2026-12-16T09:02:00.000Z",
+    endAt: "2026-12-16T09:22:00.000Z",
+  }],
+});
+assert.deepEqual(
+  result.slots.map(slot => slot.startAt),
+  ["2026-12-16T09:05:00.000Z", "2026-12-16T09:10:00.000Z", "2026-12-16T09:15:00.000Z"],
+  "five-minute interval alignment is respected",
+);
+
+const nairobi = parseDateTimeLocalInTimeZone("2026-12-16T12:00", "Africa/Nairobi");
+assert.equal(nairobi?.toISOString(), "2026-12-16T09:00:00.000Z");
+assert.match(formatInTimeZone(nairobi, "Africa/Nairobi", { hour: "2-digit", minute: "2-digit" }), /12:00/);
+assert.equal(parseDateTimeLocalInTimeZone("not-a-date", "Africa/Nairobi"), null);
+assert.equal(parseDateTimeLocalInTimeZone("2026-12-16T12:00", "Invalid/Timezone"), null);
+assert.equal(parseDateTimeLocalInTimeZone("2026-03-08T02:30", "America/New_York"), null, "DST spring-forward gaps are rejected");
+assert.ok(
+  parseDateTimeLocalInTimeZone("2026-11-01T01:30", "America/New_York") instanceof Date,
+  "DST fall-back ambiguous local times resolve to a valid instant",
+);
+
+assert.equal(isAuthorizedCronRequest(null, "a-long-secret-value"), false);
+assert.equal(isAuthorizedCronRequest("Bearer ", "a-long-secret-value"), false);
+assert.equal(isAuthorizedCronRequest("Bearer wrong", "a-long-secret-value"), false);
+assert.equal(isAuthorizedCronRequest("Basic a-long-secret-value", "a-long-secret-value"), false);
+assert.equal(isAuthorizedCronRequest("Bearer a-long-secret-value", "a-long-secret-value"), true);
+assert.equal(isAuthorizedCronRequest("Bearer a-long-secret-value", undefined), false);
+
+console.log("PASS: 31 scheduling, timezone and cron-auth assertions.");

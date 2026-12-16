@@ -4,13 +4,16 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { updatePatientAppointment } from "@/lib/actions/patient-appointment.actions";
+import { parseDateTimeLocalInTimeZone } from "@/lib/timezone";
 
 type ActionMode = "closed" | "reschedule" | "cancel";
 
 export function PatientAppointmentControls({
   appointmentId,
+  timezone,
 }: {
   appointmentId: string;
+  timezone: string;
 }) {
   const router = useRouter();
   const [mode, setMode] = useState<ActionMode>("closed");
@@ -30,9 +33,9 @@ export function PatientAppointmentControls({
     setError("");
 
     try {
-      const selectedDate = new Date(schedule);
+      const selectedDate = parseDateTimeLocalInTimeZone(schedule, timezone);
 
-      if (!schedule || !Number.isFinite(selectedDate.getTime())) {
+      if (!selectedDate || !Number.isFinite(selectedDate.getTime())) {
         throw new Error("Choose a valid date and time.");
       }
 
@@ -107,7 +110,7 @@ export function PatientAppointmentControls({
         <form onSubmit={submitReschedule} className="space-y-3 rounded-xl border border-dark-500 bg-dark-400 p-4">
           <p className="text-xs leading-5 text-dark-700">This sends a change request to your doctor. Your current appointment remains unchanged until the doctor confirms the new time.</p>
           <label className="block space-y-2 text-sm text-dark-700">
-            <span>Preferred date and time</span>
+            <span>Preferred date and time ({timezone})</span>
             <input
               type="datetime-local"
               required

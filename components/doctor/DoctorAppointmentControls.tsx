@@ -5,17 +5,39 @@ import { useState } from "react";
 
 import {
   acceptDoctorAppointment,
+  declineDoctorAppointment,
+  declinePatientTimeRequest,
   proposeDoctorAppointmentTime,
 } from "@/lib/actions/doctor-appointment.actions";
+import { parseDateTimeLocalInTimeZone } from "@/lib/timezone";
+
+function explainActionError(error: unknown) {
+  const code = error instanceof Error ? error.message : "";
+  const messages: Record<string, string> = {
+    DOCTOR_AVAILABILITY_NOT_CONFIGURED: "The doctor availability calendar is not provisioned yet. Ask the administrator to complete the operations schema setup.",
+    DOCTOR_PROFILE_INACTIVE: "Your doctor profile is inactive. Ask an administrator to verify your profile before changing appointments.",
+    DOCTOR_PROFILE_NOT_FOUND: "Your verified doctor profile could not be found. Ask an administrator to review the doctor registry.",
+    DOCTOR_NOT_AVAILABLE: "That time is outside your published availability. Choose a time inside an available window.",
+    DOCTOR_TIME_CONFLICT: "That time overlaps another active appointment. Choose a different time.",
+    PATIENT_TIME_CONFLICT: "The patient already has another appointment during that time. Choose a different time.",
+    CLINIC_MINIMUM_NOTICE: "That time is too soon under the clinic booking notice policy.",
+    CLINIC_MAX_ADVANCE: "That date is outside the clinic booking window.",
+    CLINIC_SLOT_INTERVAL: "Choose a start time that matches the clinic's booking interval.",
+    CLINIC_DAILY_LIMIT: "The clinic's daily appointment capacity has been reached for that date.",
+  };
+  return messages[code] || (error instanceof Error ? error.message : "The appointment action could not be completed.");
+}
 
 export function DoctorAppointmentControls({
   appointmentId,
   status,
   rescheduleStatus,
+  timezone,
 }: {
   appointmentId: string;
   status: string;
   rescheduleStatus?: string | null;
+  timezone: string;
 }) {
   const router = useRouter();
   const [dateTime, setDateTime] = useState("");
@@ -32,7 +54,33 @@ export function DoctorAppointmentControls({
       setMessage("Appointment confirmed and patient notified.");
       router.refresh();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "The appointment could not be confirmed.");
+      setError(explainActionError(cause));
+    } finally { setBusy(false); }
+  }
+
+  async function declineRequest() {
+    if (!window.confirm("Decline the patient's requested time? The original appointment will remain unchanged.")) return;
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const result = await declinePatientTimeRequest(appointmentId);
+      if (!result.success) { setError(result.error); return; }
+      setMessage("The requested time was declined. The original appointment remains unchanged.");
+      router.refresh();
+    } catch (cause) {
+      setError(explainActionError(cause));
+    } finally { setBusy(false); }
+  }
+
+  async function declineBooking() {
+    if (!window.confirm("Decline this appointment request and release its time?")) return;
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const result = await declineDoctorAppointment(appointmentId);
+      if (!result.success) { setError(result.error); return; }
+      setMessage("The booking was declined and the patient was notified.");
+      router.refresh();
+    } catch (cause) {
+      setError(explainActionError(cause));
     } finally { setBusy(false); }
   }
 
@@ -40,17 +88,15 @@ export function DoctorAppointmentControls({
     event.preventDefault();
     setBusy(true); setError(""); setMessage("");
     try {
-      const result = await proposeDoctorAppointmentTime({
-        appointmentId,
-        proposedSchedule: new Date(dateTime),
-        reason,
-      });
+      const proposedSchedule = parseDateTimeLocalInTimeZone(dateTime, timezone);
+      if (!proposedSchedule) { setError("Enter a valid time in the clinic timezone."); return; }
+      const result = await proposeDoctorAppointmentTime({ appointmentId, proposedSchedule, reason });
       if (!result.success) { setError(result.error); return; }
       setDateTime(""); setReason("");
       setMessage("Alternative time sent to the patient. The original booking remains unchanged until the patient responds.");
       router.refresh();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "The alternative time could not be sent.");
+      setError(explainActionError(cause));
     } finally { setBusy(false); }
   }
 
@@ -66,6 +112,8 @@ export function DoctorAppointmentControls({
           {busy ? "Working…" : rescheduleStatus === "patient_requested" ? "Accept requested time" : "Accept appointment"}
         </button>
       )}
+      {rescheduleStatus === "patient_requested" && <button type="button" onClick={declineRequest} disabled={busy} className="ml-2 rounded-lg border border-amber-800 px-3 py-2 text-sm text-amber-200 disabled:opacity-50">Decline requested time</button>}
+      {status === "pending" && !rescheduleStatus && <button type="button" onClick={declineBooking} disabled={busy} className="ml-2 rounded-lg border border-red-800 px-3 py-2 text-sm text-red-300 disabled:opacity-50">Decline booking</button>}
       <details className="rounded-lg border border-dark-500 p-3">
         <summary className="cursor-pointer text-sm font-semibold text-amber-200">
           {status === "pending" ? "Propose another time" : "Reschedule appointment"}

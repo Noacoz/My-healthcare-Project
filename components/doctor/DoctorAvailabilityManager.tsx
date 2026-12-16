@@ -8,6 +8,7 @@ import {
   cancelDoctorAvailability,
   createDoctorAvailability,
 } from "@/lib/actions/availability.actions";
+import { formatInTimeZone, parseDateTimeLocalInTimeZone } from "@/lib/timezone";
 
 type AvailabilityWindow = {
   $id: string;
@@ -17,18 +18,20 @@ type AvailabilityWindow = {
   note?: string;
 };
 
-function toLocalDateTime(value: string | Date) {
-  return new Date(value).toLocaleString();
+function toLocalDateTime(value: string | Date, timezone: string) {
+  return formatInTimeZone(value, timezone);
 }
 
 export function DoctorAvailabilityManager({
   ready,
   windows,
   reason,
+  timezone,
 }: {
   ready: boolean;
   windows: AvailabilityWindow[];
   reason?: string;
+  timezone: string;
 }) {
   const router = useRouter();
   const [startAt, setStartAt] = useState("");
@@ -58,11 +61,10 @@ export function DoctorAvailabilityManager({
     setMessage("");
 
     try {
-      const result = await createDoctorAvailability({
-        startAt: new Date(startAt),
-        endAt: new Date(endAt),
-        note,
-      });
+      const start = parseDateTimeLocalInTimeZone(startAt, timezone);
+      const end = parseDateTimeLocalInTimeZone(endAt, timezone);
+      if (!start || !end) { setError("Enter valid times in the clinic timezone."); return; }
+      const result = await createDoctorAvailability({ startAt: start, endAt: end, note });
 
       if (!result.success) {
         setError(result.error);
@@ -88,11 +90,10 @@ export function DoctorAvailabilityManager({
     setMessage("");
 
     try {
-      const result = await blockDoctorAvailability({
-        startAt: new Date(blockStartAt),
-        endAt: new Date(blockEndAt),
-        note: blockNote,
-      });
+      const start = parseDateTimeLocalInTimeZone(blockStartAt, timezone);
+      const end = parseDateTimeLocalInTimeZone(blockEndAt, timezone);
+      if (!start || !end) { setError("Enter valid times in the clinic timezone."); return; }
+      const result = await blockDoctorAvailability({ startAt: start, endAt: end, note: blockNote });
 
       if (!result.success) {
         setError(result.error);
@@ -137,7 +138,7 @@ export function DoctorAvailabilityManager({
       <div>
         <h2 className="text-xl font-semibold">Availability</h2>
         <p className="mt-1 text-sm leading-6 text-dark-700">
-          Publish future appointment windows. Patient bookings must fit within an available window and cannot overlap another active appointment.
+          Publish future appointment windows. All times use {timezone}. Patient bookings must fit within an available window and cannot overlap another active appointment.
         </p>
       </div>
 
@@ -247,7 +248,7 @@ export function DoctorAvailabilityManager({
                 <article key={window.$id} className="flex flex-col justify-between gap-3 rounded-xl border border-dark-400 bg-dark-300 p-4 sm:flex-row sm:items-center">
                   <div>
                     <p className="font-medium">
-                      {toLocalDateTime(window.startAt)} – {toLocalDateTime(window.endAt)}
+                      {toLocalDateTime(window.startAt, timezone)} – {toLocalDateTime(window.endAt, timezone)}
                     </p>
                     <p className="mt-1 text-xs capitalize text-dark-600">
                       {window.status.replaceAll("_", " ")}

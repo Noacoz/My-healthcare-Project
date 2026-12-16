@@ -11,11 +11,12 @@ import {
   tablesDB,
 } from "@/lib/appwrite.config";
 import { requireDoctor, requirePatient } from "@/lib/auth";
-import { assertDoctorAvailability } from "@/lib/doctor-availability";
+import { assertDoctorAvailability, assertPatientAvailability } from "@/lib/doctor-availability";
 import {
   createCarePulseAuditEvent,
   createCarePulseNotification,
 } from "@/lib/server/operations";
+import { offerWaitlistForCancelledAppointment } from "@/lib/server/waitlist";
 
 const proposalSchema = z.object({
   appointmentId: z.string().trim().min(1).max(36),
@@ -50,13 +51,18 @@ async function getDoctorForAccount(userId: string) {
   return doctor;
 }
 
-async function notifyPatient(row: Record<string, unknown>, title: string, message: string) {
+async function notifyPatient(
+  row: Record<string, unknown>,
+  title: string,
+  message: string,
+  type: "appointment_scheduled" | "appointment_cancelled" = "appointment_scheduled"
+) {
   const recipient = typeof row.userId === "string" ? row.userId : "";
   if (!recipient) throw new Error("PATIENT_ACCOUNT_NOT_FOUND");
   await createCarePulseNotification({
     recipientUserId: recipient,
     recipientRole: "patient",
-    type: "appointment_scheduled",
+    type,
     title,
     message,
     resourceType: "appointment",
@@ -87,6 +93,9 @@ export async function acceptDoctorAppointment(appointmentId: string) {
   if (existing.doctorId !== doctor.$id || !["pending", "scheduled"].includes(String(existing.status))) {
     return { success: false as const, error: "This appointment is not assigned to your active doctor profile or is no longer awaiting action." };
   }
+  if (existing.status === "scheduled" && existing.rescheduleStatus !== "patient_requested") {
+    return { success: false as const, error: "This appointment is already confirmed and has no pending patient time request." };
+  }
   if (existing.rescheduleStatus === "doctor_proposed") {
     return { success: false as const, error: "This appointment is waiting for the patient to respond to your proposed time." };
   }
@@ -98,6 +107,7 @@ export async function acceptDoctorAppointment(appointmentId: string) {
   }
 
   await assertDoctorAvailability(String(doctor.$id), proposed, Number(existing.durationMinutes) || 30, appointmentId);
+  await assertPatientAvailability(String(existing.userId), proposed, Number(existing.durationMinutes) || 30, appointmentId);
   const updated = await tablesDB.updateRow({
     ...config(),
     rowId: appointmentId,
@@ -125,6 +135,8 @@ export async function acceptDoctorAppointment(appointmentId: string) {
   revalidatePath("/doctor");
   revalidatePath("/doctor/appointments");
   revalidatePath("/admin");
+  revalidatePath("/patients/" + String(existing.userId) + "/dashboard");
+  revalidatePath("/patients/" + String(existing.userId) + "/dashboard/appointments");
   return { success: true as const, appointment: updated };
 }
 
@@ -145,10 +157,17 @@ export async function proposeDoctorAppointmentTime(input: unknown) {
     return { success: false as const, error: "Wait for the patient to respond before sending another proposal." };
   }
 
+  const durationMinutes = Number(existing.durationMinutes) || 30;
   await assertDoctorAvailability(
     String(doctor.$id),
     values.data.proposedSchedule,
-    Number(existing.durationMinutes) || 30,
+    durationMinutes,
+    values.data.appointmentId
+  );
+  await assertPatientAvailability(
+    String(existing.userId),
+    values.data.proposedSchedule,
+    durationMinutes,
     values.data.appointmentId
   );
 
@@ -181,6 +200,8 @@ export async function proposeDoctorAppointmentTime(input: unknown) {
   revalidatePath("/doctor");
   revalidatePath("/doctor/appointments");
   revalidatePath("/admin");
+  revalidatePath("/patients/" + String(existing.userId) + "/dashboard");
+  revalidatePath("/patients/" + String(existing.userId) + "/dashboard/appointments");
   return { success: true as const, appointment: updated };
 }
 
@@ -193,7 +214,8 @@ export async function respondToDoctorAppointmentProposal(
     return { success: false as const, error: "Invalid appointment response." };
   }
   const existing = await tablesDB.getRow({ ...config(), rowId: appointmentId });
-  if (existing.userId !== account.$id || existing.rescheduleStatus !== "doctor_proposed" || !existing.proposedSchedule) {
+  if (existing.userId !== account.$id || !["pending", "scheduled"].includes(String(existing.status)) ||
+      existing.rescheduleStatus !== "doctor_proposed" || !existing.proposedSchedule) {
     return { success: false as const, error: "This proposal is no longer available." };
   }
 
@@ -209,6 +231,7 @@ export async function respondToDoctorAppointmentProposal(
       return { success: false as const, error: "The assigned doctor could not be verified." };
     }
     await assertDoctorAvailability(existing.doctorId, schedule, Number(existing.durationMinutes) || 30, appointmentId);
+    await assertPatientAvailability(account.$id, schedule, Number(existing.durationMinutes) || 30, appointmentId);
     data = {
       schedule: schedule.toISOString(),
       status: "scheduled",
@@ -250,7 +273,93 @@ export async function respondToDoctorAppointmentProposal(
   revalidatePath("/doctor");
   revalidatePath("/doctor/appointments");
   revalidatePath("/admin");
+  revalidatePath("/patients/" + String(existing.userId) + "/dashboard");
+  revalidatePath("/patients/" + String(existing.userId) + "/dashboard/appointments");
   revalidatePath("/patients/" + account.$id + "/dashboard");
+  revalidatePath("/patients/" + account.$id + "/dashboard/appointments");
   return { success: true as const, appointment: updated };
 }
 
+
+
+export async function declinePatientTimeRequest(appointmentId: string) {
+  const account = await requireDoctor();
+  const doctor = await getDoctorForAccount(account.$id);
+  if (typeof appointmentId !== "string" || !appointmentId.trim() || appointmentId.length > 36) {
+    return { success: false as const, error: "Invalid appointment request." };
+  }
+  const existing = await tablesDB.getRow({ ...config(), rowId: appointmentId });
+  if (existing.doctorId !== doctor.$id || !["pending", "scheduled"].includes(String(existing.status)) ||
+      existing.rescheduleStatus !== "patient_requested" || !existing.proposedSchedule) {
+    return { success: false as const, error: "This patient time-change request is no longer available." };
+  }
+
+  const updated = await tablesDB.updateRow({
+    ...config(),
+    rowId: appointmentId,
+    data: { proposedSchedule: null, rescheduleStatus: null, rescheduleReason: "" },
+  });
+  await Promise.all([
+    notifyPatient(existing as Record<string, unknown>, "Your time-change request was declined", "Your original appointment remains unchanged. You can request another time from your appointments page."),
+    createCarePulseAuditEvent({
+      actorUserId: account.$id,
+      actorRole: "doctor",
+      action: "appointment.time_request_declined",
+      resourceType: "appointment",
+      resourceId: appointmentId,
+      patientId: patientRowId(existing as Record<string, unknown>),
+      summary: "Doctor declined the patient's requested alternative time; the original appointment was retained.",
+    }),
+  ]);
+  revalidatePath("/doctor");
+  revalidatePath("/doctor/appointments");
+  revalidatePath("/admin");
+  revalidatePath("/patients/" + String(existing.userId) + "/dashboard");
+  revalidatePath("/patients/" + String(existing.userId) + "/dashboard/appointments");
+  return { success: true as const, appointment: updated };
+}
+
+export async function declineDoctorAppointment(appointmentId: string) {
+  const account = await requireDoctor();
+  const doctor = await getDoctorForAccount(account.$id);
+  if (typeof appointmentId !== "string" || !appointmentId.trim() || appointmentId.length > 36) {
+    return { success: false as const, error: "Invalid appointment request." };
+  }
+  const existing = await tablesDB.getRow({ ...config(), rowId: appointmentId });
+  if (existing.doctorId !== doctor.$id || existing.status !== "pending" || existing.rescheduleStatus) {
+    return { success: false as const, error: "Only a new pending appointment request can be declined." };
+  }
+  const updated = await tablesDB.updateRow({
+    ...config(),
+    rowId: appointmentId,
+    data: {
+      status: "cancelled",
+      cancellationReason: "The assigned doctor is unable to accept this appointment request. Please contact the clinic to arrange another time.",
+      proposedSchedule: null,
+      rescheduleStatus: null,
+      rescheduleReason: "",
+    },
+  });
+  await Promise.all([
+    notifyPatient(existing as Record<string, unknown>, "Appointment request not accepted", "Your doctor could not accept this booking. The appointment has been released; contact the clinic or submit another request.", "appointment_cancelled"),
+    createCarePulseAuditEvent({
+      actorUserId: account.$id,
+      actorRole: "doctor",
+      action: "appointment.declined",
+      resourceType: "appointment",
+      resourceId: appointmentId,
+      patientId: patientRowId(existing as Record<string, unknown>),
+      summary: "Doctor declined a pending appointment request and released its time.",
+    }),
+    offerWaitlistForCancelledAppointment(appointmentId).catch(error => {
+      console.error("Waitlist offer after doctor decline failed:", error instanceof Error ? error.message : "UNKNOWN");
+      return { offered: false as const, reason: "OFFER_FAILED" };
+    }),
+  ]);
+  revalidatePath("/doctor");
+  revalidatePath("/doctor/appointments");
+  revalidatePath("/admin");
+  revalidatePath("/patients/" + String(existing.userId) + "/dashboard");
+  revalidatePath("/patients/" + String(existing.userId) + "/dashboard/appointments");
+  return { success: true as const, appointment: updated };
+}

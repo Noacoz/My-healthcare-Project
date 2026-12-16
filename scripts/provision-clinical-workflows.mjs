@@ -52,6 +52,11 @@ async function getColumn(tableId, key) {
   return tablesDB.getColumn({ databaseId, tableId, key });
 }
 
+function matchesColumnType(column, expectedType) {
+  if (expectedType === "enum") return column.type === "enum" || column.format === "enum";
+  return column.type === expectedType;
+}
+
 async function ensureProtectedTable(tableId, name) {
   try {
     const table = await tablesDB.getTable({ databaseId, tableId });
@@ -93,7 +98,7 @@ async function ensureColumn(tableId, key, expectedType, create) {
   try {
     const existing = await getColumn(tableId, key);
 
-    if (existing.type !== expectedType) {
+    if (!matchesColumnType(existing, expectedType)) {
       throw new Error(
         "Schema mismatch at " + tableId + "." + key +
         ": expected " + expectedType + ", found " + existing.type + "."
@@ -112,7 +117,7 @@ async function ensureColumn(tableId, key, expectedType, create) {
     try {
       const column = await getColumn(tableId, key);
 
-      if (column.type !== expectedType) {
+      if (!matchesColumnType(column, expectedType)) {
         throw new Error(
           "Schema mismatch after creation at " + tableId + "." + key + "."
         );
@@ -193,7 +198,7 @@ async function ensureIndex(tableId, key, type, columns) {
 async function ensureAppointmentOutcomes() {
   const column = await getColumn(appointmentsTableId, "status");
 
-  if (column.type !== "enum") {
+  if (!matchesColumnType(column, "enum")) {
     throw new Error(
       "appointments.status is not an enum; refusing to alter its definition."
     );

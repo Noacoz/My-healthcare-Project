@@ -5,12 +5,13 @@ import { ID, Query } from "node-appwrite";
 import { z } from "zod";
 
 import { requireAdmin, requirePatient } from "@/lib/auth";
-import { assertDoctorAvailability } from "@/lib/doctor-availability";
+import { assertDoctorAvailability, assertPatientAvailability } from "@/lib/doctor-availability";
 import { findActiveDoctor } from "@/lib/doctor-directory";
 import {
   createCarePulseAuditEvent,
   createCarePulseNotification,
 } from "@/lib/server/operations";
+import { offerWaitlistForCancelledAppointment } from "@/lib/server/waitlist";
 
 import {
   APPOINTMENT_COLLECTION_ID,
@@ -173,6 +174,9 @@ export const createAppointment = async (input: CreateAppointmentParams) => {
     if (!doctorAssignment.isValid) {
       throw new Error("DOCTOR_PROFILE_NOT_FOUND");
     }
+    if (doctorAssignment.registryAvailable !== true || !doctorAssignment.doctorId || !doctorAssignment.doctorUserId) {
+      throw new Error("DOCTOR_PROFILE_NOT_LINKED");
+    }
 
     const service = await resolveAppointmentService(values.serviceId);
 
@@ -183,6 +187,7 @@ export const createAppointment = async (input: CreateAppointmentParams) => {
         service.durationMinutes
       );
     }
+    await assertPatientAvailability(account.$id, values.schedule, service.durationMinutes);
 
     const data = {
       userId: account.$id,
@@ -252,8 +257,32 @@ export const createAppointment = async (input: CreateAppointmentParams) => {
       throw new Error("The selected time is outside the doctor's published availability.");
     }
 
+    if (error instanceof Error && error.message === "PATIENT_TIME_CONFLICT") {
+      throw new Error("The patient already has another appointment during that time. Choose a different time.");
+    }
+
+    if (error instanceof Error && error.message === "PATIENT_TIME_CONFLICT") {
+      throw new Error("The patient already has another appointment during that time. Choose another time.");
+    }
+
     if (error instanceof Error && error.message === "DOCTOR_TIME_CONFLICT") {
       throw new Error("That time conflicts with another appointment. Choose another time.");
+    }
+
+    if (error instanceof Error && error.message === "DOCTOR_AVAILABILITY_NOT_CONFIGURED") {
+      throw new Error("This doctor has not published availability yet. Please contact the clinic or choose another doctor.");
+    }
+    if (error instanceof Error && error.message === "CLINIC_MINIMUM_NOTICE") {
+      throw new Error("That time is too soon to book under the clinic notice policy.");
+    }
+    if (error instanceof Error && error.message === "CLINIC_MAX_ADVANCE") {
+      throw new Error("That date is outside the clinic booking window.");
+    }
+    if (error instanceof Error && error.message === "CLINIC_SLOT_INTERVAL") {
+      throw new Error("Choose a time that matches the clinic booking interval.");
+    }
+    if (error instanceof Error && error.message === "CLINIC_DAILY_LIMIT") {
+      throw new Error("The doctor has reached the clinic's daily appointment capacity for that date.");
     }
 
     if (error instanceof Error && error.message === "INVALID_SERVICE") {
@@ -361,6 +390,23 @@ export const getRecentAppointmentList = async () => {
   }
 };
 
+export async function getAdminAppointmentCalendar() {
+  await requireAdmin();
+  const result = await tablesDB.listRows({
+    ...tableConfig(APPOINTMENT_COLLECTION_ID),
+    queries: [
+      Query.orderDesc("schedule"),
+      Query.limit(500),
+      Query.select(["$id", "$createdAt", "userId", "doctorId", "schedule", "status", "primaryPhysician", "durationMinutes", "reason", "rescheduleStatus", "proposedSchedule", "rescheduleReason", "patient.$id", "patient.name"]),
+    ],
+  });
+  return parseStringify({
+    appointments: result.rows,
+    total: result.total,
+    truncated: result.total > result.rows.length,
+  });
+}
+
 // Only administrators can schedule or cancel appointments.
 // The recipient is read from the stored appointment, never from the browser.
 export const updateAppointment = async (input: UpdateAppointmentParams) => {
@@ -427,6 +473,7 @@ export const updateAppointment = async (input: UpdateAppointmentParams) => {
         service.durationMinutes,
         input.appointmentId
       );
+      await assertPatientAvailability(String(existing.userId), values.schedule, service.durationMinutes, input.appointmentId);
 
       if (!availability.registryAvailable) {
         throw new Error("DOCTOR_AVAILABILITY_NOT_CONFIGURED");
@@ -444,6 +491,9 @@ export const updateAppointment = async (input: UpdateAppointmentParams) => {
         ...(doctorAssignment.doctorId
           ? { doctorId: doctorAssignment.doctorId }
           : {}),
+        proposedSchedule: null,
+        rescheduleStatus: null,
+        rescheduleReason: "",
       };
 
       smsMessage =
@@ -456,6 +506,9 @@ export const updateAppointment = async (input: UpdateAppointmentParams) => {
       data = {
         status: "cancelled",
         cancellationReason: values.cancellationReason,
+        proposedSchedule: null,
+        rescheduleStatus: null,
+        rescheduleReason: "",
       };
 
       smsMessage =
@@ -470,6 +523,12 @@ export const updateAppointment = async (input: UpdateAppointmentParams) => {
       rowId: input.appointmentId,
       data,
     });
+
+    if (notificationType === "appointment_cancelled") {
+      await offerWaitlistForCancelledAppointment(input.appointmentId).catch((error: unknown) => {
+        console.error("Waitlist matching after admin cancellation failed:", error instanceof Error ? error.message : "UNKNOWN");
+      });
+    }
 
     const recipient =
       typeof existing.userId === "string" ? existing.userId : "";
@@ -543,6 +602,9 @@ export const updateAppointment = async (input: UpdateAppointmentParams) => {
 
     if (error instanceof Error && error.message === "DOCTOR_PROFILE_NOT_FOUND") {
       throw new Error("The selected doctor is not active in the clinic directory.");
+    }
+    if (error instanceof Error && error.message === "DOCTOR_PROFILE_NOT_LINKED") {
+      throw new Error("This doctor must be linked to a verified CarePulse account and publish availability before online booking.");
     }
 
     if (error instanceof Error && error.message === "DOCTOR_PROFILE_NOT_LINKED") {

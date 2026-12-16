@@ -8,6 +8,7 @@ import { DoctorAppointmentControls } from "@/components/doctor/DoctorAppointment
 import { DoctorAvailabilityManager } from "@/components/doctor/DoctorAvailabilityManager";
 import { DoctorEncounterForms } from "@/components/doctor/DoctorEncounterForms";
 import { DoctorOutcomeControls } from "@/components/doctor/DoctorOutcomeControls";
+import { DoctorWorkloadPanel } from "@/components/doctor/DoctorWorkloadPanel";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 import { StatusBadge } from "@/components/StatusBadge";
 import { getDoctorAvailability } from "@/lib/actions/availability.actions";
@@ -15,6 +16,7 @@ import { getDoctorClinicalData } from "@/lib/actions/clinical.actions";
 import { getMyNotifications } from "@/lib/actions/notification.actions";
 import { getDoctorPortalData } from "@/lib/actions/portal.actions";
 import { isCrossRoleAccount, requireDoctor } from "@/lib/auth";
+import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import { appointmentStatusFromRows, monthlyRecordChartData } from "@/lib/dashboard-analytics";
 import { formatDateTime } from "@/lib/utils";
 
@@ -50,10 +52,11 @@ export default async function DoctorDashboard() {
     );
   }
 
-  const [clinicalData, notifications, availability] = await Promise.all([
+  const [clinicalData, notifications, availability, schedulingRules] = await Promise.all([
     getDoctorClinicalData(),
     getMyNotifications(),
     getDoctorAvailability(),
+    getClinicSchedulingRules(),
   ]);
   const clinicalNotes = clinicalData.notes as Array<{ $id: string }>;
   const prescriptions = clinicalData.prescriptions as Array<{ $id: string }>;
@@ -63,6 +66,7 @@ export default async function DoctorDashboard() {
     schedule: string | Date;
     status: Status;
     reason: string;
+    durationMinutes?: number;
     patient?: { $id: string; name: string } | string | null;
     proposedSchedule?: string | Date | null;
     rescheduleStatus?: string | null;
@@ -131,10 +135,13 @@ export default async function DoctorDashboard() {
           statusData={statusChart}
           trendTitle="Assigned appointments by month"
           trendData={appointmentTrend}
-          statusNote="Based on the latest 100 appointments returned for your verified doctor profile."
-          trendNote="This is a recent-record view, not a full historical series; the current doctor query is limited to 100 assigned appointments."
+          statusNote="Based on the latest 500 appointments returned for your verified doctor profile."
+          trendNote="This is a recent-record view, not a full historical series; the doctor query is limited to 500 assigned appointments."
         />
 
+
+        {data.appointmentsTruncated && <p role="status" className="rounded-lg border border-amber-800 bg-amber-950/20 p-3 text-sm text-amber-100">The dashboard is showing the first 500 appointments assigned to your profile. Older records are not included in these charts.</p>}
+        <DoctorWorkloadPanel appointments={appointments} timezone={schedulingRules.timezone} dailyCap={schedulingRules.maxDailyAppointments} />
         {!clinicalData.ready && (
           <section role="status" className="rounded-2xl border border-amber-900/70 bg-amber-950/30 p-5">
             <h2 className="font-semibold text-amber-200">Clinical workspace setup required</h2>
@@ -152,6 +159,7 @@ export default async function DoctorDashboard() {
             note?: string;
           }>}
           reason={availability.reason}
+          timezone={schedulingRules.timezone}
         />
 
         <section id="appointments" className="rounded-2xl border border-dark-400 bg-dark-200 p-5 md:p-6">
@@ -200,6 +208,7 @@ export default async function DoctorDashboard() {
                             appointmentId={appointment.$id}
                             status={appointment.status}
                             rescheduleStatus={appointment.rescheduleStatus}
+                            timezone={schedulingRules.timezone}
                           />
                         )}
                         {appointment.rescheduleStatus === "doctor_proposed" && appointment.proposedSchedule && (

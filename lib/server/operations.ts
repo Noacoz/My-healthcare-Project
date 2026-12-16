@@ -17,6 +17,7 @@ export type NotificationType =
   | "appointment_cancelled"
   | "appointment_completed"
   | "appointment_no_show"
+  | "appointment_reminder"
   | "consultation_signed"
   | "prescription_issued"
   | "medical_record_uploaded";
@@ -35,6 +36,7 @@ type NotificationInput = {
   message: string;
   resourceType: NotificationResourceType;
   resourceId: string;
+  notificationId?: string;
 };
 
 type AuditInput = {
@@ -47,7 +49,7 @@ type AuditInput = {
   summary?: string;
 };
 
-export async function createCarePulseNotification(input: NotificationInput) {
+export async function createCarePulseNotification(input: NotificationInput): Promise<boolean> {
   if (
     !DATABASE_ID ||
     !NOTIFICATION_COLLECTION_ID ||
@@ -56,26 +58,30 @@ export async function createCarePulseNotification(input: NotificationInput) {
     input.title.length > 150 ||
     input.message.length > 2000
   ) {
-    return;
+    return false;
   }
 
   try {
+    const { notificationId, ...notificationData } = input;
     await tablesDB.createRow({
       databaseId: DATABASE_ID,
       tableId: NOTIFICATION_COLLECTION_ID,
-      rowId: ID.unique(),
+      rowId: notificationId || ID.unique(),
       data: {
-        ...input,
+        ...notificationData,
         isRead: false,
       },
     });
+    return true;
   } catch (error: unknown) {
     const appwriteError = error as { code?: number; type?: string };
+    if (appwriteError?.code === 409) return true;
     console.error("CarePulse notification write failed:", {
       code: appwriteError?.code,
       type: appwriteError?.type,
       notificationType: input.type,
     });
+    return false;
   }
 }
 
