@@ -3,13 +3,13 @@ import "server-only";
 import { Query } from "node-appwrite";
 
 import { Doctors } from "@/constants";
-import { isCrossRoleAccount } from "@/lib/auth";
 import {
   DATABASE_ID,
   DOCTOR_COLLECTION_ID,
   tablesDB,
   users,
 } from "@/lib/appwrite.config";
+import { isCrossRoleAccount } from "@/lib/auth";
 
 export type DoctorOption = {
   name: string;
