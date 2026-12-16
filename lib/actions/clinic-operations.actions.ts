@@ -13,7 +13,7 @@ import { assertDoctorAvailability } from "@/lib/doctor-availability";
 import { findActiveDoctor } from "@/lib/doctor-directory";
 import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import { createCarePulseAuditEvent, createCarePulseNotification } from "@/lib/server/operations";
-import { offerWaitlistForCancelledSlot } from "@/lib/server/waitlist";
+import { offerExistingCancelledSlots, offerWaitlistForCancelledSlot } from "@/lib/server/waitlist";
 import { parseStringify } from "@/lib/utils";
 
 const rulesSchema = z.object({
@@ -110,6 +110,7 @@ export async function joinAppointmentWaitlist(input: unknown) {
     },
   });
   await createCarePulseAuditEvent({ actorUserId: account.$id, actorRole: "patient", action: "waitlist.joined", resourceType: "appointment_waitlist", resourceId: String(row.$id), patientId: String(patient.$id), summary: "Patient joined the appointment cancellation waitlist." });
+  await offerExistingCancelledSlots().catch(() => 0);
   revalidatePath("/patients/" + account.$id + "/dashboard/appointments");
   return { success: true as const, entry: parseStringify(row) };
 }
@@ -127,6 +128,7 @@ export async function cancelAppointmentWaitlist(entryId: string) {
   const row = await tablesDB.getRow({ databaseId: DATABASE_ID!, tableId: "appointment_waitlist", rowId: entryId });
   if (row.patientUserId !== account.$id || !["active", "offered"].includes(String(row.status))) return { success: false as const, error: "This waitlist request is no longer available." };
   await tablesDB.updateRow({ databaseId: DATABASE_ID!, tableId: "appointment_waitlist", rowId: entryId, data: { status: "cancelled", updatedAt: new Date().toISOString() } });
+  if (row.status === "offered" && row.offeredAppointmentId) await offerWaitlistForCancelledSlot(String(row.offeredAppointmentId)).catch(() => false);
   revalidatePath("/patients/" + account.$id + "/dashboard/appointments");
   return { success: true as const };
 }
