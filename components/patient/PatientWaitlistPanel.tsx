@@ -56,11 +56,12 @@ function JoinForm({ appointmentId, timezone }: { appointmentId: string; timezone
   </details>;
 }
 
-export function PatientWaitlistPanel({ entries, cancelledAppointmentIds, ready, timezone }: {
+export function PatientWaitlistPanel({ entries, cancelledAppointmentIds, ready, timezone, enabled }: {
   entries: Entry[];
   cancelledAppointmentIds: string[];
   ready: boolean;
   timezone: string;
+  enabled: boolean;
 }) {
   const router = useRouter();
   const [busyId, setBusyId] = useState("");
@@ -70,7 +71,7 @@ export function PatientWaitlistPanel({ entries, cancelledAppointmentIds, ready, 
     setBusyId(entryId); setError("");
     try {
       const result = await respondToWaitlistOffer(entryId, response);
-      if (!result.success) { setError(result.error); return; }
+      if (!result.success) { setError(result.error); router.refresh(); return; }
       router.refresh();
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Your response could not be saved."); }
     finally { setBusyId(""); }
@@ -89,7 +90,8 @@ export function PatientWaitlistPanel({ entries, cancelledAppointmentIds, ready, 
   return <section className="space-y-4 rounded-2xl border border-dark-400 bg-dark-200 p-5 md:p-6">
     <div><h2 className="text-xl font-semibold">Cancellation waitlist</h2><p className="mt-1 text-sm text-dark-700">Choose a preferred date range after a cancellation. All times use {timezone}. Offers are time-limited and never book you without your acceptance.</p></div>
     {!ready && <p className="rounded-lg border border-amber-900 bg-amber-950/30 p-3 text-sm text-amber-100">Waitlist is not available until the clinic provisions the operations schema.</p>}
-    {ready && cancelledAppointmentIds.length > 0 && <div className="space-y-2"><p className="text-xs font-semibold uppercase tracking-wide text-dark-600">Cancelled appointments</p>{cancelledAppointmentIds.map(id => <JoinForm key={id} appointmentId={id} timezone={timezone} />)}</div>}
+    {ready && !enabled && <p className="rounded-lg border border-dark-500 p-3 text-sm text-dark-700">The clinic has temporarily paused new waitlist requests. Existing offers remain available until their expiry time.</p>}
+    {ready && enabled && cancelledAppointmentIds.length > 0 && <div className="space-y-2"><p className="text-xs font-semibold uppercase tracking-wide text-dark-600">Cancelled appointments</p>{cancelledAppointmentIds.map(id => <JoinForm key={id} appointmentId={id} timezone={timezone} />)}</div>}
     {entries.length > 0 && <div className="space-y-3"><h3 className="text-sm font-semibold">Your waitlist requests</h3>{entries.map(entry => <article key={entry.$id} className="rounded-xl border border-dark-400 bg-dark-300 p-4"><div className="flex flex-wrap justify-between gap-2"><p className="font-medium">Dr. {entry.primaryPhysician}</p><span className="rounded-full border border-dark-500 px-2.5 py-1 text-xs">{entry.status.replaceAll("_", " ")}</span></div><p className="mt-2 text-xs text-dark-700">Preferred: {display(entry.preferredStartAt, timezone)} – {display(entry.preferredEndAt, timezone)}</p>{entry.status === "waiting" && <button type="button" disabled={busyId === entry.$id} onClick={() => cancel(entry.$id)} className="mt-3 rounded-lg border border-red-800 px-3 py-2 text-xs text-red-300 disabled:opacity-50">Leave waitlist</button>}{entry.status === "offered" && entry.offeredSchedule && <div className="mt-3 rounded-lg border border-green-800 bg-green-950/20 p-3"><p className="text-sm font-semibold text-green-200">A slot is available: {display(entry.offeredSchedule, timezone)}</p>{entry.offerExpiresAt && <p className="mt-1 text-xs text-dark-600">Offer expires: {display(entry.offerExpiresAt, timezone)}</p>}<div className="mt-3 flex flex-wrap gap-2"><button type="button" disabled={busyId === entry.$id} onClick={() => respond(entry.$id, "accept")} className="rounded-lg bg-green-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Accept slot</button><button type="button" disabled={busyId === entry.$id} onClick={() => respond(entry.$id, "decline")} className="rounded-lg border border-dark-500 px-3 py-2 text-xs disabled:opacity-50">Decline</button><button type="button" disabled={busyId === entry.$id} onClick={() => cancel(entry.$id)} className="rounded-lg border border-red-800 px-3 py-2 text-xs text-red-300 disabled:opacity-50">Withdraw request</button></div></div>}</article>)}</div>}
     {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
   </section>;
