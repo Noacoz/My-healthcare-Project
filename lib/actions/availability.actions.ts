@@ -13,6 +13,7 @@ import {
 } from "@/lib/appwrite.config";
 import { requireAdmin, requireDoctor, requirePatient } from "@/lib/auth";
 import { findActiveDoctor } from "@/lib/doctor-directory";
+import { clinicDateKey, getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import { createCarePulseAuditEvent } from "@/lib/server/operations";
 import { parseStringify } from "@/lib/utils";
 
@@ -451,100 +452,148 @@ export async function blockDoctorAvailability(input: unknown) {
   }
 }
 
-export async function getDoctorBookableAvailability(doctorName: string) {
-  await requirePatient();
+export async function getDoctorBookableAvailability(doctorName: string, durationMinutes = 30) {
+  const account = await requirePatient();
 
-  if (
-    typeof doctorName !== "string" ||
-    !doctorName.trim() ||
-    doctorName.length > 255
-  ) {
-    return {
-      ready: false as const,
-      windows: [],
-      reason: "Select a doctor to view availability.",
-    };
+  if (typeof doctorName !== "string" || !doctorName.trim() || doctorName.length > 255) {
+    return { ready: false as const, windows: [], reason: "Select a doctor to view published appointment slots." };
+  }
+  if (!Number.isInteger(durationMinutes) || durationMinutes < 5 || durationMinutes > 480) {
+    return { ready: false as const, windows: [], reason: "Select a valid appointment service first." };
   }
 
   const doctor = await findActiveDoctor(doctorName);
-
   if (!doctor.isValid || !doctor.doctorId) {
-    return {
-      ready: false as const,
-      windows: [],
-      reason: "This doctor is not currently available for online booking.",
-    };
+    return { ready: false as const, windows: [], reason: "This doctor is not currently available for online booking." };
   }
 
   try {
     requireAvailabilityConfig();
+    const rules = await getClinicSchedulingRules();
+    const [availabilityResult, doctorAppointments, patientAppointments] = await Promise.all([
+      tablesDB.listRows({
+        databaseId: DATABASE_ID!,
+        tableId: AVAILABILITY_COLLECTION_ID!,
+        queries: [Query.equal("doctorId", [doctor.doctorId]), Query.limit(500)],
+      }),
+      tablesDB.listRows({
+        databaseId: DATABASE_ID!,
+        tableId: APPOINTMENT_COLLECTION_ID!,
+        queries: [Query.equal("doctorId", [doctor.doctorId]), Query.equal("status", ["pending", "scheduled"]), Query.limit(500)],
+      }),
+      tablesDB.listRows({
+        databaseId: DATABASE_ID!,
+        tableId: APPOINTMENT_COLLECTION_ID!,
+        queries: [Query.equal("userId", [account.$id]), Query.equal("status", ["pending", "scheduled"]), Query.limit(500)],
+      }),
+    ]);
 
-    const result = await tablesDB.listRows({
-      databaseId: DATABASE_ID!,
-      tableId: AVAILABILITY_COLLECTION_ID!,
-      queries: [
-        Query.equal("doctorId", [doctor.doctorId]),
-        Query.limit(500),
-      ],
-    });
-
-    const now = Date.now();
-    const unavailableWindows = result.rows.filter(
-      (window) => window.status === "unavailable"
-    );
-    const windows = result.rows
-      .filter((window) => {
-        if (window.status !== "available") return false;
-
-        const startAt = new Date(String(window.startAt)).getTime();
-        const endAt = new Date(String(window.endAt)).getTime();
-
-        if (
-          !Number.isFinite(startAt) ||
-          !Number.isFinite(endAt) ||
-          endAt <= now
-        ) {
-          return false;
-        }
-
-        return !unavailableWindows.some((blocked) => {
-          const blockedStart = new Date(String(blocked.startAt)).getTime();
-          const blockedEnd = new Date(String(blocked.endAt)).getTime();
-
-          return blockedStart < endAt && startAt < blockedEnd;
-        });
-      })
-      .sort(
-        (left, right) =>
-          new Date(String(left.startAt)).getTime() -
-          new Date(String(right.startAt)).getTime()
-      );
-
-    return {
-      ready: true as const,
-      windows: parseStringify(windows),
-    };
-  } catch (error: unknown) {
-    const appwriteError = error as { code?: number; type?: string };
-
-    if (appwriteError?.code === 400 || appwriteError?.code === 404) {
+    if (availabilityResult.total > availabilityResult.rows.length ||
+        doctorAppointments.total > doctorAppointments.rows.length ||
+        patientAppointments.total > patientAppointments.rows.length) {
       return {
         ready: false as const,
         windows: [],
-        reason: "Online availability has not been activated yet. Your request can still be submitted for clinic confirmation.",
+        reason: "The schedule is too large to verify safely in one booking lookup. Contact the clinic to book without risking a conflicting slot.",
       };
     }
 
-    console.error("Patient availability lookup failed:", {
-      code: appwriteError?.code,
-      type: appwriteError?.type,
-    });
+    const windows = availabilityResult.rows;
+    const availableWindows = windows.filter(window => window.status === "available");
+    const unavailableWindows = windows.filter(window => window.status === "unavailable");
+    const activeDoctorAppointments = doctorAppointments.rows.filter(row => ["pending", "scheduled"].includes(String(row.status)));
+    const activePatientAppointments = patientAppointments.rows.filter(row => ["pending", "scheduled"].includes(String(row.status)));
+    const countsByClinicDay = new Map<string, number>();
+    for (const appointment of activeDoctorAppointments) {
+      const date = new Date(String(appointment.schedule));
+      if (!Number.isFinite(date.getTime())) continue;
+      const key = clinicDateKey(date, rules.timezone);
+      countsByClinicDay.set(key, (countsByClinicDay.get(key) || 0) + 1);
+    }
 
-    return {
-      ready: false as const,
-      windows: [],
-      reason: "Doctor availability could not be retrieved right now.",
+    const clinicClock = new Intl.DateTimeFormat("en-GB", {
+      timeZone: rules.timezone, hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+    });
+    const localMinuteOfDay = (date: Date) => {
+      const parts = clinicClock.formatToParts(date);
+      const hour = Number(parts.find(part => part.type === "hour")?.value || 0);
+      const minute = Number(parts.find(part => part.type === "minute")?.value || 0);
+      return hour * 60 + minute;
     };
+    const overlaps = (start: number, end: number, appointment: Record<string, unknown>, bufferMinutes = 0) => {
+      const existingStart = new Date(String(appointment.schedule)).getTime();
+      if (!Number.isFinite(existingStart)) return false;
+      const storedDuration = Number(appointment.durationMinutes);
+      const existingDuration = Number.isInteger(storedDuration) && storedDuration >= 5 && storedDuration <= 480 ? storedDuration : 30;
+      const existingEnd = existingStart + existingDuration * 60_000;
+      const buffer = bufferMinutes * 60_000;
+      return existingStart < end + buffer && start - buffer < existingEnd;
+    };
+
+    const now = Date.now();
+    const earliest = now + rules.minNoticeMinutes * 60_000;
+    const latest = now + rules.maxAdvanceDays * 24 * 60 * 60_000;
+    const durationMs = durationMinutes * 60_000;
+    const intervalMs = rules.slotIntervalMinutes * 60_000;
+    const slots: Array<{ $id: string; startAt: string; endAt: string; windowId: string; durationMinutes: number }> = [];
+
+    for (const window of availableWindows) {
+      const windowStart = new Date(String(window.startAt)).getTime();
+      const windowEnd = new Date(String(window.endAt)).getTime();
+      if (!Number.isFinite(windowStart) || !Number.isFinite(windowEnd) || windowEnd - windowStart < durationMs) continue;
+
+      let candidateStart = Math.max(Math.ceil(windowStart / 60_000) * 60_000, Math.ceil(earliest / 60_000) * 60_000);
+      while (candidateStart + durationMs <= windowEnd && candidateStart <= latest && slots.length < 200) {
+        const candidateEnd = candidateStart + durationMs;
+        const dayKey = clinicDateKey(new Date(candidateStart), rules.timezone);
+        const aligned = localMinuteOfDay(new Date(candidateStart)) % rules.slotIntervalMinutes === 0;
+        if (!aligned) {
+          candidateStart += 60_000;
+          continue;
+        }
+
+        const atCapacity = rules.maxDailyAppointments > 0 &&
+          (countsByClinicDay.get(dayKey) || 0) >= rules.maxDailyAppointments;
+        const blocked = unavailableWindows.some(block => {
+          const blockStart = new Date(String(block.startAt)).getTime();
+          const blockEnd = new Date(String(block.endAt)).getTime();
+          return Number.isFinite(blockStart) && Number.isFinite(blockEnd) && blockStart < candidateEnd && candidateStart < blockEnd;
+        });
+        const doctorConflict = activeDoctorAppointments.some(row =>
+          overlaps(candidateStart, candidateEnd, row as unknown as Record<string, unknown>, rules.bufferMinutes)
+        );
+        const patientConflict = activePatientAppointments.some(row =>
+          overlaps(candidateStart, candidateEnd, row as unknown as Record<string, unknown>)
+        );
+
+        if (!atCapacity && !blocked && !doctorConflict && !patientConflict) {
+          slots.push({
+            $id: String(window.$id) + "_" + candidateStart,
+            startAt: new Date(candidateStart).toISOString(),
+            endAt: new Date(candidateEnd).toISOString(),
+            windowId: String(window.$id),
+            durationMinutes,
+          });
+        }
+        candidateStart += intervalMs;
+      }
+      if (slots.length >= 200) break;
+    }
+
+    slots.sort((left, right) => new Date(left.startAt).getTime() - new Date(right.startAt).getTime());
+    return {
+      ready: true as const,
+      windows: slots,
+      truncated: slots.length >= 200,
+      reason: slots.length ? undefined : "No appointment slots match this service, the doctor's published hours and current clinic rules. Try another doctor or date.",
+    };
+  } catch (error: unknown) {
+    const appwriteError = error as { code?: number; type?: string };
+    if (appwriteError?.code === 400 || appwriteError?.code === 404) {
+      return { ready: false as const, windows: [], reason: "Online availability is not fully provisioned. Contact the clinic to book." };
+    }
+    console.error("Patient availability lookup failed:", { code: appwriteError?.code, type: appwriteError?.type });
+    return { ready: false as const, windows: [], reason: "Doctor availability could not be retrieved right now." };
   }
 }
 
