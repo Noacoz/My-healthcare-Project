@@ -12,6 +12,24 @@ import { clinicDateKey, getClinicSchedulingRules } from "@/lib/clinic-scheduling
 
 const DEFAULT_APPOINTMENT_DURATION_MINUTES = 30;
 
+async function listValidationRows(tableId: string, filters: string[]) {
+  const rows: Awaited<ReturnType<typeof tablesDB.listRows>>["rows"] = [];
+  let total = 0;
+  for (let offset = 0; offset < 5000; offset += 500) {
+    const page = await tablesDB.listRows({
+      databaseId: DATABASE_ID!,
+      tableId,
+      queries: [...filters, Query.orderAsc("$id"), Query.limit(500), ...(offset ? [Query.offset(offset)] : [])],
+    });
+    rows.push(...page.rows);
+    total = page.total;
+    if (rows.length >= total) return rows;
+    if (page.rows.length < 500) break;
+  }
+  if (rows.length < total) throw new Error("APPOINTMENT_VALIDATION_LIMIT_EXCEEDED");
+  return rows;
+}
+
 type AvailabilityWindow = {
   $id: string;
   startAt: string | Date;
@@ -64,14 +82,7 @@ export async function assertDoctorAvailability(
 
   let availabilityRows;
   try {
-    availabilityRows = await tablesDB.listRows({
-      databaseId: DATABASE_ID,
-      tableId: AVAILABILITY_COLLECTION_ID,
-      queries: [
-        Query.equal("doctorId", [doctorId]),
-        Query.limit(500),
-      ],
-    });
+    availabilityRows = { rows: await listValidationRows(AVAILABILITY_COLLECTION_ID, [Query.equal("doctorId", [doctorId])]) };
   } catch (error: unknown) {
     const appwriteError = error as { code?: number };
     if (appwriteError?.code === 404) throw new Error("DOCTOR_AVAILABILITY_NOT_CONFIGURED");
@@ -96,15 +107,10 @@ export async function assertDoctorAvailability(
 
   if (!coveredByAvailability || overlapsUnavailable) throw new Error("DOCTOR_NOT_AVAILABLE");
 
-  const existing = await tablesDB.listRows({
-    databaseId: DATABASE_ID,
-    tableId: APPOINTMENT_COLLECTION_ID,
-    queries: [
-      Query.equal("doctorId", [doctorId]),
-      Query.equal("status", ["pending", "scheduled"]),
-      Query.limit(500),
-    ],
-  });
+  const existing = { rows: await listValidationRows(APPOINTMENT_COLLECTION_ID, [
+    Query.equal("doctorId", [doctorId]),
+    Query.equal("status", ["pending", "scheduled"]),
+  ]) };
 
   const bufferMs = rules.bufferMinutes * 60 * 1000;
   const activeOnClinicDay = existing.rows.filter(appointment => {
@@ -159,15 +165,10 @@ export async function assertPatientAvailability(
 
   const requestedStart = startAt.getTime();
   const requestedEnd = requestedStart + durationMinutes * 60 * 1000;
-  const result = await tablesDB.listRows({
-    databaseId: DATABASE_ID,
-    tableId: APPOINTMENT_COLLECTION_ID,
-    queries: [
-      Query.equal("userId", [patientUserId]),
-      Query.equal("status", ["pending", "scheduled"]),
-      Query.limit(500),
-    ],
-  });
+  const result = { rows: await listValidationRows(APPOINTMENT_COLLECTION_ID, [
+    Query.equal("userId", [patientUserId]),
+    Query.equal("status", ["pending", "scheduled"]),
+  ]) };
 
   const conflict = result.rows.some(appointment => {
     if (excludeAppointmentId && appointment.$id === excludeAppointmentId) return false;
