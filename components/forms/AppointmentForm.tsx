@@ -79,6 +79,7 @@ export const AppointmentForm = ({
 
   const selectedDoctorName = form.watch("primaryPhysician");
   const selectedServiceId = form.watch("serviceId");
+  const selectedSchedule = form.watch("schedule");
   const selectedDurationMinutes =
     services?.find((service) => service.id === selectedServiceId)?.durationMinutes || 30;
   const [availability, setAvailability] = useState<{
@@ -338,14 +339,25 @@ export const AppointmentForm = ({
               </CustomFormField>
             )}
 
-            <CustomFormField
-              fieldType={FormFieldType.DATE_PICKER}
-              control={form.control}
-              name="schedule"
-              label="Expected appointment date"
-              showTimeSelect
-              dateFormat="MM/dd/yyyy  -  h:mm aa"
-            />
+            {type === "create" ? (
+              <div className="rounded-xl border border-dark-500 bg-dark-300 p-4">
+                <p className="text-xs font-semibold uppercase tracking-wide text-dark-600">Selected appointment time · {timezone}</p>
+                <p className="mt-2 text-sm font-semibold text-white">
+                  {selectedSchedule instanceof Date && Number.isFinite(selectedSchedule.getTime())
+                    ? formatInTimeZone(selectedSchedule, timezone, { weekday: "long", month: "long", day: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit" })
+                    : "Choose an available slot above."}
+                </p>
+              </div>
+            ) : (
+              <CustomFormField
+                fieldType={FormFieldType.DATE_PICKER}
+                control={form.control}
+                name="schedule"
+                label={"Appointment date and time (" + timezone + ")"}
+                showTimeSelect
+                dateFormat="MM/dd/yyyy  -  h:mm aa"
+              />
+            )}
 
             <div
               className={`flex flex-col gap-6 ${type === "create" && "xl:flex-row"}`}
