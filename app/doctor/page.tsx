@@ -4,10 +4,10 @@ import { redirect } from "next/navigation";
 import { DashboardAnalytics } from "@/components/dashboard/DashboardAnalytics";
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
 import { AssignedPatientClinicalContext } from "@/components/doctor/AssignedPatientClinicalContext";
+import { DoctorAppointmentControls } from "@/components/doctor/DoctorAppointmentControls";
 import { DoctorAvailabilityManager } from "@/components/doctor/DoctorAvailabilityManager";
 import { DoctorEncounterForms } from "@/components/doctor/DoctorEncounterForms";
 import { DoctorOutcomeControls } from "@/components/doctor/DoctorOutcomeControls";
-import { LogoutButton } from "@/components/LogoutButton";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 import { StatusBadge } from "@/components/StatusBadge";
 import { getDoctorAvailability } from "@/lib/actions/availability.actions";
@@ -29,15 +29,6 @@ export default async function DoctorDashboard() {
     return (
       <DashboardShell role="doctor" crossRoleAccess={crossRoleAccess} patientUserId={account.$id}>
       <main className="flex min-h-screen flex-col bg-dark-300 text-white">
-        <header className="border-b border-dark-400 px-5 py-4 md:px-10">
-          <div className="mx-auto flex max-w-7xl items-center justify-between gap-4">
-            <Link href="/" className="text-xl font-bold tracking-tight">
-              Care<span className="text-green-500">Pulse</span>
-              <span className="ml-3 hidden text-sm font-normal text-dark-700 sm:inline">Clinical workspace</span>
-            </Link>
-            <LogoutButton />
-          </div>
-        </header>
         <section className="m-auto w-full max-w-xl px-5 py-12 text-center">
           <p className="text-sm font-medium uppercase tracking-[0.18em] text-green-400">
             Doctor portal
@@ -73,6 +64,9 @@ export default async function DoctorDashboard() {
     status: Status;
     reason: string;
     patient?: { $id: string; name: string } | string | null;
+    proposedSchedule?: string | Date | null;
+    rescheduleStatus?: string | null;
+    rescheduleReason?: string | null;
   }>;
 
   const statusChart = appointmentStatusFromRows(appointments);
@@ -81,16 +75,6 @@ export default async function DoctorDashboard() {
   return (
     <DashboardShell role="doctor" crossRoleAccess={crossRoleAccess} patientUserId={account.$id}>
     <main className="min-h-screen bg-dark-300 text-white">
-      <header className="sticky top-0 z-20 border-b border-dark-400 bg-dark-300/95 px-5 py-4 backdrop-blur md:px-10">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4">
-          <Link href="/" className="text-xl font-bold tracking-tight">
-            Care<span className="text-green-500">Pulse</span>
-            <span className="ml-3 hidden text-sm font-normal text-dark-700 sm:inline">Clinical workspace</span>
-          </Link>
-          <LogoutButton />
-        </div>
-      </header>
-
       <div className="mx-auto max-w-7xl space-y-8 px-5 py-8 md:p-10">
         <section>
           <p className="mb-2 text-sm font-medium uppercase tracking-[0.18em] text-green-400">
@@ -210,6 +194,16 @@ export default async function DoctorDashboard() {
                             appointmentId={appointment.$id}
                             schedule={appointment.schedule}
                           />
+                        )}
+                        {["pending", "scheduled"].includes(appointment.status) && (
+                          <DoctorAppointmentControls
+                            appointmentId={appointment.$id}
+                            status={appointment.status}
+                            rescheduleStatus={appointment.rescheduleStatus}
+                          />
+                        )}
+                        {appointment.rescheduleStatus === "doctor_proposed" && appointment.proposedSchedule && (
+                          <p className="text-xs text-amber-300">Proposed: {formatDateTime(appointment.proposedSchedule).dateTime}</p>
                         )}
                       </div>
                     </article>

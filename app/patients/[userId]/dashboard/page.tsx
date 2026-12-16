@@ -2,9 +2,9 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { DashboardAnalytics } from "@/components/dashboard/DashboardAnalytics";
-import { LogoutButton } from "@/components/LogoutButton";
 import { MedicalRecordUploadForm } from "@/components/MedicalRecordUploadForm";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
+import { PatientAppointmentNegotiation } from "@/components/patient/PatientAppointmentNegotiation";
 import { PatientAppointmentControls } from "@/components/PatientAppointmentControls";
 import { PatientProfileEditor } from "@/components/PatientProfileEditor";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -77,6 +77,9 @@ export default async function PatientDashboard({
     primaryPhysician: string;
     reason: string;
     cancellationReason?: string;
+    proposedSchedule?: string | Date | null;
+    rescheduleStatus?: string | null;
+    rescheduleReason?: string | null;
   }>;
 
   const upcomingCount = appointments.filter((appointment) => {
@@ -95,20 +98,6 @@ export default async function PatientDashboard({
 
   return (
     <main className="min-h-screen bg-dark-300 text-white">
-      <header className="sticky top-0 z-20 border-b border-dark-400 bg-dark-300/95 px-5 py-4 backdrop-blur md:px-10">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4">
-          <Link href="/" className="text-xl font-bold tracking-tight">
-            Care<span className="text-green-500">Pulse</span>
-          </Link>
-          <nav className="hidden items-center gap-6 text-sm text-dark-700 md:flex">
-            <a href="#overview" className="hover:text-white">Overview</a>
-            <a href="#appointments" className="hover:text-white">Appointments</a>
-            <a href="#profile" className="hover:text-white">My profile</a>
-          </nav>
-          <LogoutButton />
-        </div>
-      </header>
-
       <div className="mx-auto max-w-7xl space-y-8 px-5 py-8 md:p-10">
         <section id="overview" className="flex flex-col justify-between gap-5 md:flex-row md:items-end">
           <div>
@@ -241,7 +230,14 @@ export default async function PatientDashboard({
                           )}
                         </div>
                       </div>
-                      {editable && <PatientAppointmentControls appointmentId={appointment.$id} />}
+                      {editable && !["doctor_proposed", "patient_requested"].includes(String(appointment.rescheduleStatus || "")) && <PatientAppointmentControls appointmentId={appointment.$id} />}
+                      <PatientAppointmentNegotiation
+                        appointmentId={appointment.$id}
+                        proposedSchedule={appointment.proposedSchedule}
+                        rescheduleStatus={appointment.rescheduleStatus}
+                        rescheduleReason={appointment.rescheduleReason}
+                        editable={editable}
+                      />
                     </article>
                   );
                 })}

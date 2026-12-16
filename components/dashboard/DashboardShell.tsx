@@ -13,55 +13,55 @@ import { LogoutButton } from "@/components/LogoutButton";
 type DashboardRole = "admin" | "doctor" | "patient";
 type NavigationItem = { href: string; label: string; icon: LucideIcon };
 
-const navigation: Record<DashboardRole, { label: string; items: NavigationItem[] }> = {
-  admin: {
-    label: "Administration",
-    items: [
-      { href: "/admin", label: "Overview", icon: LayoutDashboard },
-      { href: "/admin/patients", label: "Patients", icon: Users },
-      { href: "/admin/doctors", label: "Doctors", icon: Stethoscope },
-      { href: "/admin/services", label: "Departments & services", icon: Building2 },
-      { href: "/admin/reports", label: "Reports", icon: FileText },
-    ],
-  },
-  doctor: {
-    label: "Clinical workspace",
-    items: [
-      { href: "/doctor", label: "Overview", icon: LayoutDashboard },
-      { href: "/doctor#appointments", label: "Appointments", icon: CalendarDays },
-      { href: "/doctor#availability", label: "Availability", icon: Activity },
-      { href: "/doctor/profile", label: "My profile", icon: UserRound },
-    ],
-  },
-  patient: {
-    label: "Patient portal",
-    items: [
-      { href: "#overview", label: "Overview", icon: LayoutDashboard },
-      { href: "#appointments", label: "Appointments", icon: CalendarDays },
-      { href: "#profile", label: "My profile", icon: HeartPulse },
-    ],
-  },
-};
+function getNavigation(role: DashboardRole, patientUserId?: string) {
+  const patientBase = patientUserId
+    ? `/patients/${encodeURIComponent(patientUserId)}/dashboard`
+    : "/patients";
+  const navigation: Record<DashboardRole, { label: string; items: NavigationItem[] }> = {
+    admin: {
+      label: "Administration",
+      items: [
+        { href: "/admin", label: "Overview", icon: LayoutDashboard },
+        { href: "/admin/appointments", label: "Appointments", icon: CalendarDays },
+        { href: "/admin/patients", label: "Patients", icon: Users },
+        { href: "/admin/doctors", label: "Doctors", icon: Stethoscope },
+        { href: "/admin/services", label: "Departments & services", icon: Building2 },
+        { href: "/admin/reports", label: "Reports", icon: FileText },
+      ],
+    },
+    doctor: {
+      label: "Clinical workspace",
+      items: [
+        { href: "/doctor", label: "Overview", icon: LayoutDashboard },
+        { href: "/doctor/appointments", label: "Appointments", icon: CalendarDays },
+        { href: "/doctor/availability", label: "Availability", icon: Activity },
+        { href: "/doctor/profile", label: "My profile", icon: UserRound },
+      ],
+    },
+    patient: {
+      label: "Patient portal",
+      items: [
+        { href: patientBase, label: "Overview", icon: LayoutDashboard },
+        { href: `${patientBase}/appointments`, label: "Appointments", icon: CalendarDays },
+        { href: `${patientBase}/profile`, label: "My profile", icon: HeartPulse },
+      ],
+    },
+  };
+  return navigation[role];
+}
 
 function SidebarLinks({ items, pathname, role }: {
   items: NavigationItem[]; pathname: string; role: DashboardRole;
 }) {
   return (
-    <nav aria-label={navigation[role].label} className="cp-nav-list">
+    <nav aria-label={role === "admin" ? "Administration" : role === "doctor" ? "Clinical workspace" : "Patient portal"} className="cp-nav-list">
       {items.map((item) => {
-        const targetPath = item.href.split("#")[0];
-        const active = role === "patient"
-          ? item.href === "#overview"
-          : role === "doctor"
-            ? (item.href === "/doctor/profile" ? pathname === "/doctor/profile" : item.href === "/doctor" && pathname === "/doctor")
-            : pathname === targetPath;
+        const active = item.href === "/admin" || item.href === "/doctor" || item.href.endsWith("/dashboard")
+          ? pathname === item.href
+          : pathname === item.href || pathname.startsWith(item.href + "/");
         const Icon = item.icon;
-        const href =
-          role === "patient" && item.href.startsWith("#")
-            ? `${pathname}${item.href}`
-            : item.href;
         return (
-          <Link key={item.href} href={href} aria-current={active ? "page" : undefined}
+          <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined}
             className={active ? "cp-nav-link cp-nav-link-active" : "cp-nav-link"}>
             <Icon aria-hidden="true" size={18} strokeWidth={1.8} />
             <span>{item.label}</span>
@@ -84,7 +84,7 @@ export function DashboardShell({
   patientUserId?: string;
 }) {
   const pathname = usePathname();
-  const config = navigation[role];
+  const config = getNavigation(role, patientUserId);
 
   return (
     <div className="cp-dashboard">
@@ -126,12 +126,8 @@ export function DashboardShell({
                 <Link href="/admin" className="text-xs font-semibold text-green-300 transition hover:text-white">Admin</Link>
                 <Link href="/doctor" className="text-xs font-semibold text-green-300 transition hover:text-white">Doctor</Link>
                 {patientUserId && (
-                  <Link
-                    href={`/patients/${encodeURIComponent(patientUserId)}/dashboard`}
-                    className="text-xs font-semibold text-green-300 transition hover:text-white"
-                  >
-                    Patient
-                  </Link>
+                  <Link href={`/patients/${encodeURIComponent(patientUserId)}/dashboard`}
+                    className="text-xs font-semibold text-green-300 transition hover:text-white">Patient</Link>
                 )}
               </nav>
             )}
