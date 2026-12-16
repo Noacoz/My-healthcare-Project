@@ -13,6 +13,7 @@ import { getAvailableDoctors } from "@/lib/actions/doctor-directory.actions";
 import { getMyNotifications } from "@/lib/actions/notification.actions";
 import { getPatientPortalData } from "@/lib/actions/portal.actions";
 import { requirePatient } from "@/lib/auth";
+import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import { appointmentStatusFromRows, monthlyRecordChartData } from "@/lib/dashboard-analytics";
 import { formatDateTime } from "@/lib/utils";
 
@@ -32,10 +33,11 @@ export default async function PatientDashboard({
     redirect("/patients/" + account.$id + "/register");
   }
 
-  const [clinicalData, notifications, doctorDirectory] = await Promise.all([
+  const [clinicalData, notifications, doctorDirectory, schedulingRules] = await Promise.all([
     getPatientClinicalData(),
     getMyNotifications(),
     getAvailableDoctors(),
+    getClinicSchedulingRules(),
   ]);
   const records = clinicalData.records as Array<{
     $id: string;
@@ -230,13 +232,14 @@ export default async function PatientDashboard({
                           )}
                         </div>
                       </div>
-                      {editable && !["doctor_proposed", "patient_requested"].includes(String(appointment.rescheduleStatus || "")) && <PatientAppointmentControls appointmentId={appointment.$id} />}
+                      {editable && !["doctor_proposed", "patient_requested"].includes(String(appointment.rescheduleStatus || "")) && <PatientAppointmentControls appointmentId={appointment.$id} timezone={schedulingRules.timezone} />}
                       <PatientAppointmentNegotiation
                         appointmentId={appointment.$id}
                         proposedSchedule={appointment.proposedSchedule}
                         rescheduleStatus={appointment.rescheduleStatus}
                         rescheduleReason={appointment.rescheduleReason}
                         editable={editable}
+                        timezone={schedulingRules.timezone}
                       />
                     </article>
                   );
