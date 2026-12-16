@@ -36,6 +36,7 @@ type NotificationInput = {
   message: string;
   resourceType: NotificationResourceType;
   resourceId: string;
+  notificationId?: string;
 };
 
 type AuditInput = {
@@ -73,6 +74,7 @@ export async function createCarePulseNotification(input: NotificationInput): Pro
     return true;
   } catch (error: unknown) {
     const appwriteError = error as { code?: number; type?: string };
+    if (appwriteError?.code === 409) return true;
     console.error("CarePulse notification write failed:", {
       code: appwriteError?.code,
       type: appwriteError?.type,
