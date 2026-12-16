@@ -11,7 +11,7 @@ function dayKey(date: Date) {
 export function DoctorWorkloadPanel({ appointments }: { appointments: WorkItem[] }) {
   const now = new Date();
   const days = useMemo(() => Array.from({ length: 7 }, (_, index) => {
-    const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + index);
+    const [year, month, day] = today.split("-").map(Number);\n    const date = new Date(year, month - 1, day + index);
     const key = dayKey(date);
     const items = appointments.filter(item => {
       const scheduled = new Date(item.schedule);
@@ -22,7 +22,7 @@ export function DoctorWorkloadPanel({ appointments }: { appointments: WorkItem[]
       return sum + (Number.isInteger(duration) && duration >= 5 && duration <= 480 ? duration : 30);
     }, 0);
     return { date, items, minutes };
-  }), [appointments]);
+  }), [appointments, today]);
 
   const active = appointments.filter(item => ["pending", "scheduled"].includes(item.status));
   const pending = active.filter(item => item.status === "pending").length;
