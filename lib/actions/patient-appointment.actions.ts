@@ -14,6 +14,7 @@ import { requirePatient } from "@/lib/auth";
 import { findActiveDoctor } from "@/lib/doctor-directory";
 import { assertClinicAppointmentPolicy, assertPatientChangePolicy } from "@/lib/clinic-scheduling-rules";
 import { assertDoctorAvailability } from "@/lib/doctor-availability";
+import { offerWaitlistForCancelledSlot } from "@/lib/server/waitlist";
 import {
   createCarePulseAuditEvent,
   createCarePulseNotification,
@@ -210,6 +211,7 @@ export async function updatePatientAppointment(
             resourceId: String(updated.$id),
           })]
         : []),
+      ...(values.type === "cancel" ? [offerWaitlistForCancelledSlot(String(updated.$id))] : []),
       createCarePulseAuditEvent({
         actorUserId: account.$id,
         actorRole: "patient",
