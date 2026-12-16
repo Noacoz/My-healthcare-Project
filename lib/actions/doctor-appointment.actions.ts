@@ -11,7 +11,7 @@ import {
   tablesDB,
 } from "@/lib/appwrite.config";
 import { requireDoctor, requirePatient } from "@/lib/auth";
-import { assertDoctorAvailability } from "@/lib/doctor-availability";
+import { assertDoctorAvailability, assertPatientAvailability } from "@/lib/doctor-availability";
 import {
   createCarePulseAuditEvent,
   createCarePulseNotification,
@@ -98,6 +98,7 @@ export async function acceptDoctorAppointment(appointmentId: string) {
   }
 
   await assertDoctorAvailability(String(doctor.$id), proposed, Number(existing.durationMinutes) || 30, appointmentId);
+  await assertPatientAvailability(String(existing.userId), proposed, Number(existing.durationMinutes) || 30, appointmentId);
   const updated = await tablesDB.updateRow({
     ...config(),
     rowId: appointmentId,
@@ -209,6 +210,7 @@ export async function respondToDoctorAppointmentProposal(
       return { success: false as const, error: "The assigned doctor could not be verified." };
     }
     await assertDoctorAvailability(existing.doctorId, schedule, Number(existing.durationMinutes) || 30, appointmentId);
+    await assertPatientAvailability(account.$id, schedule, Number(existing.durationMinutes) || 30, appointmentId);
     data = {
       schedule: schedule.toISOString(),
       status: "scheduled",
