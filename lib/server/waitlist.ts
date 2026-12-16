@@ -16,7 +16,7 @@ export async function offerWaitlistForCancelledSlot(appointmentId: string) {
   const result = await tablesDB.listRows({
     databaseId: DATABASE_ID,
     tableId: "appointment_waitlist",
-    queries: [Query.equal("status", ["active"]), Query.limit(100)],
+    queries: [Query.equal("status", ["active"]), Query.orderAsc("createdAt"), Query.limit(100)],
   });
   const candidates = [...result.rows].sort((a,b) =>
     new Date(String(a.createdAt)).getTime() - new Date(String(b.createdAt)).getTime()
