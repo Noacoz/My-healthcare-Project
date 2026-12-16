@@ -11,9 +11,9 @@ import {
   tablesDB,
 } from "@/lib/appwrite.config";
 import { requirePatient } from "@/lib/auth";
-import { findActiveDoctor } from "@/lib/doctor-directory";
 import { assertClinicAppointmentPolicy, assertPatientChangePolicy } from "@/lib/clinic-scheduling-rules";
 import { assertDoctorAvailability } from "@/lib/doctor-availability";
+import { findActiveDoctor } from "@/lib/doctor-directory";
 import { offerWaitlistForCancelledSlot } from "@/lib/server/waitlist";
 import {
   createCarePulseAuditEvent,
