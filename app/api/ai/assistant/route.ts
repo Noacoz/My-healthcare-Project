@@ -4,7 +4,6 @@ import {
   APPOINTMENT_COLLECTION_ID,
   DATABASE_ID,
   DOCTOR_COLLECTION_ID,
-  PATIENT_COLLECTION_ID,
   tablesDB,
 } from "@/lib/appwrite.config";
 import { requireAdmin, requireDoctor, requirePatient } from "@/lib/auth";
@@ -30,7 +29,9 @@ async function resolveRole(): Promise<{
   try {
     const account = await requireAdmin();
     return { role: "admin", accountId: account.$id };
-  } catch {}
+  } catch {
+    // Continue to the next role-specific session cookie.
+  }
 
   try {
     const account = await requireDoctor();
@@ -155,6 +156,16 @@ function validMessages(value: unknown): ChatMessage[] | null {
   return messages;
 }
 
+function jsonResponse(body: Record<string, unknown>, status = 200) {
+  return Response.json(body, {
+    status,
+    headers: {
+      "Cache-Control": "private, no-store, max-age=0",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+}
+
 function instructionsFor(role: AssistantRole, metrics: unknown) {
   const roleGuidance = {
     admin:
@@ -182,12 +193,12 @@ function instructionsFor(role: AssistantRole, metrics: unknown) {
 export async function POST(request: Request) {
   const origin = request.headers.get("origin");
   if (origin && origin !== new URL(request.url).origin) {
-    return Response.json({ error: "This request is not allowed." }, { status: 403 });
+    return jsonResponse({ error: "This request is not allowed." }, 403);
   }
 
   const contentLength = Number(request.headers.get("content-length") || 0);
   if (contentLength > 12000) {
-    return Response.json({ error: "The message is too large." }, { status: 413 });
+    return jsonResponse({ error: "The message is too large." }, 413);
   }
 
   const identity = await resolveRole();
@@ -195,9 +206,9 @@ export async function POST(request: Request) {
   const messages = validMessages(body?.messages);
 
   if (!messages) {
-    return Response.json(
+    return jsonResponse(
       { error: "Send a valid message of up to 1,200 characters." },
-      { status: 400 }
+      400
     );
   }
 
@@ -206,9 +217,9 @@ export async function POST(request: Request) {
     process.env.AI_GATEWAY_API_KEY;
 
   if (!gatewayToken) {
-    return Response.json(
+    return jsonResponse(
       { error: "The AI service is not configured for this deployment yet." },
-      { status: 503 }
+      503
     );
   }
 
@@ -258,9 +269,9 @@ export async function POST(request: Request) {
       console.error("CarePulse AI Gateway request failed:", {
         status: response.status,
       });
-      return Response.json(
+      return jsonResponse(
         { error: "The AI assistant is temporarily unavailable. Please try again." },
-        { status: 502 }
+        502
       );
     }
 
@@ -268,23 +279,20 @@ export async function POST(request: Request) {
     const answer = result?.choices?.[0]?.message?.content;
 
     if (typeof answer !== "string" || !answer.trim()) {
-      return Response.json(
+      return jsonResponse(
         { error: "The AI assistant returned an empty response. Please try again." },
-        { status: 502 }
+        502
       );
     }
 
-    return Response.json(
-      { answer: answer.trim(), role: identity.role },
-      { headers: { "Cache-Control": "private, no-store, max-age=0" } }
-    );
+    return jsonResponse({ answer: answer.trim(), role: identity.role });
   } catch (error: unknown) {
     console.error("CarePulse AI request failed:", {
       name: error instanceof Error ? error.name : "UNKNOWN",
     });
-    return Response.json(
+    return jsonResponse(
       { error: "The AI assistant could not complete that request. Please try again." },
-      { status: 502 }
+      502
     );
   }
 }
