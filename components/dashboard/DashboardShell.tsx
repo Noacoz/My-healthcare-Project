@@ -30,6 +30,7 @@ function getNavigation(role: DashboardRole, patientUserId?: string) {
         { href: "/admin/reports", label: "Reports", icon: FileText },
         { href: "/admin/scheduling", label: "Scheduling rules", icon: CalendarDays },
         { href: "/admin/workload", label: "Doctor workload", icon: Activity },
+        { href: "/admin/waitlist", label: "Waitlist", icon: Users },
       ],
     },
     doctor: {
