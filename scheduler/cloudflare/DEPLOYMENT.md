@@ -1,6 +1,6 @@
 # Cloudflare reminder scheduler deployment
 
-The Worker is configured to invoke the existing CarePulse reminder endpoint every 15 minutes. The production base URL is stored as a non-secret Wrangler variable in wrangler.jsonc; the public workers.dev URL is disabled.
+The Worker is configured to invoke the existing CarePulse reminder endpoint every 15 minutes. The production base URL is stored as a non-secret Wrangler variable in wrangler.jsonc; the public workers.dev URL is disabled. The current reminder endpoint creates in-app notifications only; SMS delivery remains `not_requested` and is not part of this scheduler.
 
 ## Required secret
 
