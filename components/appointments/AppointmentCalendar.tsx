@@ -17,22 +17,41 @@ type CalendarAppointment = {
 
 type ViewMode = "month" | "week" | "day";
 
-const dateKeyInZone = (date: Date, timezone: string) => {
-  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(date);
+function dateKeyInZone(date: Date, timezone: string) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(date);
   const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
   return values.year + "-" + values.month + "-" + values.day;
-};
-const startOfDay = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
-const addDays = (date: Date, days: number) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
-const mondayOf = (date: Date) => {
-  const day = startOfDay(date);
+}
+
+function todayInZone(timezone: string) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(new Date());
+  const values = Object.fromEntries(parts.map(part => [part.type, Number(part.value)]));
+  return new Date(values.year, values.month - 1, values.day, 12);
+}
+
+function addDays(date: Date, days: number) {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days, 12);
+}
+
+function mondayOf(date: Date) {
+  const day = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 12);
   day.setDate(day.getDate() - ((day.getDay() + 6) % 7));
   return day;
-};
+}
 
-function formatTime(value: string | Date) {
+function formatTime(value: string | Date, timezone: string) {
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "Invalid time" : date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  return Number.isNaN(date.getTime())
+    ? "Invalid time"
+    : date.toLocaleTimeString([], { timeZone: timezone, hour: "2-digit", minute: "2-digit" });
+}
+
+function formatDate(date: Date, timezone: string, options: Intl.DateTimeFormatOptions) {
+  return date.toLocaleDateString([], { ...options, timeZone: timezone });
 }
 
 function statusClass(status: string) {
@@ -46,13 +65,15 @@ export function AppointmentCalendar({
   appointments,
   heading = "Live appointment calendar",
   refreshEveryMs = 60000,
+  timezone = "Africa/Nairobi",
 }: {
   appointments: CalendarAppointment[];
   heading?: string;
   refreshEveryMs?: number;
+  timezone?: string;
 }) {
   const router = useRouter();
-  const [anchor, setAnchor] = useState(() => startOfDay(new Date()));
+  const [anchor, setAnchor] = useState(() => todayInZone(timezone));
   const [view, setView] = useState<ViewMode>("week");
   const [showCancelled, setShowCancelled] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<number | null>(null);
@@ -67,67 +88,111 @@ export function AppointmentCalendar({
   }, [router, refreshEveryMs]);
 
   const visibleDates = useMemo(() => {
-    if (view === "day") return [startOfDay(anchor)];
+    if (view === "day") return [anchor];
     if (view === "week") return Array.from({ length: 7 }, (_, index) => addDays(mondayOf(anchor), index));
-    const first = new Date(anchor.getFullYear(), anchor.getMonth(), 1);
-    const gridStart = mondayOf(first);
-    return Array.from({ length: 42 }, (_, index) => addDays(gridStart, index));
+    const first = new Date(anchor.getFullYear(), anchor.getMonth(), 1, 12);
+    return Array.from({ length: 42 }, (_, index) => addDays(mondayOf(first), index));
   }, [anchor, view]);
 
-  const filtered = useMemo(() => appointments.filter(item => showCancelled || item.status !== "cancelled"), [appointments, showCancelled]);
+  const filtered = useMemo(
+    () => appointments.filter(item => showCancelled || item.status !== "cancelled"),
+    [appointments, showCancelled]
+  );
+
   const grouped = useMemo(() => {
     const result = new Map<string, CalendarAppointment[]>();
     for (const date of visibleDates) result.set(dateKeyInZone(date, timezone), []);
     for (const item of filtered) {
       const time = new Date(item.schedule);
-      if (!Number.isNaN(time.getTime())) result.get(dateKeyInZone(time, timezone))?.push(item);
+      if (Number.isFinite(time.getTime())) result.get(dateKeyInZone(time, timezone))?.push(item);
     }
-    for (const items of result.values()) items.sort((a, b) => new Date(a.schedule).getTime() - new Date(b.schedule).getTime());
+    for (const items of result.values()) {
+      items.sort((a, b) => new Date(a.schedule).getTime() - new Date(b.schedule).getTime());
+    }
     return result;
   }, [filtered, visibleDates, timezone]);
 
   const move = (direction: number) => setAnchor(current => view === "month"
-    ? new Date(current.getFullYear(), current.getMonth() + direction, 1)
+    ? new Date(current.getFullYear(), current.getMonth() + direction, 15, 12)
     : addDays(current, direction * (view === "week" ? 7 : 1)));
+
   const label = view === "month"
-    ? anchor.toLocaleDateString([], { month: "long", year: "numeric" })
+    ? formatDate(anchor, timezone, { month: "long", year: "numeric" })
     : view === "week"
-      ? mondayOf(anchor).toLocaleDateString([], { timeZone: timezone, month: "short", day: "numeric" }) + " – " + addDays(mondayOf(anchor), 6).toLocaleDateString([], { timeZone: timezone, month: "short", day: "numeric", year: "numeric" })
-      : anchor.toLocaleDateString([], { timeZone: timezone, weekday: "long", month: "long", day: "numeric", year: "numeric" });
+      ? formatDate(mondayOf(anchor), timezone, { month: "short", day: "numeric" }) + " – " +
+        formatDate(addDays(mondayOf(anchor), 6), timezone, { month: "short", day: "numeric", year: "numeric" })
+      : formatDate(anchor, timezone, { weekday: "long", month: "long", day: "numeric", year: "numeric" });
 
   return (
     <section className="space-y-4 rounded-2xl border border-dark-400 bg-dark-200 p-5 md:p-6" aria-label={heading}>
       <div className="flex flex-col justify-between gap-3 lg:flex-row lg:items-center">
-        <div><h2 className="text-xl font-semibold">{heading}</h2><p className="mt-1 text-xs text-dark-600">Refreshes automatically while this page is open. Times use the clinic timezone: {timezone}.</p></div>
+        <div>
+          <h2 className="text-xl font-semibold">{heading}</h2>
+          <p className="mt-1 text-xs text-dark-600">Auto-refreshes every minute · Clinic timezone: {timezone}</p>
+        </div>
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" onClick={() => move(-1)} className="rounded-lg border border-dark-500 px-3 py-2 text-sm" aria-label="Previous period">‹</button>
-          <button type="button" onClick={() => setAnchor(startOfDay(new Date()))} className="rounded-lg border border-dark-500 px-3 py-2 text-sm">Today</button>
+          <button type="button" onClick={() => setAnchor(todayInZone(timezone))} className="rounded-lg border border-dark-500 px-3 py-2 text-sm">Today</button>
           <button type="button" onClick={() => move(1)} className="rounded-lg border border-dark-500 px-3 py-2 text-sm" aria-label="Next period">›</button>
           <div className="flex rounded-lg border border-dark-500 p-1" role="group" aria-label="Calendar view">
-            {(["day", "week", "month"] as const).map(mode => <button key={mode} type="button" onClick={() => setView(mode)} aria-pressed={view === mode} className={view === mode ? "rounded-md bg-green-700 px-3 py-1.5 text-xs font-semibold text-white" : "rounded-md px-3 py-1.5 text-xs text-dark-700"}>{mode[0].toUpperCase() + mode.slice(1)}</button>)}
+            {(["day", "week", "month"] as const).map(mode => (
+              <button key={mode} type="button" onClick={() => setView(mode)} aria-pressed={view === mode}
+                className={view === mode ? "rounded-md bg-green-700 px-3 py-1.5 text-xs font-semibold text-white" : "rounded-md px-3 py-1.5 text-xs text-dark-700"}>
+                {mode[0].toUpperCase() + mode.slice(1)}
+              </button>
+            ))}
           </div>
         </div>
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-3"><p className="font-medium">{label}</p><label className="flex items-center gap-2 text-xs text-dark-600"><input type="checkbox" checked={showCancelled} onChange={event => setShowCancelled(event.target.checked)} /> Include cancelled</label></div>
-      {view !== "day" && <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-semibold uppercase tracking-wide text-dark-600">{["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(day => <div key={day} className="py-2">{day}</div>)}</div>}
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="font-medium">{label}</p>
+        <label className="flex items-center gap-2 text-xs text-dark-600">
+          <input type="checkbox" checked={showCancelled} onChange={event => setShowCancelled(event.target.checked)} />
+          Include cancelled
+        </label>
+      </div>
+
+      {view !== "day" && (
+        <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-semibold uppercase tracking-wide text-dark-600">
+          {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(day => <div key={day} className="py-2">{day}</div>)}
+        </div>
+      )}
+
       <div className={view === "day" ? "grid gap-3" : "grid grid-cols-7 gap-1"}>
         {visibleDates.map(date => {
-          const key = dateKey(date);
+          const key = dateKeyInZone(date, timezone);
           const items = grouped.get(key) || [];
-          const inMonth = date.getMonth() === anchor.getMonth();
-          return <div key={key} className={(view === "month" && !inMonth ? "opacity-40 " : "") + (view === "day" ? "rounded-xl border border-dark-400 p-3" : "min-h-24 rounded-lg border border-dark-400 p-1.5 md:min-h-32 md:p-2")}>
-            <div className="mb-2 flex items-center justify-between"><span className="text-xs font-semibold text-dark-700">{view === "day" ? date.toLocaleDateString([], { timeZone: timezone, weekday: "long", month: "short", day: "numeric" }) : date.getDate()}</span><span className="text-[10px] text-dark-600">{items.length || ""}</span></div>
-            <div className="space-y-1.5">
-              {items.slice(0, view === "month" ? 3 : 30).map(item => <article key={item.$id} className={"rounded-md border px-2 py-1.5 text-[11px] " + statusClass(item.status)} title={item.reason || "Appointment"}>
-                <p className="font-semibold tabular-nums">{formatTime(item.schedule, timezone)} · {item.status.replace("_", " ")}</p>
-                <p className="mt-0.5 truncate">{item.patient && typeof item.patient === "object" ? item.patient.name || "Patient" : item.primaryPhysician ? "Dr. " + item.primaryPhysician : "Appointment"}</p>
-                {item.rescheduleStatus && <p className="mt-0.5 truncate text-amber-300">{item.rescheduleStatus === "doctor_proposed" ? "Patient response pending" : "Doctor response pending"}</p>}
-              </article>)}
-              {items.length > (view === "month" ? 3 : 30) && <p className="px-1 text-[10px] text-dark-600">+{items.length - (view === "month" ? 3 : 30)} more</p>}
+          const inMonth = formatDate(date, timezone, { month: "numeric" }) === formatDate(anchor, timezone, { month: "numeric" });
+          const maxItems = view === "month" ? 3 : 30;
+          return (
+            <div key={key} className={(view === "month" && !inMonth ? "opacity-40 " : "") +
+              (view === "day" ? "rounded-xl border border-dark-400 p-3" : "min-h-24 rounded-lg border border-dark-400 p-1.5 md:min-h-32 md:p-2")}>
+              <div className="mb-2 flex items-center justify-between">
+                <span className="text-xs font-semibold text-dark-700">
+                  {view === "day" ? formatDate(date, timezone, { weekday: "long", month: "short", day: "numeric" }) : formatDate(date, timezone, { day: "numeric" })}
+                </span>
+                <span className="text-[10px] text-dark-600">{items.length || ""}</span>
+              </div>
+              <div className="space-y-1.5">
+                {items.slice(0, maxItems).map(item => (
+                  <article key={item.$id} className={"rounded-md border px-2 py-1.5 text-[11px] " + statusClass(item.status)} title={item.reason || "Appointment"}>
+                    <p className="font-semibold tabular-nums">{formatTime(item.schedule, timezone)} · {item.status.replaceAll("_", " ")}</p>
+                    <p className="mt-0.5 truncate">
+                      {item.patient && typeof item.patient === "object"
+                        ? item.patient.name || "Patient"
+                        : item.primaryPhysician ? "Dr. " + item.primaryPhysician : "Appointment"}
+                    </p>
+                    {item.rescheduleStatus && <p className="mt-0.5 truncate text-amber-300">{item.rescheduleStatus === "doctor_proposed" ? "Patient response pending" : "Doctor response pending"}</p>}
+                  </article>
+                ))}
+                {items.length > maxItems && <p className="px-1 text-[10px] text-dark-600">+{items.length - maxItems} more</p>}
+              </div>
             </div>
-          </div>;
+          );
         })}
       </div>
+
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-dark-400 pt-3 text-xs text-dark-600">
         <p>{filtered.length} appointments in current data · {appointments.length - filtered.length} cancelled hidden</p>
         <p>{lastUpdated ? "Auto-refresh active · " + new Date(lastUpdated).toLocaleTimeString() : "Starting live refresh…"}</p>
