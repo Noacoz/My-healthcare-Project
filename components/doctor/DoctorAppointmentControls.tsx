@@ -5,6 +5,8 @@ import { useState } from "react";
 
 import {
   acceptDoctorAppointment,
+  declineDoctorAppointment,
+  declinePatientTimeRequest,
   proposeDoctorAppointmentTime,
 } from "@/lib/actions/doctor-appointment.actions";
 import { parseDateTimeLocalInTimeZone } from "@/lib/timezone";
@@ -54,6 +56,32 @@ export function DoctorAppointmentControls({
     } finally { setBusy(false); }
   }
 
+  async function declineRequest() {
+    if (!window.confirm("Decline the patient's requested time? The original appointment will remain unchanged.")) return;
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const result = await declinePatientTimeRequest(appointmentId);
+      if (!result.success) { setError(result.error); return; }
+      setMessage("The requested time was declined. The original appointment remains unchanged.");
+      router.refresh();
+    } catch (cause) {
+      setError(explainActionError(cause));
+    } finally { setBusy(false); }
+  }
+
+  async function declineBooking() {
+    if (!window.confirm("Decline this appointment request and release its time?")) return;
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const result = await declineDoctorAppointment(appointmentId);
+      if (!result.success) { setError(result.error); return; }
+      setMessage("The booking was declined and the patient was notified.");
+      router.refresh();
+    } catch (cause) {
+      setError(explainActionError(cause));
+    } finally { setBusy(false); }
+  }
+
   async function propose(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true); setError(""); setMessage("");
@@ -82,6 +110,8 @@ export function DoctorAppointmentControls({
           {busy ? "Working…" : rescheduleStatus === "patient_requested" ? "Accept requested time" : "Accept appointment"}
         </button>
       )}
+      {rescheduleStatus === "patient_requested" && <button type="button" onClick={declineRequest} disabled={busy} className="ml-2 rounded-lg border border-amber-800 px-3 py-2 text-sm text-amber-200 disabled:opacity-50">Decline requested time</button>}
+      {status === "pending" && !rescheduleStatus && <button type="button" onClick={declineBooking} disabled={busy} className="ml-2 rounded-lg border border-red-800 px-3 py-2 text-sm text-red-300 disabled:opacity-50">Decline booking</button>}
       <details className="rounded-lg border border-dark-500 p-3">
         <summary className="cursor-pointer text-sm font-semibold text-amber-200">
           {status === "pending" ? "Propose another time" : "Reschedule appointment"}
