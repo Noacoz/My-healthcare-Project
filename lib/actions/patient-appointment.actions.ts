@@ -17,8 +17,8 @@ import {
   createCarePulseAuditEvent,
   createCarePulseNotification,
 } from "@/lib/server/operations";
-import { parseStringify } from "@/lib/utils";
 import { offerWaitlistForCancelledAppointment } from "@/lib/server/waitlist";
+import { parseStringify } from "@/lib/utils";
 
 const updateSchema = z.discriminatedUnion("type", [
   z.object({
