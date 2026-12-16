@@ -11,6 +11,7 @@ import {
   tablesDB,
 } from "@/lib/appwrite.config";
 import { requirePatient } from "@/lib/auth";
+import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import { findActiveDoctor } from "@/lib/doctor-directory";
 import {
   createCarePulseAuditEvent,
@@ -121,6 +122,7 @@ export async function updatePatientAppointment(
     }
 
     const existingSchedule = new Date(String(existing.schedule)).getTime();
+    const schedulingRules = await getClinicSchedulingRules();
 
     if (!Number.isFinite(existingSchedule) || existingSchedule <= Date.now()) {
       throw new Error("APPOINTMENT_ALREADY_STARTED");
@@ -165,8 +167,11 @@ export async function updatePatientAppointment(
       notificationTitle = "Appointment cancelled";
       notificationMessage =
         "Your appointment has been cancelled. Contact the clinic if you need help arranging another visit.";
-      auditAction = "appointment.cancelled";
-      auditSummary = "Patient cancelled their appointment.";
+      const insideNoticeWindow = schedulingRules.cancellationNoticeHours > 0 && existingSchedule - Date.now() < schedulingRules.cancellationNoticeHours * 60 * 60 * 1000;
+      auditAction = insideNoticeWindow ? "appointment.late_cancelled" : "appointment.cancelled";
+      auditSummary = insideNoticeWindow
+        ? "Patient cancelled inside the clinic's preferred cancellation notice window."
+        : "Patient cancelled their appointment.";
     }
 
     const updated = await tablesDB.updateRow({
