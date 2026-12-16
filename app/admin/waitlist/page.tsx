@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminWaitlistPage() {
   await requireAdmin().catch(() => redirect("/"));
-  const entries = await getAdminAppointmentWaitlist() as Array<{
+  const entries = await getAdminAppointmentWaitlist() as unknown as Array<{
     $id: string; doctorName?: string; preferredStart: string;
     preferredEnd: string; flexibility: string; status: string; offeredStart?: string;
     offerExpiresAt?: string; reason: string; createdAt: string;
