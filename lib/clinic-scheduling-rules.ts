@@ -34,7 +34,7 @@ export const DEFAULT_CLINIC_RULES: ClinicSchedulingRules = {
   waitlistOfferMinutes: 120,
 };
 
-export async function getClinicSchedulingRules(): Promise<ClinicSchedulingRules> {
+function safeInteger(value: unknown, fallback: number, min: number, max: number) {\n  const number = Number(value);\n  return Number.isInteger(number) ? Math.min(max, Math.max(min, number)) : fallback;\n}\n\nexport async function getClinicSchedulingRules(): Promise<ClinicSchedulingRules> {
   if (!DATABASE_ID) return DEFAULT_CLINIC_RULES;
   try {
     const row = await tablesDB.getRow({
@@ -54,7 +54,7 @@ export async function getClinicSchedulingRules(): Promise<ClinicSchedulingRules>
       reminder24hEnabled: row.reminder24hEnabled !== false,
       reminder2hEnabled: row.reminder2hEnabled !== false,
       waitlistEnabled: row.waitlistEnabled !== false,
-      waitlistOfferMinutes: Number(row.waitlistOfferMinutes ?? DEFAULT_CLINIC_RULES.waitlistOfferMinutes),
+      waitlistOfferMinutes: safeInteger(row.waitlistOfferMinutes, DEFAULT_CLINIC_RULES.waitlistOfferMinutes, 15, 1440),
     };
   } catch (error) {
     const appwriteError = error as { code?: number };
