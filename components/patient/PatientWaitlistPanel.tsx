@@ -15,7 +15,7 @@ type WaitlistEntry = {
   offeredStart?: string | null; offerExpiresAt?: string | null;
 };
 
-export function PatientWaitlistPanel({ entries, enabled }: { entries: WaitlistEntry[]; enabled: boolean }) {
+export function PatientWaitlistPanel({ entries, enabled, defaultDurationMinutes = 30 }: { entries: WaitlistEntry[]; enabled: boolean; defaultDurationMinutes?: number }) {
   const router = useRouter();
   const [doctorName, setDoctorName] = useState("");
   const [preferredStart, setPreferredStart] = useState("");
@@ -35,7 +35,7 @@ export function PatientWaitlistPanel({ entries, enabled }: { entries: WaitlistEn
         preferredStart: new Date(preferredStart),
         preferredEnd: new Date(preferredEnd),
         flexibility, reason, notes,
-        durationMinutes: 30,
+        durationMinutes: defaultDurationMinutes,
       });
       if (!result.success) { setError(result.error); return; }
       setMessage("You have joined the cancellation waitlist.");
@@ -67,7 +67,7 @@ export function PatientWaitlistPanel({ entries, enabled }: { entries: WaitlistEn
   }
 
   return <section className="space-y-4 rounded-2xl border border-dark-400 bg-dark-200 p-5 md:p-6">
-    <div><h2 className="text-xl font-semibold">Cancellation waitlist</h2><p className="mt-1 text-sm text-dark-700">Tell the clinic when you could attend. If a matching appointment opens, you will receive a 30-minute offer to accept or decline.</p></div>
+    <div><h2 className="text-xl font-semibold">Cancellation waitlist</h2><p className="mt-1 text-sm text-dark-700">Tell the clinic when you could attend. If a matching appointment opens, you will receive a 30-minute offer to accept or decline. The request uses the clinic default visit duration ({defaultDurationMinutes} minutes).</p></div>
     {!enabled ? <p className="rounded-xl border border-amber-900 bg-amber-950/30 p-4 text-sm text-amber-100">The clinic waitlist is currently disabled.</p> : <form onSubmit={submit} className="grid gap-3 rounded-xl border border-dark-400 bg-dark-300 p-4 sm:grid-cols-2">
       <label className="space-y-1 text-sm"><span>Preferred doctor (optional)</span><input value={doctorName} onChange={e=>setDoctorName(e.target.value)} maxLength={255} className="w-full rounded-lg border border-dark-500 bg-dark-200 p-3" placeholder="Any available doctor" /></label>
       <label className="space-y-1 text-sm"><span>Flexibility</span><select value={flexibility} onChange={e=>setFlexibility(e.target.value as typeof flexibility)} className="w-full rounded-lg border border-dark-500 bg-dark-200 p-3"><option value="exact">Only within selected dates</option><option value="same_day">Any time on preferred day</option><option value="same_week">Within seven days</option></select></label>
