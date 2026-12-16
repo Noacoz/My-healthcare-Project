@@ -12,7 +12,8 @@ import {
   tablesDB,
 } from "@/lib/appwrite.config";
 import { requireAdmin, requireDoctor, requirePatient } from "@/lib/auth";
-import { clinicDateKey, getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
+import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
+import { generateBookableSlots } from "@/lib/availability-slots";
 import { findActiveDoctor } from "@/lib/doctor-directory";
 import { createCarePulseAuditEvent } from "@/lib/server/operations";
 import { parseStringify } from "@/lib/utils";
@@ -502,93 +503,23 @@ export async function getDoctorBookableAvailability(doctorName: string, duration
     }
 
     const windows = availabilityResult.rows;
-    const availableWindows = windows.filter(window => window.status === "available");
-    const unavailableWindows = windows.filter(window => window.status === "unavailable");
-    const activeDoctorAppointments = doctorAppointments.rows.filter(row => ["pending", "scheduled"].includes(String(row.status)));
-    const activePatientAppointments = patientAppointments.rows.filter(row => ["pending", "scheduled"].includes(String(row.status)));
-    const countsByClinicDay = new Map<string, number>();
-    for (const appointment of activeDoctorAppointments) {
-      const date = new Date(String(appointment.schedule));
-      if (!Number.isFinite(date.getTime())) continue;
-      const key = clinicDateKey(date, rules.timezone);
-      countsByClinicDay.set(key, (countsByClinicDay.get(key) || 0) + 1);
-    }
-
-    const clinicClock = new Intl.DateTimeFormat("en-GB", {
-      timeZone: rules.timezone, hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+    const generated = generateBookableSlots({
+      availableWindows: windows.filter(window => window.status === "available") as unknown as Array<{ $id: string; startAt: string; endAt: string }>,
+      unavailableWindows: windows.filter(window => window.status === "unavailable") as unknown as Array<{ $id: string; startAt: string; endAt: string }>,
+      doctorAppointments: doctorAppointments.rows as unknown as Array<{ $id: string; schedule: string; durationMinutes?: number }>,
+      patientAppointments: patientAppointments.rows as unknown as Array<{ $id: string; schedule: string; durationMinutes?: number }>,
+      timezone: rules.timezone,
+      durationMinutes,
+      rules,
+      now: Date.now(),
+      maxSlots: 200,
     });
-    const localMinuteOfDay = (date: Date) => {
-      const parts = clinicClock.formatToParts(date);
-      const hour = Number(parts.find(part => part.type === "hour")?.value || 0);
-      const minute = Number(parts.find(part => part.type === "minute")?.value || 0);
-      return hour * 60 + minute;
-    };
-    const overlaps = (start: number, end: number, appointment: Record<string, unknown>, bufferMinutes = 0) => {
-      const existingStart = new Date(String(appointment.schedule)).getTime();
-      if (!Number.isFinite(existingStart)) return false;
-      const storedDuration = Number(appointment.durationMinutes);
-      const existingDuration = Number.isInteger(storedDuration) && storedDuration >= 5 && storedDuration <= 480 ? storedDuration : 30;
-      const existingEnd = existingStart + existingDuration * 60_000;
-      const buffer = bufferMinutes * 60_000;
-      return existingStart < end + buffer && start - buffer < existingEnd;
-    };
 
-    const now = Date.now();
-    const earliest = now + rules.minNoticeMinutes * 60_000;
-    const latest = now + rules.maxAdvanceDays * 24 * 60 * 60_000;
-    const durationMs = durationMinutes * 60_000;
-    const intervalMs = rules.slotIntervalMinutes * 60_000;
-    const slots: Array<{ $id: string; startAt: string; endAt: string; windowId: string; durationMinutes: number }> = [];
-
-    for (const window of availableWindows) {
-      const windowStart = new Date(String(window.startAt)).getTime();
-      const windowEnd = new Date(String(window.endAt)).getTime();
-      if (!Number.isFinite(windowStart) || !Number.isFinite(windowEnd) || windowEnd - windowStart < durationMs) continue;
-
-      let candidateStart = Math.max(Math.ceil(windowStart / 60_000) * 60_000, Math.ceil(earliest / 60_000) * 60_000);
-      while (candidateStart + durationMs <= windowEnd && candidateStart <= latest && slots.length < 200) {
-        const candidateEnd = candidateStart + durationMs;
-        const dayKey = clinicDateKey(new Date(candidateStart), rules.timezone);
-        const aligned = localMinuteOfDay(new Date(candidateStart)) % rules.slotIntervalMinutes === 0;
-        if (!aligned) {
-          candidateStart += 60_000;
-          continue;
-        }
-
-        const atCapacity = rules.maxDailyAppointments > 0 &&
-          (countsByClinicDay.get(dayKey) || 0) >= rules.maxDailyAppointments;
-        const blocked = unavailableWindows.some(block => {
-          const blockStart = new Date(String(block.startAt)).getTime();
-          const blockEnd = new Date(String(block.endAt)).getTime();
-          return Number.isFinite(blockStart) && Number.isFinite(blockEnd) && blockStart < candidateEnd && candidateStart < blockEnd;
-        });
-        const doctorConflict = activeDoctorAppointments.some(row =>
-          overlaps(candidateStart, candidateEnd, row as unknown as Record<string, unknown>, rules.bufferMinutes)
-        );
-        const patientConflict = activePatientAppointments.some(row =>
-          overlaps(candidateStart, candidateEnd, row as unknown as Record<string, unknown>)
-        );
-
-        if (!atCapacity && !blocked && !doctorConflict && !patientConflict) {
-          slots.push({
-            $id: String(window.$id) + "_" + candidateStart,
-            startAt: new Date(candidateStart).toISOString(),
-            endAt: new Date(candidateEnd).toISOString(),
-            windowId: String(window.$id),
-            durationMinutes,
-          });
-        }
-        candidateStart += intervalMs;
-      }
-      if (slots.length >= 200) break;
-    }
-
-    slots.sort((left, right) => new Date(left.startAt).getTime() - new Date(right.startAt).getTime());
     return {
       ready: true as const,
-      windows: slots,
-      truncated: slots.length >= 200,
-      reason: slots.length ? undefined : "No appointment slots match this service, the doctor's published hours and current clinic rules. Try another doctor or date.",
+      windows: generated.slots,
+      truncated: generated.truncated,
+      reason: generated.slots.length ? undefined : "No appointment slots match this service, the doctor's published hours and current clinic rules. Try another doctor or date.",
     };
   } catch (error: unknown) {
     const appwriteError = error as { code?: number; type?: string };
