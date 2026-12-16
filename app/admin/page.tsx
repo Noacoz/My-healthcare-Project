@@ -1,10 +1,6 @@
-import Image from "next/image";
-import Link from "next/link";
 
 import { AdminAppointmentsTable } from "@/components/admin/AdminAppointmentsTable";
-import { AdminNavigation } from "@/components/admin/AdminNavigation";
 import { DashboardAnalytics } from "@/components/dashboard/DashboardAnalytics";
-import { LogoutButton } from "@/components/LogoutButton";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 import { PasskeyModal } from "@/components/PasskeyModal";
 import { StatCard } from "@/components/StatCard";
@@ -41,23 +37,6 @@ const AdminPage = async () => {
 
   return (
     <div className="mx-auto flex max-w-7xl flex-col space-y-14">
-      <header className="admin-header">
-        <Link href="/" className="cursor-pointer">
-          <Image
-            src="/assets/icons/logo-full.svg"
-            height={32}
-            width={162}
-            alt="logo"
-            className="h-8 w-fit"
-          />
-        </Link>
-
-        <div className="flex items-center gap-4">
-          <p className="text-16-semibold">Admin Dashboard</p>
-          <LogoutButton />
-        </div>
-      </header>
-
       <main className="admin-main">
         <section className="w-full space-y-4">
           <h1 className="header">Welcome 👋</h1>
@@ -65,9 +44,7 @@ const AdminPage = async () => {
             Start the day with managing new appointments
           </p>
         </section>
-
-        <AdminNavigation />
-        {(!doctorDirectory.ready || !doctorDirectory.registryAvailable) && (
+{(!doctorDirectory.ready || !doctorDirectory.registryAvailable) && (
           <section role="status" className="rounded-xl border border-amber-900/70 bg-amber-950/30 p-4 text-sm leading-6 text-amber-100/80">
             <h2 className="font-semibold text-amber-200">Doctor registry setup required</h2>
             <p className="mt-1">
