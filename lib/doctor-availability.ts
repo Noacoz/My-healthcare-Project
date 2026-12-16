@@ -138,3 +138,49 @@ export async function assertDoctorAvailability(
 
   return { registryAvailable: true as const };
 }
+
+
+export async function assertPatientAvailability(
+  patientUserId: string,
+  startAt: Date,
+  durationMinutes = DEFAULT_APPOINTMENT_DURATION_MINUTES,
+  excludeAppointmentId?: string
+) {
+  if (!DATABASE_ID || !APPOINTMENT_COLLECTION_ID) {
+    throw new Error("PATIENT_AVAILABILITY_NOT_CONFIGURED");
+  }
+  if (typeof patientUserId !== "string" || !patientUserId.trim()) {
+    throw new Error("PATIENT_ACCOUNT_NOT_FOUND");
+  }
+  if (!Number.isInteger(durationMinutes) || durationMinutes < 5 || durationMinutes > 480 ||
+      !Number.isFinite(startAt.getTime()) || startAt.getTime() <= Date.now()) {
+    throw new Error("INVALID_PATIENT_APPOINTMENT_SCHEDULE");
+  }
+
+  const requestedStart = startAt.getTime();
+  const requestedEnd = requestedStart + durationMinutes * 60 * 1000;
+  const result = await tablesDB.listRows({
+    databaseId: DATABASE_ID,
+    tableId: APPOINTMENT_COLLECTION_ID,
+    queries: [
+      Query.equal("userId", [patientUserId]),
+      Query.equal("status", ["pending", "scheduled"]),
+      Query.limit(500),
+    ],
+  });
+
+  const conflict = result.rows.some(appointment => {
+    if (excludeAppointmentId && appointment.$id === excludeAppointmentId) return false;
+    const existingStart = new Date(String(appointment.schedule)).getTime();
+    if (!Number.isFinite(existingStart)) return false;
+    const rawDuration = Number(appointment.durationMinutes);
+    const existingDuration = Number.isInteger(rawDuration) && rawDuration >= 5 && rawDuration <= 480
+      ? rawDuration
+      : DEFAULT_APPOINTMENT_DURATION_MINUTES;
+    const existingEnd = existingStart + existingDuration * 60 * 1000;
+    return existingStart < requestedEnd && requestedStart < existingEnd;
+  });
+
+  if (conflict) throw new Error("PATIENT_TIME_CONFLICT");
+  return { patientAvailable: true as const };
+}
