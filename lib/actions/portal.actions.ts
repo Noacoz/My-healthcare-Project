@@ -10,6 +10,7 @@ import {
   tablesDB,
 } from "@/lib/appwrite.config";
 import { requireDoctor, requirePatient } from "@/lib/auth";
+import { clinicDateKey, getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import { parseStringify } from "@/lib/utils";
 
 function requireStorageConfig() {
@@ -39,7 +40,7 @@ export async function getPatientPortalData() {
       tableId: APPOINTMENT_COLLECTION_ID!,
       queries: [
         Query.equal("userId", [account.$id]),
-        Query.limit(50),
+        Query.limit(500),
       ],
     });
   } catch (error: unknown) {
@@ -85,6 +86,7 @@ export async function getPatientPortalData() {
     patient: patientResult.rows[0] ?? null,
     appointments,
     totalAppointments: appointmentResult.total,
+    appointmentsTruncated: appointmentResult.total > appointments.length,
   });
 }
 
@@ -155,7 +157,7 @@ export async function getDoctorPortalData() {
       queries: [
         Query.equal("doctorId", [doctorProfile.$id]),
         Query.orderAsc("schedule"),
-        Query.limit(100),
+        Query.limit(500),
         Query.select([
           "$id",
           "$createdAt",
@@ -193,18 +195,14 @@ export async function getDoctorPortalData() {
 
   const appointments = result.rows;
   const now = Date.now();
-  const todayStart = new Date();
-  todayStart.setHours(0, 0, 0, 0);
-  const tomorrowStart = new Date(todayStart);
-  tomorrowStart.setDate(tomorrowStart.getDate() + 1);
+  const schedulingRules = await getClinicSchedulingRules();
+  const todayKey = clinicDateKey(new Date(now), schedulingRules.timezone);
 
   const todaysCount = appointments.filter((appointment) => {
-    const scheduledAt = new Date(String(appointment.schedule)).getTime();
-    return (
-      scheduledAt >= todayStart.getTime() &&
-      scheduledAt < tomorrowStart.getTime() &&
-      appointment.status !== "cancelled"
-    );
+    const scheduledAt = new Date(String(appointment.schedule));
+    return Number.isFinite(scheduledAt.getTime()) &&
+      clinicDateKey(scheduledAt, schedulingRules.timezone) === todayKey &&
+      appointment.status !== "cancelled";
   }).length;
 
   const upcomingCount = appointments.filter((appointment) => {
@@ -222,6 +220,7 @@ export async function getDoctorPortalData() {
     },
     appointments,
     totalAppointments: result.total,
+    appointmentsTruncated: result.total > appointments.length,
     todaysCount,
     upcomingCount,
     pendingCount: appointments.filter(
