@@ -1,3 +1,4 @@
+import { AppointmentCalendar } from "@/components/appointments/AppointmentCalendar";
 import { AdminAppointmentsTable } from "@/components/admin/AdminAppointmentsTable";
 import { PasskeyModal } from "@/components/PasskeyModal";
 import { getRecentAppointmentList } from "@/lib/actions/appointment.actions";
@@ -41,6 +42,7 @@ export default async function AdminAppointmentsPage() {
           Review new requests, confirm bookings, resolve schedule changes and monitor cancellations. Doctors handle their own appointment acceptance and proposed times; administrators retain clinic-wide oversight.
         </p>
       </header>
+      <AppointmentCalendar appointments={negotiationRows.length ? appointments.documents as unknown as Array<{ $id: string; schedule: string | Date; status: string; primaryPhysician: string }> : appointments.documents as unknown as Array<{ $id: string; schedule: string | Date; status: string; primaryPhysician: string }>} heading="Clinic appointment calendar" />
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <article className="rounded-2xl border border-dark-400 bg-dark-200 p-5"><p className="text-sm text-dark-700">Pending requests</p><p className="mt-3 text-3xl font-bold tabular-nums">{appointments.pendingCount}</p></article>
         <article className="rounded-2xl border border-dark-400 bg-dark-200 p-5"><p className="text-sm text-dark-700">Confirmed</p><p className="mt-3 text-3xl font-bold tabular-nums">{appointments.scheduledCount}</p></article>
