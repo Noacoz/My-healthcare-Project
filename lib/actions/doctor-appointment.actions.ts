@@ -157,10 +157,17 @@ export async function proposeDoctorAppointmentTime(input: unknown) {
     return { success: false as const, error: "Wait for the patient to respond before sending another proposal." };
   }
 
+  const durationMinutes = Number(existing.durationMinutes) || 30;
   await assertDoctorAvailability(
     String(doctor.$id),
     values.data.proposedSchedule,
-    Number(existing.durationMinutes) || 30,
+    durationMinutes,
+    values.data.appointmentId
+  );
+  await assertPatientAvailability(
+    String(existing.userId),
+    values.data.proposedSchedule,
+    durationMinutes,
     values.data.appointmentId
   );
 
