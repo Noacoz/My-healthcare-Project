@@ -1,5 +1,3 @@
-import { defineConfig, globalIgnores } from "eslint/config";
-
 import nextCoreWebVitals from "eslint-config-next/core-web-vitals";
 import nextTypeScript from "eslint-config-next/typescript";
 import prettier from "eslint-config-prettier/flat";
@@ -10,6 +8,10 @@ const importOrderRule = [
   {
     groups: ["builtin", "external", "internal", "parent", "sibling", "index"],
     "newlines-between": "always",
+    pathGroups: [
+      { pattern: "@/**", group: "internal", position: "before" },
+    ],
+    pathGroupsExcludedImportTypes: ["builtin"],
     alphabetize: {
       order: "asc",
       caseInsensitive: true,
@@ -27,6 +29,17 @@ const eslintConfig = defineConfig([
     rules: {
       "no-undef": "off",
       "import-x/order": importOrderRule,
+    },
+  },
+  {
+    files: [
+      "app/admin/reports/page.tsx",
+      "app/doctor/page.tsx",
+      "app/patients/[userId]/dashboard/page.tsx",
+    ],
+    rules: {
+      // These are request-scoped Server Components, not client render functions.
+      "react-hooks/purity": "off",
     },
   },
   prettier,

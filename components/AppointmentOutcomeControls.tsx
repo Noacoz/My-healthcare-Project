@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { setAdminAppointmentOutcome } from "@/lib/actions/appointment.actions";
 
@@ -15,10 +15,42 @@ export function AppointmentOutcomeControls({
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const [canRecordOutcome, setCanRecordOutcome] = useState(false);
 
-  const scheduledAt = new Date(schedule).getTime();
+  useEffect(() => {
+    const scheduledAt = new Date(schedule).getTime();
 
-  if (!Number.isFinite(scheduledAt) || scheduledAt > Date.now()) {
+    if (!Number.isFinite(scheduledAt)) {
+      setCanRecordOutcome(false);
+      return;
+    }
+
+    let timeoutId: number | undefined;
+
+    const updateAvailability = () => {
+      const remaining = scheduledAt - Date.now();
+
+      if (remaining <= 0) {
+        setCanRecordOutcome(true);
+        return;
+      }
+
+      timeoutId = window.setTimeout(
+        updateAvailability,
+        Math.min(remaining, 2_147_483_647)
+      );
+    };
+
+    updateAvailability();
+
+    return () => {
+      if (timeoutId !== undefined) {
+        window.clearTimeout(timeoutId);
+      }
+    };
+  }, [schedule]);
+
+  if (!canRecordOutcome) {
     return null;
   }
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import {
   blockDoctorAvailability,
@@ -40,6 +40,16 @@ export function DoctorAvailabilityManager({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [currentTime, setCurrentTime] = useState<number | null>(null);
+
+  useEffect(() => {
+    const updateCurrentTime = () => setCurrentTime(Date.now());
+
+    updateCurrentTime();
+    const intervalId = window.setInterval(updateCurrentTime, 60_000);
+
+    return () => window.clearInterval(intervalId);
+  }, []);
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -244,8 +254,9 @@ export function DoctorAvailabilityManager({
                       {window.note ? " · " + window.note : ""}
                     </p>
                   </div>
-                  {["available", "unavailable"].includes(window.status) &&
-                    new Date(String(window.startAt)).getTime() > Date.now() && (
+                  {currentTime !== null &&
+                    ["available", "unavailable"].includes(window.status) &&
+                    new Date(String(window.startAt)).getTime() > currentTime && (
                       <button
                         type="button"
                         disabled={pending}
