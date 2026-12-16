@@ -12,8 +12,8 @@ import {
   tablesDB,
 } from "@/lib/appwrite.config";
 import { requireAdmin, requireDoctor, requirePatient } from "@/lib/auth";
-import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import { generateBookableSlots } from "@/lib/availability-slots";
+import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import { findActiveDoctor } from "@/lib/doctor-directory";
 import { createCarePulseAuditEvent } from "@/lib/server/operations";
 import { parseStringify } from "@/lib/utils";
