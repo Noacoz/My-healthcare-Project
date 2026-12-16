@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 
 import { AppointmentCalendar } from "@/components/appointments/AppointmentCalendar";
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
+import { AppointmentCalendar } from "@/components/appointments/AppointmentCalendar";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 import { PatientAppointmentNegotiation } from "@/components/patient/PatientAppointmentNegotiation";
 import { PatientAppointmentTimeline } from "@/components/patient/PatientAppointmentTimeline";
@@ -37,6 +38,19 @@ export default async function PatientAppointmentsPage({ params }: SearchParamPro
       <AppointmentCalendar appointments={rows} heading="Your appointment calendar" timezone={rules.timezone} />
       {/* Server timestamp keeps the upcoming/past split consistent for this dynamic page render. */}
       {/* eslint-disable-next-line react-hooks/purity */}
+      <AppointmentCalendar
+        appointments={rows.map(row => ({
+          $id: row.$id,
+          schedule: row.schedule,
+          status: row.status,
+          primaryPhysician: row.primaryPhysician,
+          reason: row.reason,
+          rescheduleStatus: row.rescheduleStatus,
+          proposedSchedule: row.proposedSchedule,
+        }))}
+        heading="Your appointment calendar"
+        timezone={rules.timezone}
+      />
       <PatientAppointmentTimeline appointments={rows} referenceTime={Date.now()} timezone={rules.timezone} />
       <PatientWaitlistPanel entries={waitlist.entries as Array<{ $id: string; status: string; primaryPhysician: string; preferredStartAt: string | Date; preferredEndAt: string | Date; offeredSchedule?: string | Date | null; offerExpiresAt?: string | Date | null }>} cancelledAppointmentIds={rows.filter(row => row.status === "cancelled").map(row => row.$id)} ready={waitlist.ready} timezone={rules.timezone} />
       <section className="space-y-4">
