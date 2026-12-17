@@ -17,7 +17,7 @@ import {
   storage,
   tablesDB,
 } from "@/lib/appwrite.config";
-import { requireAdmin, requireDoctor, requirePatient } from "@/lib/auth";
+import { requireAdmin, requireAdminPermission, requireDoctor, requirePatient } from "@/lib/auth";
 import {
   canDoctorAccessMedicalRecord,
   decideMedicalRecordSharingTransition,
@@ -1283,7 +1283,7 @@ export async function createLabOrder(input: unknown) {
 
 export async function getAdminLabOrderInbox() {
   try {
-    await requireAdmin();
+    await requireAdminPermission("lab:read");
     await requireLabOrderSchema();
 
     const result = await tablesDB.listRows({
@@ -1372,7 +1372,7 @@ export async function updateLabOrderProgress(input: unknown) {
       };
     }
 
-    const admin = await requireAdmin();
+    const admin = await requireAdminPermission("lab:manage");
     await requireLabOrderSchema();
 
     const values = parsed.data;
