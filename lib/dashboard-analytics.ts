@@ -40,6 +40,16 @@ export function appointmentStatusFromRows(
   });
 }
 
+function subtractCalendarMonths(reference: Date, months: number): Date {
+  const date = new Date(reference);
+  const originalDay = date.getUTCDate();
+  date.setUTCDate(1);
+  date.setUTCMonth(date.getUTCMonth() - months);
+  const lastDay = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate();
+  date.setUTCDate(Math.min(originalDay, lastDay));
+  return date;
+}
+
 export function appointmentStatusDataByRange(
   rows: Array<{ status?: string; schedule?: string | Date }>,
   referenceDate = new Date()
@@ -47,10 +57,7 @@ export function appointmentStatusDataByRange(
   const reference = Number.isFinite(referenceDate.getTime()) ? referenceDate : new Date();
   const ranges = [3, 6, 12, 24];
   return Object.fromEntries(ranges.map((months) => {
-    const cutoff = new Date(reference);
-    cutoff.setUTCDate(1);
-    cutoff.setUTCHours(0, 0, 0, 0);
-    cutoff.setUTCMonth(cutoff.getUTCMonth() - months + 1);
+    const cutoff = subtractCalendarMonths(reference, months);
     const filtered = rows.filter((row) => {
       const date = new Date(String(row.schedule || ""));
       return Number.isFinite(date.getTime()) && date >= cutoff && date <= reference;
