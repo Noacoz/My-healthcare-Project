@@ -845,9 +845,12 @@ export async function getAssignedPatientClinicalContext(appointmentId: string) {
       patient: null,
       consultations: [],
       recentPrescriptions: [],
-        sharedDocuments: [],
+      sharedDocuments: [],
       vitalReadings: [],
       vitalsReady: false,
+      labOrders: [],
+      labOrdersReady: false,
+      prescriptionReconciliationReady: false,
     };
   }
 }
@@ -1244,6 +1247,7 @@ export async function getAdminLabOrderInbox() {
         orderedAt: String(row.orderedAt || ""),
         resultSummary: String(row.resultSummary || ""),
         resultUrgency: String(row.resultUrgency || "routine"),
+        cancellationReason: String(row.cancellationReason || ""),
       };
     }));
 
@@ -1251,6 +1255,7 @@ export async function getAdminLabOrderInbox() {
       ready: true as const,
       orders,
       total: result.total,
+      truncated: result.total > orders.length,
     };
   } catch (error: unknown) {
     if (
@@ -2144,6 +2149,8 @@ export async function getPatientClinicalData() {
         consultations: [],
         vitals: [],
         vitalsReady: false,
+        labOrders: [],
+        labOrdersReady: false,
         sharingReady: false,
       };
     }
