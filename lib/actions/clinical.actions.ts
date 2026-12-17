@@ -1031,6 +1031,479 @@ export async function recordPatientVitalSigns(input: unknown) {
   }
 }
 
+export async function createLabOrder(input: unknown) {
+  try {
+    const parsed = labOrderSchema.safeParse(input);
+
+    if (!parsed.success) {
+      return {
+        success: false as const,
+        error: "Check the test name, priority and clinical details.",
+      };
+    }
+
+    await requireLabOrderSchema();
+    const values = parsed.data;
+    const context = await getAppointmentContextForDoctor(values.appointmentId);
+
+    const row = await tablesDB.createRow({
+      databaseId: DATABASE_ID!,
+      tableId: LAB_ORDERS_TABLE,
+      rowId: ID.unique(),
+      data: {
+        patientId: String(context.patient.$id),
+        doctorId: context.doctor.doctorId,
+        appointmentId: String(context.appointment.$id),
+        orderedByUserId: context.doctor.userId,
+        testName: values.testName,
+        testCode: values.testCode || "",
+        priority: values.priority,
+        status: "requested",
+        clinicalQuestion: values.clinicalQuestion || "",
+        instructions: values.instructions || "",
+        orderedAt: new Date().toISOString(),
+      },
+    });
+
+    await createCarePulseAuditEvent({
+      actorUserId: context.doctor.userId,
+      actorRole: "doctor",
+      action: "lab.order_created",
+      resourceType: "lab_order",
+      resourceId: String(row.$id),
+      patientId: String(context.patient.$id),
+      summary: "Doctor ordered a laboratory test for an assigned encounter.",
+    });
+
+    revalidatePath("/doctor");
+    revalidatePath("/admin/laboratory");
+    revalidatePath(
+      "/patients/" + String(context.appointment.userId) + "/dashboard"
+    );
+
+    return {
+      success: true as const,
+      message: "Laboratory order created and added to the clinic work queue.",
+      labOrder: parseStringify(row),
+    };
+  } catch (error: unknown) {
+    const code = getErrorCode(error);
+
+    if (error instanceof Error && error.message === "LAB_ORDER_SCHEMA_NOT_READY") {
+      return {
+        success: false as const,
+        error: "Laboratory orders are not configured yet. Ask the clinic administrator to complete the reviewed clinical workflow migration.",
+      };
+    }
+
+    if (
+      error instanceof Error &&
+      [
+        "UNAUTHORIZED",
+        "FORBIDDEN",
+        "DOCTOR_PROFILE_INACTIVE",
+        "APPOINTMENT_NOT_ASSIGNED",
+        "APPOINTMENT_NOT_CLINICAL",
+        "APPOINTMENT_NOT_STARTED",
+        "PATIENT_PROFILE_MISSING",
+      ].includes(error.message)
+    ) {
+      return {
+        success: false as const,
+        error: "Only the active doctor assigned to a started appointment can order a test.",
+      };
+    }
+
+    console.error("Laboratory order creation failed:", {
+      code,
+      type: error && typeof error === "object"
+        ? (error as { type?: string }).type
+        : undefined,
+    });
+
+    return {
+      success: false as const,
+      error: "The laboratory order could not be created. Please try again.",
+    };
+  }
+}
+
+export async function getAdminLabOrderInbox() {
+  try {
+    await requireAdmin();
+    await requireLabOrderSchema();
+
+    const result = await tablesDB.listRows({
+      databaseId: DATABASE_ID!,
+      tableId: LAB_ORDERS_TABLE,
+      queries: [
+        Query.equal("status", ["requested", "collected", "processing", "result_ready"]),
+        Query.orderAsc("orderedAt"),
+        Query.limit(100),
+      ],
+    });
+
+    const orders = await Promise.all(result.rows.map(async (row) => {
+      const [patient, doctor] = await Promise.all([
+        tablesDB.getRow({
+          databaseId: DATABASE_ID!,
+          tableId: PATIENT_COLLECTION_ID!,
+          rowId: String(row.patientId),
+        }).catch(() => null),
+        tablesDB.getRow({
+          databaseId: DATABASE_ID!,
+          tableId: DOCTOR_COLLECTION_ID!,
+          rowId: String(row.doctorId),
+        }).catch(() => null),
+      ]);
+
+      return {
+        $id: String(row.$id),
+        patientId: String(row.patientId),
+        patientName: String(patient?.name || "Patient record unavailable"),
+        doctorName: String(doctor?.name || "Doctor record unavailable"),
+        appointmentId: String(row.appointmentId),
+        testName: String(row.testName || ""),
+        testCode: String(row.testCode || ""),
+        priority: String(row.priority || "routine"),
+        status: String(row.status || ""),
+        clinicalQuestion: String(row.clinicalQuestion || ""),
+        instructions: String(row.instructions || ""),
+        orderedAt: String(row.orderedAt || ""),
+        resultSummary: String(row.resultSummary || ""),
+        resultUrgency: String(row.resultUrgency || "routine"),
+      };
+    }));
+
+    return {
+      ready: true as const,
+      orders,
+      total: result.total,
+    };
+  } catch (error: unknown) {
+    if (
+      error instanceof Error &&
+      ["UNAUTHORIZED", "FORBIDDEN"].includes(error.message)
+    ) {
+      return {
+        ready: false as const,
+        orders: [],
+        total: 0,
+        reason: "Administrator access is required to manage laboratory orders.",
+      };
+    }
+
+    return {
+      ready: false as const,
+      orders: [],
+      total: 0,
+      reason: error instanceof Error && error.message === "LAB_ORDER_SCHEMA_NOT_READY"
+        ? "The laboratory order table is not provisioned yet. Run the reviewed clinical workflow migration in the approved environment."
+        : "The laboratory work queue could not be loaded. Please try again.",
+    };
+  }
+}
+
+export async function updateLabOrderProgress(input: unknown) {
+  let transactionId: string | undefined;
+  let transactionOpen = false;
+
+  try {
+    const parsed = labOrderProgressSchema.safeParse(input);
+
+    if (!parsed.success) {
+      return {
+        success: false as const,
+        error: "Check the laboratory status, result details or cancellation reason.",
+      };
+    }
+
+    const admin = await requireAdmin();
+    await requireLabOrderSchema();
+
+    const values = parsed.data;
+    const transaction = await tablesDB.createTransaction({ ttl: 30 });
+    transactionId = transaction.$id;
+    transactionOpen = true;
+
+    const order = await tablesDB.getRow({
+      databaseId: DATABASE_ID!,
+      tableId: LAB_ORDERS_TABLE,
+      rowId: values.labOrderId,
+      transactionId,
+    });
+
+    const transition = decideLabOrderProgress({
+      currentStatus: String(order.status || ""),
+      nextStatus: values.status,
+      resultSummary: values.resultSummary,
+      resultDetails: values.resultDetails,
+      resultUrgency: values.resultUrgency,
+      cancellationReason: values.cancellationReason,
+    });
+
+    if (!transition.allowed) {
+      return {
+        success: false as const,
+        error: transition.reason,
+      };
+    }
+
+    const now = new Date().toISOString();
+    const updateData: Record<string, unknown> = {
+      status: transition.status,
+    };
+
+    if (transition.status === "collected") {
+      updateData.collectedAt = now;
+    } else if (transition.status === "processing") {
+      updateData.processingAt = now;
+    } else if (transition.status === "result_ready") {
+      updateData.resultSummary = transition.resultSummary;
+      updateData.resultDetails = transition.resultDetails;
+      updateData.resultUrgency = transition.resultUrgency;
+      updateData.resultEnteredByUserId = admin.$id;
+      updateData.resultEnteredAt = now;
+    } else if (transition.status === "cancelled") {
+      updateData.cancellationReason = transition.cancellationReason;
+    }
+
+    const updated = await tablesDB.updateRow({
+      databaseId: DATABASE_ID!,
+      tableId: LAB_ORDERS_TABLE,
+      rowId: values.labOrderId,
+      transactionId,
+      data: updateData,
+    });
+
+    await tablesDB.updateTransaction({
+      transactionId,
+      commit: true,
+    });
+    transactionOpen = false;
+
+    await createCarePulseAuditEvent({
+      actorUserId: admin.$id,
+      actorRole: "admin",
+      action: transition.status === "result_ready"
+        ? "lab.result_entered"
+        : transition.status === "cancelled"
+          ? "lab.order_cancelled"
+          : "lab.order_progress_updated",
+      resourceType: "lab_order",
+      resourceId: String(updated.$id),
+      patientId: String(order.patientId),
+      summary: transition.status === "result_ready"
+        ? "Authorized clinic staff entered a laboratory result pending clinician review."
+        : transition.status === "cancelled"
+          ? "Authorized clinic staff cancelled a laboratory order before processing."
+          : "Authorized clinic staff updated laboratory order progress.",
+    });
+
+    revalidatePath("/admin/laboratory");
+    revalidatePath("/doctor");
+    revalidatePath(
+      "/patients/" + String(order.patientId) + "/dashboard"
+    );
+
+    return {
+      success: true as const,
+      status: transition.status,
+      message: transition.status === "result_ready"
+        ? "Result saved and sent to the ordering doctor for review. It is not visible to the patient yet."
+        : transition.status === "cancelled"
+          ? "Laboratory order cancelled."
+          : transition.status === "collected"
+            ? "Sample collection recorded."
+            : "Laboratory order moved to processing.",
+    };
+  } catch (error: unknown) {
+    const code = getErrorCode(error);
+
+    if (code === 409) {
+      return {
+        success: false as const,
+        error: "This laboratory order changed in another session. Refresh the queue and try again.",
+      };
+    }
+
+    if (error instanceof Error && error.message === "LAB_ORDER_SCHEMA_NOT_READY") {
+      return {
+        success: false as const,
+        error: "Laboratory order schema is not ready. No order was changed.",
+      };
+    }
+
+    console.error("Laboratory progress update failed:", {
+      code,
+      type: error && typeof error === "object"
+        ? (error as { type?: string }).type
+        : undefined,
+    });
+
+    return {
+      success: false as const,
+      error: "The laboratory order could not be updated. Please try again.",
+    };
+  } finally {
+    if (transactionOpen && transactionId) {
+      try {
+        await tablesDB.updateTransaction({ transactionId, rollback: true });
+      } catch {
+        // The transaction may have expired or been committed already.
+      }
+    }
+  }
+}
+
+export async function reviewLabOrderResult(labOrderId: string) {
+  let transactionId: string | undefined;
+  let transactionOpen = false;
+
+  try {
+    if (
+      typeof labOrderId !== "string" ||
+      !labOrderId.trim() ||
+      labOrderId.length > 36
+    ) {
+      return {
+        success: false as const,
+        error: "Invalid laboratory order reference.",
+      };
+    }
+
+    await requireLabOrderSchema();
+    const doctor = await getDoctorContext();
+
+    const transaction = await tablesDB.createTransaction({ ttl: 30 });
+    transactionId = transaction.$id;
+    transactionOpen = true;
+
+    const order = await tablesDB.getRow({
+      databaseId: DATABASE_ID!,
+      tableId: LAB_ORDERS_TABLE,
+      rowId: labOrderId,
+      transactionId,
+    });
+
+    if (!canDoctorReviewLabResult({
+      status: String(order.status || ""),
+      orderDoctorId: String(order.doctorId || ""),
+      authenticatedDoctorId: doctor.doctorId,
+    })) {
+      return {
+        success: false as const,
+        error: "Only the original ordering doctor can review a result that is ready for review.",
+      };
+    }
+
+    const appointment = await tablesDB.getRow({
+      databaseId: DATABASE_ID!,
+      tableId: APPOINTMENT_COLLECTION_ID!,
+      rowId: String(order.appointmentId),
+    });
+    const patient = await getPatientProfile(String(appointment.userId));
+
+    if (
+      !patient ||
+      appointment.doctorId !== doctor.doctorId ||
+      String(patient.$id) !== String(order.patientId)
+    ) {
+      return {
+        success: false as const,
+        error: "The laboratory order no longer matches this doctor's patient and encounter.",
+      };
+    }
+
+    const reviewedAt = new Date().toISOString();
+    const updated = await tablesDB.updateRow({
+      databaseId: DATABASE_ID!,
+      tableId: LAB_ORDERS_TABLE,
+      rowId: labOrderId,
+      transactionId,
+      data: {
+        status: "reviewed",
+        reviewedByUserId: doctor.userId,
+        reviewedAt,
+      },
+    });
+
+    await tablesDB.updateTransaction({
+      transactionId,
+      commit: true,
+    });
+    transactionOpen = false;
+
+    await createCarePulseAuditEvent({
+      actorUserId: doctor.userId,
+      actorRole: "doctor",
+      action: "lab.result_reviewed",
+      resourceType: "lab_order",
+      resourceId: labOrderId,
+      patientId: String(patient.$id),
+      summary: "The ordering doctor reviewed a laboratory result for the patient.",
+    });
+
+    revalidatePath("/doctor");
+    revalidatePath(
+      "/patients/" + String(appointment.userId) + "/dashboard"
+    );
+    revalidatePath("/admin/laboratory");
+
+    return {
+      success: true as const,
+      message: "Laboratory result reviewed. It is now available in the patient's portal.",
+      labOrder: parseStringify(updated),
+    };
+  } catch (error: unknown) {
+    const code = getErrorCode(error);
+
+    if (code === 409) {
+      return {
+        success: false as const,
+        error: "This laboratory result was updated in another session. Refresh the clinical record.",
+      };
+    }
+
+    if (error instanceof Error && error.message === "LAB_ORDER_SCHEMA_NOT_READY") {
+      return {
+        success: false as const,
+        error: "Laboratory orders are not provisioned yet.",
+      };
+    }
+
+    if (
+      error instanceof Error &&
+      ["UNAUTHORIZED", "FORBIDDEN", "DOCTOR_PROFILE_INACTIVE"].includes(error.message)
+    ) {
+      return {
+        success: false as const,
+        error: "Your active doctor account is required to review this result.",
+      };
+    }
+
+    console.error("Laboratory result review failed:", {
+      code,
+      type: error && typeof error === "object"
+        ? (error as { type?: string }).type
+        : undefined,
+    });
+
+    return {
+      success: false as const,
+      error: "The laboratory result could not be reviewed. Please try again.",
+    };
+  } finally {
+    if (transactionOpen && transactionId) {
+      try {
+        await tablesDB.updateTransaction({ transactionId, rollback: true });
+      } catch {
+        // The transaction may have expired or been committed already.
+      }
+    }
+  }
+}
+
 export async function createPrescription(input: unknown) {
   try {
     const parsed = prescriptionSchema.safeParse(input);
