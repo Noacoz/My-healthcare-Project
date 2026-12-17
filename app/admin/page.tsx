@@ -1,6 +1,7 @@
 
 import { AdminAppointmentsTable } from "@/components/admin/AdminAppointmentsTable";
 import { DashboardAnalytics } from "@/components/dashboard/DashboardAnalytics";
+import { WorldTimeZonePanel } from "@/components/dashboard/WorldTimeZonePanel";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 import { PasskeyModal } from "@/components/PasskeyModal";
 import { StatCard } from "@/components/StatCard";
@@ -57,6 +58,8 @@ const AdminPage = async () => {
             </p>
           </section>
         )}
+
+        <WorldTimeZonePanel clinicTimeZone={schedulingRules.timezone} />
 
         <NotificationCenter
           ready={notifications.ready}
