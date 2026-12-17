@@ -113,7 +113,27 @@ export function AssignedPatientClinicalContext({
         return;
       }
 
-      setPatient(result.patient as PatientContext);
+      const context = result.patient;
+
+      setPatient({
+        ...context,
+        vitalReadings: Array.isArray(context.vitalReadings)
+          ? context.vitalReadings
+          : [],
+        consultations: Array.isArray(result.consultations)
+          ? result.consultations
+          : [],
+        recentPrescriptions: Array.isArray(result.recentPrescriptions)
+          ? result.recentPrescriptions
+          : [],
+        prescriptionReconciliationReady:
+          context.prescriptionReconciliationReady === true,
+        sharedDocuments: Array.isArray(result.sharedDocuments)
+          ? result.sharedDocuments
+          : [],
+        labOrdersReady: result.labOrdersReady === true,
+        labOrders: Array.isArray(result.labOrders) ? result.labOrders : [],
+      });
     } catch {
       setError("Patient clinical context could not be retrieved.");
     } finally {
