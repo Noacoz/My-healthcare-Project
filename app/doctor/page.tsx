@@ -107,7 +107,7 @@ export default async function DoctorDashboard() {
 
         <section aria-label="Today's clinical workload" className="grid gap-3 sm:grid-cols-3">
           <article className="rounded-2xl border border-dark-400 bg-dark-200 p-4">
-            <p className="text-xs text-dark-600">Today's appointments</p>
+            <p className="text-xs text-dark-600">Today&apos;s appointments</p>
             <p className="mt-2 text-2xl font-bold tabular-nums">{todayAppointments.length}</p>
             <p className="mt-1 text-xs text-dark-700">Using {schedulingRules.timezone}</p>
           </article>
