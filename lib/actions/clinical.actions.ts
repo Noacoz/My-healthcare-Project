@@ -2454,11 +2454,40 @@ export async function getDoctorClinicalData() {
         );
       });
 
+    let labOrders: Array<Record<string, unknown>> = [];
+    let labOrdersReady = false;
+    let labOrdersReason = "Laboratory review is not configured yet.";
+    try {
+      await requireLabOrderSchema();
+      const labResult = await tablesDB.listRows({
+        databaseId: DATABASE_ID!,
+        tableId: LAB_ORDERS_TABLE,
+        queries: [
+          Query.equal("doctorId", [doctor.doctorId]),
+          Query.limit(100),
+        ],
+      });
+      labOrders = sortNewest([...labResult.rows]);
+      labOrdersReady = true;
+      labOrdersReason = "";
+    } catch (labError) {
+      const labCode = getErrorCode(labError);
+      labOrdersReason = labCode === 400 || labCode === 404
+        ? "Laboratory orders are waiting for the clinical workflow schema."
+        : "Laboratory review items could not be retrieved right now.";
+      if (labCode !== 400 && labCode !== 404) {
+        console.error("Doctor laboratory review queue lookup failed:", { code: labCode });
+      }
+    }
+
     return parseStringify({
       ready: true as const,
       doctor,
       notes: sortNewest([...notes.rows]),
       prescriptions: sortNewest([...prescriptions.rows]),
+      labOrders,
+      labOrdersReady,
+      labOrdersReason,
     });
   } catch (error: unknown) {
     const code = getErrorCode(error);
@@ -2469,6 +2498,9 @@ export async function getDoctorClinicalData() {
         reason: "Clinical notes and prescriptions are waiting for the clinical tables to be provisioned.",
         notes: [],
         prescriptions: [],
+        labOrders: [],
+        labOrdersReady: false,
+        labOrdersReason: "Laboratory review is not configured yet.",
       };
     }
 
