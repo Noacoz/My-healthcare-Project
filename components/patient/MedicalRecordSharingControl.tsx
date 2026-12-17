@@ -13,6 +13,7 @@ export function MedicalRecordSharingControl({
   sharedWithDoctorName,
   primaryDoctorId,
   primaryDoctorName,
+  sharingReady,
 }: {
   recordId: string;
   sharingStatus?: string | null;
@@ -20,6 +21,7 @@ export function MedicalRecordSharingControl({
   sharedWithDoctorName?: string | null;
   primaryDoctorId?: string | null;
   primaryDoctorName?: string | null;
+  sharingReady: boolean;
 }) {
   const initialStatus: SharingStatus =
     sharingStatus === "shared" || sharingStatus === "revoked"
@@ -105,13 +107,18 @@ export function MedicalRecordSharingControl({
               Choose an active primary physician in your profile before sharing.
             </p>
           )}
+          {!sharingReady && (
+            <p role="status" className="mt-2 text-xs leading-5 text-amber-200">
+              Patient-controlled sharing is not enabled yet. This document remains private until the clinic completes the reviewed sharing setup.
+            </p>
+          )}
         </div>
 
         {status === "shared" ? (
           <button
             type="button"
             onClick={updateSharing}
-            disabled={busy}
+            disabled={busy || !sharingReady}
             className="shrink-0 rounded-lg border border-red-800 px-3 py-2 text-xs font-semibold text-red-200 hover:border-red-600 disabled:opacity-50"
           >
             {busy ? "Updating..." : "Revoke access"}
@@ -120,7 +127,7 @@ export function MedicalRecordSharingControl({
           <button
             type="button"
             onClick={updateSharing}
-            disabled={busy || !primaryDoctorId}
+            disabled={busy || !primaryDoctorId || !sharingReady}
             className="shrink-0 rounded-lg border border-green-700 px-3 py-2 text-xs font-semibold text-green-300 hover:border-green-500 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {busy ? "Updating..." : "Share with primary physician"}
