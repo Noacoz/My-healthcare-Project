@@ -798,6 +798,14 @@ export async function getPatientClinicalData() {
 
     const patient = await getPatientProfile(account.$id);
 
+    let sharingReady = false;
+    try {
+      await requireMedicalRecordSharingSchema();
+      sharingReady = true;
+    } catch {
+      // Patient records remain readable while optional sharing awaits migration.
+    }
+
     if (!patient) {
       return {
         ready: false as const,
@@ -805,6 +813,7 @@ export async function getPatientClinicalData() {
         records: [],
         prescriptions: [],
         consultations: [],
+        sharingReady: false,
       };
     }
 
@@ -886,6 +895,7 @@ export async function getPatientClinicalData() {
       records: patientRecords,
       prescriptions: sortNewest([...prescriptions.rows]),
       consultations: sortNewest([...consultations.rows]),
+      sharingReady,
     });
   } catch (error: unknown) {
     const code = getErrorCode(error);
@@ -897,6 +907,7 @@ export async function getPatientClinicalData() {
         records: [],
         prescriptions: [],
         consultations: [],
+        sharingReady: false,
       };
     }
 
@@ -920,6 +931,7 @@ export async function getPatientClinicalData() {
       records: [],
       prescriptions: [],
       consultations: [],
+      sharingReady: false,
     };
   }
 }
