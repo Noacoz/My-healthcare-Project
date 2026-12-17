@@ -12,8 +12,8 @@ import { requireAdminWorkspace } from "@/lib/auth";
 import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import { appointmentStatusDataByRange, departmentServiceChartData, monthlyRecordChartData } from "@/lib/dashboard-analytics";
 import { getActiveDoctorDirectory } from "@/lib/doctor-directory";
-import { formatInTimeZone } from "@/lib/timezone";
 import { getCarePulseRolePermissions } from "@/lib/iam";
+import { formatInTimeZone } from "@/lib/timezone";
 import type { Appointment } from "@/types/appwrite.types";
 
 const AdminPage = async () => {
