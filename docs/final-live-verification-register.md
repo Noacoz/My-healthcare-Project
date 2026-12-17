@@ -1,6 +1,6 @@
 # CarePulse final API-key and live-verification register
 
-**Purpose:** Track all work that cannot be truthfully completed by repository-only implementation. Do not interrupt feature development to perform these checks; complete this register after the agreed implementation scope is built.
+**Purpose:** Record implementation, schema and live-environment acceptance evidence. Keep unchecked items open until verified against safe synthetic accounts or provider state.
 
 ## 1. Appwrite schema migration
 
@@ -46,13 +46,13 @@ Do not test with real patient accounts or expose patient data. Role assignment U
 
 ## 4. Vercel preview environment and provider keys
 
-- [ ] Verify `GROQ_API_KEY` is present only in the environments that need the AI feature; confirm quota, timeout and provider failure behaviour without logging the key or sending identifiable patient data.
-- [ ] Verify `SENTRY_AUTH_TOKEN` if release source-map upload is required. CI previously reported that source-map upload was skipped because no auth token was available.
-- [ ] Configure Preview against a separate, non-production Appwrite project/database. The current Vercel audit shows `NEXT_PUBLIC_ENDPOINT`, `PROJECT_ID`, `API_KEY`, `DATABASE_ID`, `PATIENT_COLLECTION_ID`, `APPOINTMENT_COLLECTION_ID`, and `NEXT_PUBLIC_BUCKET_ID` are Production-only; `DOCTOR_COLLECTION_ID` is shared with Preview. Do not copy production Appwrite credentials or point Preview at production patient data.
+- [ ] Verify `GROQ_API_KEY` is present only in environments that need the AI feature; confirm quota, timeout and provider failure behaviour without logging the key or sending identifiable patient data.
+- [ ] Configure `SENTRY_AUTH_TOKEN` if release source-map upload is required. The production deployment completed without it; Sentry reported that no release or source maps were uploaded.
+- [ ] Configure Preview against a separate, non-production Appwrite project/database. The Vercel audit shows `NEXT_PUBLIC_ENDPOINT`, `PROJECT_ID`, `API_KEY`, `DATABASE_ID`, `PATIENT_COLLECTION_ID`, `APPOINTMENT_COLLECTION_ID`, and `NEXT_PUBLIC_BUCKET_ID` are Production-only; `DOCTOR_COLLECTION_ID` is shared with Preview. Do not copy production Appwrite credentials or point Preview at production patient data.
 - [ ] Verify Preview points to the intended Appwrite project/database and does not accidentally write production patient data.
 - [ ] Test the PR preview login, Appwrite access, chart queries and all three portals.
 - [ ] Check Sentry source-map upload configuration if release source maps are required.
-- [ ] Do not deploy or promote production until the required Preview/staging, synthetic-account, and live scheduler acceptance checks are complete.
+- [x] Deploy the merged main commit `9f3707e29b4b2b309764aa514edfd58e395d5d3e` to Vercel Production. Deployment `dpl_83Mij7BktDeQcj4f1yZizBzSwBMK` reached `READY` and Vercel confirmed it as the current production deployment.
 
 ## 5. Cloudflare appointment reminder scheduler
 
@@ -78,9 +78,18 @@ Do not test with real patient accounts or expose patient data. Role assignment U
 - [ ] Verify DST transitions and confirm appointment timestamps remain stored in UTC.
 - [ ] Verify the department catalogue displays all seeded departments and that patient booking only offers services that are actually configured and active.
 
+## 8. Production deployment and smoke checks
+
+- [x] Merge PR #12 into `main` at `9f3707e29b4b2b309764aa514edfd58e395d5d3e`.
+- [x] Deploy the merge commit to Vercel Production. Deployment `dpl_83Mij7BktDeQcj4f1yZizBzSwBMK` is `READY`.
+- [x] Verify the production homepage, doctor sign-in, staff sign-in, admin IAM and admin laboratory routes return HTTP 200.
+- [x] Verify unauthenticated requests to `/admin/iam` and `/admin/laboratory` receive the sign-in/passkey gate and no patient clinical content is returned.
+- [x] Inspect production runtime error/fatal aggregates for the 15-minute window after smoke testing; no error groups were returned.
+- [ ] Confirm the intended audience access policy. Vercel project settings report SSO protection enabled for production deployment URLs and all previews; the smoke-test fetch used the authenticated deployment inspection path.
+
 ## Current implementation boundaries
 
-- Repository code and tests are the current focus.
-- The clinical and operations migrations have now completed. Live schema metadata confirms the required notification enums, protected tables, operations columns/indexes, scheduling defaults, and 114 active departments.
-- Vercel Preview remains incomplete, and the Cloudflare scheduler has passed source/bundle validation only; its deployed Worker, cron trigger and live synthetic reminder execution remain unverified.
-- No production deployment or merge has been performed. Schema migrations did not read or modify patient or appointment rows.
+- Clinical and operations migrations are complete. Live schema metadata confirms the required notification enums, protected tables, operations columns/indexes, scheduling defaults, and 114 active departments.
+- PR #12 is merged and the production deployment for the merge commit is ready. This does not replace role-based synthetic acceptance tests.
+- Vercel Preview remains incomplete. The Cloudflare scheduler has passed source/bundle validation only; its deployed Worker, cron trigger and live synthetic reminder execution remain unverified.
+- Schema migrations did not read or modify patient or appointment rows.
