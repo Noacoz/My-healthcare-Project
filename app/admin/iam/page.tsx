@@ -1,6 +1,7 @@
-import { CAREPULSE_ROLES } from "@/lib/iam";
+import { CAREPULSE_ROLES, getCarePulseRolePermissions } from "@/lib/iam";
+import { IamRoleManager } from "@/components/admin/IamRoleManager";
 import { PasskeyModal } from "@/components/PasskeyModal";
-import { requireAdmin } from "@/lib/auth";
+import { requireAdminPermission } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -33,8 +34,9 @@ const permissionLabels: Record<string, string> = {
 };
 
 export default async function AdminIamPage() {
+  let account;
   try {
-    await requireAdmin();
+    account = await requireAdminPermission("iam:read");
   } catch {
     return <PasskeyModal />;
   }
@@ -58,6 +60,8 @@ export default async function AdminIamPage() {
         <article className="rounded-2xl border border-dark-400 bg-dark-200 p-5"><p className="text-sm text-dark-700">Assignable role templates</p><p className="mt-2 text-3xl font-bold tabular-nums">{CAREPULSE_ROLES.filter((role) => role.assignable).length}</p></article>
         <article className="rounded-2xl border border-dark-400 bg-dark-200 p-5"><p className="text-sm text-dark-700">Legacy compatibility</p><p className="mt-2 text-lg font-bold text-green-300">Preserved</p><p className="mt-1 text-xs text-dark-600">Existing admin, doctor and patient labels remain valid.</p></article>
       </section>
+
+      <IamRoleManager canManage={getCarePulseRolePermissions(account.labels).has("iam:manage")} />
 
       <section className="space-y-4">
         <div><h2 className="text-xl font-semibold">Role catalogue</h2><p className="mt-1 text-sm text-dark-700">Role templates and their intended operational boundaries.</p></div>
