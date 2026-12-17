@@ -330,7 +330,7 @@ export async function respondToWaitlistOffer(entryId: string, response: "accept"
       }
 
       await updateRowIfSnapshotCurrentInTransaction(tablesDB, {
-        databaseId: DATABASE_ID,
+        databaseId: DATABASE_ID!,
         tableId: WAITLIST_TABLE,
         rowId: entryId,
         expectedUpdatedAt: String(entry.$updatedAt || ""),
