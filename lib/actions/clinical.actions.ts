@@ -2910,7 +2910,7 @@ export async function updateMedicalRecordSharing(
     let updateData: Record<string, unknown>;
 
     if (shareWithPrimaryDoctor) {
-      const primaryDoctorId = String(patient.primaryDoctorId || "");
+      const primaryDoctorId = String(currentPatient.primaryDoctorId || "");
 
       if (!primaryDoctorId || !DOCTOR_COLLECTION_ID) {
         return {
