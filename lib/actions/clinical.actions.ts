@@ -325,6 +325,8 @@ export async function getAssignedPatientClinicalContext(appointmentId: string) {
         ready: false as const,
         reason: "Invalid appointment reference.",
         patient: null,
+        consultations: [],
+        activePrescriptions: [],
       };
     }
 
@@ -336,14 +338,23 @@ export async function getAssignedPatientClinicalContext(appointmentId: string) {
       rowId: appointmentId,
     });
 
-    if (
-      appointment.doctorId !== doctor.doctorId ||
-      !["pending", "scheduled", "completed"].includes(String(appointment.status))
-    ) {
+    if (appointment.doctorId !== doctor.doctorId) {
       return {
         ready: false as const,
-        reason: "Patient information is available only for appointments assigned to your active doctor profile.",
+        reason: "Patient information is available only to the doctor assigned to this appointment.",
         patient: null,
+        consultations: [],
+        activePrescriptions: [],
+      };
+    }
+
+    if (!["scheduled", "completed"].includes(String(appointment.status))) {
+      return {
+        ready: false as const,
+        reason: "Clinical history becomes available after the appointment is confirmed. Pending or cancelled requests do not grant access to the patient's medical history.",
+        patient: null,
+        consultations: [],
+        activePrescriptions: [],
       };
     }
 
@@ -354,8 +365,64 @@ export async function getAssignedPatientClinicalContext(appointmentId: string) {
         ready: false as const,
         reason: "The patient registration record could not be found.",
         patient: null,
+        consultations: [],
+        activePrescriptions: [],
       };
     }
+
+    const [consultationResult, prescriptionResult] = await Promise.all([
+      tablesDB.listRows({
+        databaseId: DATABASE_ID!,
+        tableId: CONSULTATION_COLLECTION_ID!,
+        queries: [
+          Query.equal("patientId", [String(patient.$id)]),
+          Query.equal("status", ["signed", "amended"]),
+          Query.limit(50),
+        ],
+      }),
+      tablesDB.listRows({
+        databaseId: DATABASE_ID!,
+        tableId: PRESCRIPTION_COLLECTION_ID!,
+        queries: [
+          Query.equal("patientId", [String(patient.$id)]),
+          Query.limit(50),
+        ],
+      }),
+    ]);
+
+    const newestFirst = <T extends Record<string, unknown>>(rows: T[]) =>
+      [...rows].sort((left, right) =>
+        new Date(String(right.$createdAt || "")).getTime() -
+        new Date(String(left.$createdAt || "")).getTime()
+      );
+
+    const consultations = newestFirst(consultationResult.rows as Array<Record<string, unknown>>)
+      .slice(0, 5)
+      .map((note) => ({
+        $id: String(note.$id),
+        diagnosis: String(note.diagnosis || ""),
+        clinicalNotes: String(note.clinicalNotes || ""),
+        assessment: String(note.assessment || ""),
+        treatmentPlan: String(note.treatmentPlan || ""),
+        followUpInstructions: String(note.followUpInstructions || ""),
+        status: String(note.status || ""),
+        signedAt: String(note.signedAt || note.$createdAt || ""),
+      }));
+
+    const activePrescriptions = newestFirst(prescriptionResult.rows as Array<Record<string, unknown>>)
+      .filter((prescription) => prescription.status === "active")
+      .slice(0, 10)
+      .map((prescription) => ({
+        $id: String(prescription.$id),
+        medicationName: String(prescription.medicationName || ""),
+        strength: String(prescription.strength || ""),
+        dosage: String(prescription.dosage || ""),
+        route: String(prescription.route || ""),
+        frequency: String(prescription.frequency || ""),
+        duration: String(prescription.duration || ""),
+        instructions: String(prescription.instructions || ""),
+        prescribedAt: String(prescription.prescribedAt || prescription.$createdAt || ""),
+      }));
 
     const ageFromBirthDate = (() => {
       const birthDate = new Date(String(patient.birthDate));
@@ -373,6 +440,16 @@ export async function getAssignedPatientClinicalContext(appointmentId: string) {
       return age >= 0 && age <= 125 ? age : null;
     })();
 
+    await createCarePulseAuditEvent({
+      actorUserId: doctor.userId,
+      actorRole: "doctor",
+      action: "clinical.patient_context_viewed",
+      resourceType: "patient",
+      resourceId: String(patient.$id),
+      patientId: String(patient.$id),
+      summary: "Assigned doctor viewed the patient's self-reported history and recent clinical summary.",
+    });
+
     return parseStringify({
       ready: true as const,
       patient: {
@@ -385,6 +462,8 @@ export async function getAssignedPatientClinicalContext(appointmentId: string) {
         pastMedicalHistory: String(patient.pastMedicalHistory || ""),
         familyMedicalHistory: String(patient.familyMedicalHistory || ""),
       },
+      consultations,
+      activePrescriptions,
     });
   } catch (error: unknown) {
     const code = getErrorCode(error);
@@ -401,6 +480,8 @@ export async function getAssignedPatientClinicalContext(appointmentId: string) {
         ready: false as const,
         reason: "Your doctor session is not authorised to view this patient.",
         patient: null,
+        consultations: [],
+        activePrescriptions: [],
       };
     }
 
@@ -417,6 +498,8 @@ export async function getAssignedPatientClinicalContext(appointmentId: string) {
         ? "The assigned patient context is unavailable."
         : "Patient clinical context could not be retrieved right now.",
       patient: null,
+      consultations: [],
+      activePrescriptions: [],
     };
   }
 }
