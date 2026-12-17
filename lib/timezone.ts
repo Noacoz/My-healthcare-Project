@@ -45,3 +45,43 @@ export function formatInTimeZone(value: string | Date, timeZone: string, options
     return date.toLocaleString();
   }
 }
+
+
+const TIME_ZONE_FALLBACK = [
+  "Africa/Abidjan", "Africa/Accra", "Africa/Addis_Ababa", "Africa/Cairo",
+  "Africa/Casablanca", "Africa/Johannesburg", "Africa/Lagos", "Africa/Nairobi",
+  "Africa/Tripoli", "Africa/Tunis", "America/Anchorage", "America/Argentina/Buenos_Aires",
+  "America/Bogota", "America/Chicago", "America/Denver", "America/Los_Angeles",
+  "America/Mexico_City", "America/New_York", "America/Phoenix", "America/Sao_Paulo",
+  "America/St_Johns", "America/Toronto", "America/Vancouver", "Asia/Almaty",
+  "Asia/Amman", "Asia/Baghdad", "Asia/Bangkok", "Asia/Dhaka", "Asia/Dubai",
+  "Asia/Hong_Kong", "Asia/Jakarta", "Asia/Jerusalem", "Asia/Karachi",
+  "Asia/Kathmandu", "Asia/Kolkata", "Asia/Kuala_Lumpur", "Asia/Manila",
+  "Asia/Riyadh", "Asia/Seoul", "Asia/Shanghai", "Asia/Singapore", "Asia/Taipei",
+  "Asia/Tehran", "Asia/Tokyo", "Atlantic/Reykjavik", "Australia/Adelaide",
+  "Australia/Brisbane", "Australia/Melbourne", "Australia/Perth", "Australia/Sydney",
+  "Europe/Amsterdam", "Europe/Athens", "Europe/Berlin", "Europe/Istanbul",
+  "Europe/London", "Europe/Madrid", "Europe/Moscow", "Europe/Paris",
+  "Europe/Rome", "Europe/Stockholm", "Pacific/Auckland", "Pacific/Fiji",
+  "Pacific/Honolulu", "Pacific/Port_Moresby", "UTC",
+];
+
+export function getSupportedTimeZones(): string[] {
+  const intlWithTimeZones = Intl as typeof Intl & {
+    supportedValuesOf?: (key: "timeZone") => string[];
+  };
+  const zones = intlWithTimeZones.supportedValuesOf?.("timeZone") ?? TIME_ZONE_FALLBACK;
+  return Array.from(new Set(["UTC", ...zones])).sort((left, right) => left.localeCompare(right));
+}
+
+export function getTimeZoneOffsetLabel(date: Date, timeZone: string): string {
+  try {
+    const parts = new Intl.DateTimeFormat("en", {
+      timeZone,
+      timeZoneName: "shortOffset",
+    }).formatToParts(date);
+    return parts.find((part) => part.type === "timeZoneName")?.value || "UTC offset unavailable";
+  } catch {
+    return "UTC offset unavailable";
+  }
+}
