@@ -65,7 +65,7 @@ async function ensureEnumElements(tableId, key, additions, options = {}) {
   if (!schemaChanged) return;
   await tablesDB.updateEnumColumn({
     databaseId, tableId, key, elements, required,
-    default: required ? null : defaultValue,
+    xdefault: required ? null : defaultValue,
   });
   for (let attempt = 0; attempt < 90; attempt += 1) {
     const updated = await tablesDB.getColumn({ databaseId, tableId, key });
@@ -118,8 +118,8 @@ const columnCreators = {
   varchar: (tableId, key, size, required = false, description) => () => tablesDB.createVarcharColumn({ databaseId, tableId, key, size, required, ...(description ? { description } : {}) }),
   text: (tableId, key, required = false) => () => tablesDB.createTextColumn({ databaseId, tableId, key, required }),
   datetime: (tableId, key, required = false) => () => tablesDB.createDatetimeColumn({ databaseId, tableId, key, required }),
-  integer: (tableId, key, required = false, min, max, defaultValue) => () => tablesDB.createIntegerColumn({ databaseId, tableId, key, required, ...(min !== undefined ? { min } : {}), ...(max !== undefined ? { max } : {}), ...(!required && defaultValue !== undefined ? { default: defaultValue } : {}) }),
-  boolean: (tableId, key, required = false, defaultValue) => () => tablesDB.createBooleanColumn({ databaseId, tableId, key, required, ...(!required && defaultValue !== undefined ? { default: defaultValue } : {}) }),
+  integer: (tableId, key, required = false, min, max, defaultValue) => () => tablesDB.createIntegerColumn({ databaseId, tableId, key, required, ...(min !== undefined ? { min } : {}), ...(max !== undefined ? { max } : {}), ...(!required && defaultValue !== undefined ? { xdefault: defaultValue } : {}) }),
+  boolean: (tableId, key, required = false, defaultValue) => () => tablesDB.createBooleanColumn({ databaseId, tableId, key, required, ...(!required && defaultValue !== undefined ? { xdefault: defaultValue } : {}) }),
   enum: (tableId, key, elements, required = false) => () => tablesDB.createEnumColumn({ databaseId, tableId, key, elements, required }),
 };
 
