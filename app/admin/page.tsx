@@ -79,7 +79,7 @@ const AdminPage = async () => {
           reason={notifications.ready ? undefined : notifications.reason}
         />
 
-        <section className="admin-stat">
+        {permissions.has("appointments:read") && <section className="admin-stat">
           <StatCard
             type="appointments"
             count={appointments.scheduledCount}
@@ -110,9 +110,9 @@ const AdminPage = async () => {
             label={appointments.countsAreRecentSample ? "No-show (latest 100)" : "No-show appointments"}
             icon={"/assets/icons/cancelled.svg"}
           />
-        </section>
+        </section>}
 
-        <DashboardAnalytics
+        {permissions.has("appointments:read") && <DashboardAnalytics
           title="Clinic activity"
           description="Appointment outcomes and recent monthly activity across the clinic."
           statusData={statusChart}
@@ -121,14 +121,14 @@ const AdminPage = async () => {
           trendData={appointmentTrend}
           statusNote={appointmentAnalytics.truncated ? "Status distribution is limited to the first 5,000 matching appointments in the selected date range." : "Status distribution uses all matching appointments in the selected date range."}
           trendNote={appointmentAnalytics.truncated ? "Trend is limited to the first 5,000 matching appointments in the 24-month window." : "Trend uses all matching appointments in the 24-month window."}
-          secondaryTrendTitle="Patient registrations by month"
+          secondaryTrendTitle={permissions.has("patients:read") ? "Patient registrations by month" : undefined}
           secondaryTrendData={patientTrend}
-          secondaryTrendNote={patientAnalytics.truncated ? "Registration history is limited to the first 5,000 matching patients in the 24-month window." : "Registration history uses all matching patients in the 24-month window."}
-          tertiaryTrendTitle={serviceCatalog ? "Active services by department" : undefined}
+          secondaryTrendNote={permissions.has("patients:read") ? (patientAnalytics.truncated ? "Registration history is limited to the first 5,000 matching patients in the 24-month window." : "Registration history uses all matching patients in the 24-month window.") : undefined}
+          tertiaryTrendTitle={serviceCatalog && permissions.has("departments:read") ? "Active services by department" : undefined}
           tertiaryTrendData={departmentServiceChart}
-          tertiaryTrendNote={serviceCatalog ? "Current active services grouped by active department; this catalogue snapshot is not date-filtered." : undefined}
+          tertiaryTrendNote={serviceCatalog && permissions.has("departments:read") ? "Current active services grouped by active department; this catalogue snapshot is not date-filtered." : undefined}
           tertiaryTrendFixed
-        />
+        />}
 
         <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {permissions.has("iam:read") && <a href="/admin/iam" className="rounded-2xl border border-dark-400 bg-dark-200 p-5 transition hover:border-green-700">
