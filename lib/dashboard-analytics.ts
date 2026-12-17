@@ -27,10 +27,12 @@ export function appointmentStatusChartData(
 }
 
 export function appointmentStatusFromRows(
-  rows: Array<{ status: string }>
+  rows: Array<{ status?: string }>
 ): DashboardChartDatum[] {
   const counts: Record<string, number> = {};
-  for (const row of rows) counts[row.status] = (counts[row.status] ?? 0) + 1;
+  for (const row of rows) {
+    if (typeof row.status === "string") counts[row.status] = (counts[row.status] ?? 0) + 1;
+  }
   return appointmentStatusChartData({
     pending: counts.pending ?? 0,
     scheduled: counts.scheduled ?? 0,
