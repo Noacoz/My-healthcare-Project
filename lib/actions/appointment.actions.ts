@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { ID, Query } from "node-appwrite";
 import { z } from "zod";
 
-import { requireAdmin, requireAdminPermission, requirePatient } from "@/lib/auth";
+import { requireAdminPermission, requirePatient } from "@/lib/auth";
 import { assertDoctorAvailability, assertPatientAvailability } from "@/lib/doctor-availability";
 import { findActiveDoctor } from "@/lib/doctor-directory";
 import {
