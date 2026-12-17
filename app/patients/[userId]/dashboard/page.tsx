@@ -49,6 +49,7 @@ export default async function PatientDashboard({
     description?: string;
     sharingStatus?: string;
     sharedWithDoctorId?: string;
+    sharedWithDoctorName?: string;
     $createdAt: string;
   }>;
   const consultations = clinicalData.consultations as Array<{
@@ -395,6 +396,7 @@ export default async function PatientDashboard({
                           recordId={record.$id}
                           sharingStatus={record.sharingStatus}
                           sharedWithDoctorId={record.sharedWithDoctorId}
+                          sharedWithDoctorName={record.sharedWithDoctorName}
                           primaryDoctorId={String((data.patient as unknown as { primaryDoctorId?: string }).primaryDoctorId || "")}
                           primaryDoctorName={String((data.patient as unknown as { primaryPhysician?: string }).primaryPhysician || "")}
                         />
