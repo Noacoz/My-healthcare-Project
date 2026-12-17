@@ -9,7 +9,7 @@ const DEFAULT_CLOCKS = [
   "Europe/London",
   "Europe/Paris",
   "Asia/Dubai",
-  "Asia/Kolkata",
+  "Asia/Calcutta",
   "Asia/Tokyo",
   "America/New_York",
   "America/Los_Angeles",
