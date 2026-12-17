@@ -11,13 +11,13 @@ import {
   tablesDB,
 } from "@/lib/appwrite.config";
 import { requireDoctor, requirePatient } from "@/lib/auth";
-import { updateRowIfSnapshotCurrent } from "@/lib/transactional-row";
 import { assertDoctorAvailability, assertPatientAvailability } from "@/lib/doctor-availability";
 import {
   createCarePulseAuditEvent,
   createCarePulseNotification,
 } from "@/lib/server/operations";
 import { offerWaitlistForCancelledAppointment } from "@/lib/server/waitlist";
+import { updateRowIfSnapshotCurrent } from "@/lib/transactional-row";
 
 const proposalSchema = z.object({
   appointmentId: z.string().trim().min(1).max(36),

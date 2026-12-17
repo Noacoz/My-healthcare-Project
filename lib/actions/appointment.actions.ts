@@ -5,7 +5,6 @@ import { ID, Query } from "node-appwrite";
 import { z } from "zod";
 
 import { requireAdminPermission, requirePatient } from "@/lib/auth";
-import { updateRowIfSnapshotCurrent } from "@/lib/transactional-row";
 import { assertDoctorAvailability, assertPatientAvailability } from "@/lib/doctor-availability";
 import { findActiveDoctor } from "@/lib/doctor-directory";
 import {
@@ -13,6 +12,7 @@ import {
   createCarePulseNotification,
 } from "@/lib/server/operations";
 import { offerWaitlistForCancelledAppointment } from "@/lib/server/waitlist";
+import { updateRowIfSnapshotCurrent } from "@/lib/transactional-row";
 
 import {
   APPOINTMENT_COLLECTION_ID,

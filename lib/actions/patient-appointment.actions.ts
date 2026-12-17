@@ -11,7 +11,6 @@ import {
   tablesDB,
 } from "@/lib/appwrite.config";
 import { requirePatient } from "@/lib/auth";
-import { updateRowIfSnapshotCurrent } from "@/lib/transactional-row";
 import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import { findActiveDoctor } from "@/lib/doctor-directory";
 import {
@@ -19,6 +18,7 @@ import {
   createCarePulseNotification,
 } from "@/lib/server/operations";
 import { offerWaitlistForCancelledAppointment } from "@/lib/server/waitlist";
+import { updateRowIfSnapshotCurrent } from "@/lib/transactional-row";
 import { parseStringify } from "@/lib/utils";
 
 const updateSchema = z.discriminatedUnion("type", [
