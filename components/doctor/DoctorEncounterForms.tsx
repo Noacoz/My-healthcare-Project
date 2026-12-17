@@ -118,8 +118,28 @@ export function DoctorEncounterForms({
 
     try {
       const form = new FormData(formElement);
-      const requestId = labRequestId || globalThis.crypto.randomUUID();
-      if (!labRequestId) setLabRequestId(requestId);
+      const storageKey = "carepulse:lab-order:" + appointmentId;
+      let requestId = labRequestId;
+
+      if (!requestId) {
+        try {
+          requestId = window.sessionStorage.getItem(storageKey) || "";
+        } catch {
+          requestId = "";
+        }
+      }
+
+      if (!requestId) {
+        requestId = globalThis.crypto.randomUUID();
+      }
+
+      setLabRequestId(requestId);
+      try {
+        window.sessionStorage.setItem(storageKey, requestId);
+      } catch {
+        // The in-memory key still protects retries in this mounted form.
+      }
+
       const result = await createLabOrder({
         requestId,
         appointmentId,
@@ -138,6 +158,11 @@ export function DoctorEncounterForms({
       setLabMessage(result.message);
       if (result.warning) setError(result.warning);
       setLabRequestId("");
+      try {
+        window.sessionStorage.removeItem(storageKey);
+      } catch {
+        // A stale session key is harmless after the order is saved.
+      }
       formElement.reset();
       router.refresh();
     } catch {
