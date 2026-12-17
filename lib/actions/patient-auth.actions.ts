@@ -20,7 +20,11 @@ import {
   SESSION_COOKIE,
   isCrossRoleAccount,
 } from "@/lib/auth";
-import { buildOtpRateLimitRowId, evaluateOtpRateLimit } from "@/lib/otp-rate-limit";
+import {
+  buildOtpRateLimitRowId,
+  evaluateOtpRateLimit,
+  evaluateOtpVerificationAttempt,
+} from "@/lib/otp-rate-limit";
 
 async function clearOtherRoleSessions() {
   const cookieStore = await cookies();
@@ -279,11 +283,6 @@ export async function verifyPatientOtp({
         error: "Please enter the six-digit code and check your details.",
       };
     }
-
-    const attemptsTable = {
-      databaseId: DATABASE_ID!,
-      tableId: "otp_attempts",
-    };
 
     const attemptReserved = await reservePatientOtpVerificationAttempt(tokenId);
     if (!attemptReserved) {
