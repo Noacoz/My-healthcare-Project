@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { LabResultReviewControl } from "@/components/doctor/LabResultReviewControl";
 import { PrescriptionReconciliationControl } from "@/components/doctor/PrescriptionReconciliationControl";
 import { getAssignedPatientClinicalContext } from "@/lib/actions/clinical.actions";
 
@@ -59,6 +60,24 @@ type PatientContext = {
     description: string;
     category: string;
     createdAt: string;
+  }>;
+  labOrdersReady: boolean;
+  labOrders: Array<{
+    $id: string;
+    testName: string;
+    testCode: string;
+    priority: string;
+    status: string;
+    clinicalQuestion: string;
+    instructions: string;
+    orderedAt: string;
+    collectedAt: string;
+    processingAt: string;
+    resultSummary: string;
+    resultDetails: string;
+    resultUrgency: string;
+    resultEnteredAt: string;
+    reviewedAt: string;
   }>;
 };
 
@@ -371,6 +390,87 @@ export function AssignedPatientClinicalContext({
                   )}
                 </section>
               </div>
+
+              <section className="space-y-3">
+                <div>
+                  <h4 className="text-sm font-semibold">Laboratory orders and results</h4>
+                  <p className="mt-1 text-xs text-dark-600">
+                    Tests ordered for this encounter. Result details remain within the care team until you review and release them.
+                  </p>
+                </div>
+                {!patient.labOrdersReady ? (
+                  <p role="status" className="rounded-lg border border-amber-900/70 bg-amber-950/20 p-3 text-sm text-amber-100/80">
+                    Laboratory orders are not configured yet. Ask the clinic administrator to complete the reviewed clinical migration.
+                  </p>
+                ) : patient.labOrders.length === 0 ? (
+                  <p className="rounded-lg border border-dashed border-dark-500 p-3 text-sm text-dark-700">
+                    No laboratory tests have been ordered for this appointment.
+                  </p>
+                ) : (
+                  <div className="grid gap-3 md:grid-cols-2">
+                    {patient.labOrders.map((order) => (
+                      <article key={order.$id} className="rounded-lg border border-dark-500 bg-dark-300 p-3">
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div>
+                            <h5 className="text-sm font-semibold">{order.testName}</h5>
+                            {order.testCode && <p className="mt-1 text-xs text-dark-600">Code: {order.testCode}</p>}
+                          </div>
+                          <span className="rounded-full border border-dark-500 px-2 py-1 text-xs capitalize text-dark-600">
+                            {order.status.replaceAll("_", " ")}
+                          </span>
+                        </div>
+                        <div className="mt-2 flex flex-wrap gap-2 text-xs text-dark-600">
+                          <span>Priority: {order.priority}</span>
+                          <span>Ordered: {dateLabel(order.orderedAt)}</span>
+                        </div>
+                        {order.clinicalQuestion && (
+                          <p className="mt-2 text-xs leading-5 text-dark-700">
+                            Clinical question: {order.clinicalQuestion}
+                          </p>
+                        )}
+                        {order.instructions && (
+                          <p className="mt-2 text-xs leading-5 text-dark-700">
+                            Preparation: {order.instructions}
+                          </p>
+                        )}
+                        {order.status === "result_ready" || order.status === "reviewed" ? (
+                          <div className="mt-3 space-y-2 border-t border-dark-500 pt-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <p className="text-xs font-semibold uppercase tracking-wide text-dark-600">Laboratory report</p>
+                              {order.resultUrgency === "urgent" && (
+                                <span className="rounded-full border border-amber-700 bg-amber-950/30 px-2 py-1 text-xs font-semibold text-amber-200">
+                                  Laboratory marked urgent
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-sm font-semibold">{order.resultSummary || "Result summary unavailable"}</p>
+                            <p className="whitespace-pre-wrap text-xs leading-5 text-dark-700">{order.resultDetails}</p>
+                            <p className="text-xs text-dark-600">
+                              Entered: {dateLabel(order.resultEnteredAt)}
+                              {order.status === "reviewed" && order.reviewedAt
+                                ? " · Reviewed: " + dateLabel(order.reviewedAt)
+                                : ""}
+                            </p>
+                            {order.status === "result_ready" && (
+                              <LabResultReviewControl labOrderId={order.$id} />
+                            )}
+                          </div>
+                        ) : order.status === "cancelled" ? (
+                          <p className="mt-3 text-xs text-dark-600">Cancelled: {order.instructions || "See clinic staff for details."}</p>
+                        ) : (
+                          <p className="mt-3 text-xs text-dark-600">
+                            {order.status === "requested"
+                              ? "Awaiting sample collection."
+                              : order.status === "collected"
+                                ? "Sample collected; awaiting processing."
+                                : "Laboratory is processing the sample."}
+                          </p>
+                        )}
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </section>
 
               <section className="space-y-3">
                 <div>
