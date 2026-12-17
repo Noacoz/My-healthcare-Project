@@ -1,13 +1,13 @@
 import { AdminLabOrderManager } from "@/components/admin/AdminLabOrderManager";
 import { PasskeyModal } from "@/components/PasskeyModal";
 import { getAdminLabOrderInbox } from "@/lib/actions/clinical.actions";
-import { requireAdmin } from "@/lib/auth";
+import { requireAdminPermission } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminLaboratoryPage() {
   try {
-    await requireAdmin();
+    await requireAdminPermission("lab:read");
   } catch {
     return <PasskeyModal />;
   }
