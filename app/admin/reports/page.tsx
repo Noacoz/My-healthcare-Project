@@ -73,7 +73,7 @@ export default async function AdminReportsPage() {
           </article>
           <article className="rounded-2xl border border-dark-400 bg-dark-200 p-5">
             <p className="text-sm text-dark-700">Upcoming in recent sample</p>
-            <p className="mt-3 text-3xl font-bold tabular-nums">{upcomingInSample}</p>
+            <p className="mt-3 text-3xl font-bold tabular-nums">{permissions.has("appointments:read") ? upcomingInSample : "Restricted"}</p>
           </article>
           <article className="rounded-2xl border border-dark-400 bg-dark-200 p-5">
             <p className="text-sm text-dark-700">{appointments.countsAreRecentSample ? "Completed (latest 100)" : "Completed appointments"}</p>
@@ -108,7 +108,7 @@ export default async function AdminReportsPage() {
           secondaryTrendData={monthlyRecordChartData(patients.patients as unknown as Array<{ $createdAt: string }>, "$createdAt")}
           secondaryTrendNote="Calculated from the latest 100 patient records when patient-directory access is granted."
           statusNote={!permissions.has("appointments:read") ? "Appointment status data is not included in your role." : appointments.countsAreRecentSample ? "Counts are calculated from the latest 100 appointments because full status counts are not currently available." : "Counts use Appwrite status totals across the appointment table."}
-          trendNote="Trend is calculated from the latest 100 appointment records returned by the current dashboard query; it is not a full historical series."
+          trendNote={permissions.has("appointments:read") ? "Trend is calculated from the latest 100 appointment records returned by the current dashboard query; it is not a full historical series." : "Appointment trend data is not included in your role."}
         />
 
         <section className="overflow-hidden rounded-2xl border border-dark-400 bg-dark-200">
