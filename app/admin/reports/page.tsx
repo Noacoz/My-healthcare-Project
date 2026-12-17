@@ -107,15 +107,15 @@ export default async function AdminReportsPage() {
           statusDataByRange={statusDataByRange}
           trendTitle="Appointments by month"
           trendData={appointmentTrend}
-          trendNote={appointmentAnalytics.truncated ? "Appointment trend is limited to the first 5,000 matching records in the 24-month window." : "Appointment trend uses all matching records in the 24-month window."}
+          trendNote={!appointmentAnalytics.ready ? appointmentAnalytics.reason || "Appointment trend could not be loaded." : appointmentAnalytics.truncated ? "Appointment trend is limited to the first 5,000 matching records in the 24-month window." : "Appointment trend uses all matching records in the 24-month window."}
           secondaryTrendTitle={permissions.has("patients:read") ? "Patient registrations by month" : undefined}
           secondaryTrendData={patientTrend}
-          secondaryTrendNote={permissions.has("patients:read") ? (patientAnalytics.truncated ? "Patient registration history is limited to the first 5,000 matching records in the 24-month window." : "Patient registration history uses all matching records in the 24-month window.") : undefined}
+          secondaryTrendNote={permissions.has("patients:read") ? (!patientAnalytics.ready ? patientAnalytics.reason || "Patient registration history could not be loaded." : patientAnalytics.truncated ? "Patient registration history is limited to the first 5,000 matching records in the 24-month window." : "Patient registration history uses all matching records in the 24-month window.") : undefined}
           tertiaryTrendTitle={catalog ? "Active services by department" : undefined}
           tertiaryTrendData={departmentServiceChart}
           tertiaryTrendNote={catalog ? "Current active services grouped by active department; this catalogue snapshot is not date-filtered." : undefined}
           tertiaryTrendFixed
-          statusNote={appointmentAnalytics.truncated ? "Status distribution is limited to the first 5,000 matching records in the selected date range." : "Status distribution uses all matching records in the selected date range."}
+          statusNote={!appointmentAnalytics.ready ? appointmentAnalytics.reason || "Appointment analytics could not be loaded." : appointmentAnalytics.truncated ? "Status distribution is limited to the first 5,000 matching records in the selected date range." : "Status distribution uses all matching records in the selected date range."}
         />}
 
         <section className="overflow-hidden rounded-2xl border border-dark-400 bg-dark-200">
