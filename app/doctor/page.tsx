@@ -19,7 +19,7 @@ import { getMyNotifications } from "@/lib/actions/notification.actions";
 import { getDoctorPortalData } from "@/lib/actions/portal.actions";
 import { isCrossRoleAccount, requireDoctor } from "@/lib/auth";
 import { clinicDateKey, getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
-import { appointmentStatusDataByRange, monthlyRecordChartData } from "@/lib/dashboard-analytics";
+import { appointmentStatusDataByRange, monthlyRecordChartData, weekdayAppointmentDataByRange } from "@/lib/dashboard-analytics";
 import { formatDateTime } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -222,6 +222,9 @@ export default async function DoctorDashboard() {
           statusDataByRange={statusDataByRange}
           trendTitle="Assigned appointments by month"
           trendData={appointmentTrend}
+          secondaryTrendTitle="Appointments by weekday"
+          secondaryTrendDataByRange={weekdayAppointmentDataByRange(analyticsRows, schedulingRules.timezone)}
+          secondaryTrendNote={"Appointment distribution by " + schedulingRules.timezone + " weekday within the selected date range."}
           statusNote={appointmentAnalytics.truncated ? "Status distribution is limited to the first 5,000 matching appointments in the selected date range." : "Status distribution uses all matching appointments assigned to your doctor profile."}
           trendNote={appointmentAnalytics.truncated ? "The 24-month trend is limited to the first 5,000 matching appointments." : "The 24-month trend uses all matching appointments assigned to your doctor profile."}
         />
