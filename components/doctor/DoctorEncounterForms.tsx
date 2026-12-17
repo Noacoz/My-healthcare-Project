@@ -25,6 +25,7 @@ export function DoctorEncounterForms({
   const [vitalMessage, setVitalMessage] = useState("");
   const [labPending, setLabPending] = useState(false);
   const [labMessage, setLabMessage] = useState("");
+  const [labRequestId, setLabRequestId] = useState("");
   const [error, setError] = useState("");
 
   const submitNote = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -117,7 +118,10 @@ export function DoctorEncounterForms({
 
     try {
       const form = new FormData(formElement);
+      const requestId = labRequestId || globalThis.crypto.randomUUID();
+      if (!labRequestId) setLabRequestId(requestId);
       const result = await createLabOrder({
+        requestId,
         appointmentId,
         testName: String(form.get("testName") || ""),
         testCode: String(form.get("testCode") || ""),
@@ -133,6 +137,7 @@ export function DoctorEncounterForms({
 
       setLabMessage(result.message);
       if (result.warning) setError(result.warning);
+      setLabRequestId("");
       formElement.reset();
       router.refresh();
     } catch {
