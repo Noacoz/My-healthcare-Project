@@ -258,6 +258,26 @@ legacy document with no `uploadedByRole` is treated as clinician-authored only
 when its recorded `doctorId` matches the requesting doctor and the appointment
 checks pass.
 
+## Live Appwrite schema rollout status
+
+On 17 December 2026, the connected CarePulse TablesDB received additive schema
+provisioning for the clinical workflows: `consultations`, `prescriptions`,
+`medical_records`, `patient_vitals` and `lab_orders`. Each new table has row
+security enabled and no table-level permissions. The required clinical indexes
+were created and verified available. The existing `appointments.serviceId`
+column was also added to support the service registry link.
+
+The live `notifications.type` and `notifications.resourceType` enums still
+need the laboratory values listed in the provisioning script. Do not weaken
+those required columns or assign an artificial default to bypass this step.
+Complete the enum expansion with the reviewed migration and a short-lived key
+that has the required column-write scope, then verify the stored enum elements.
+
+No patient or appointment rows were read or modified during this schema rollout.
+The checked-in `appwrite.config.json` now represents the live TablesDB schema,
+including the newly provisioned tables and indexes. Schema readiness does not
+replace synthetic-account access testing or production workflow acceptance.
+
 ## Schema prerequisite
 
 The reviewed clinical workflow provisioning script adds optional columns to
