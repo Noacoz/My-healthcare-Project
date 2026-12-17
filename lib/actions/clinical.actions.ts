@@ -20,6 +20,7 @@ import {
 import { requireAdmin, requireDoctor, requirePatient } from "@/lib/auth";
 import { canDoctorAccessMedicalRecord } from "@/lib/clinical-record-access";
 import { decidePrescriptionStatusTransition } from "@/lib/prescription-reconciliation";
+import { canDoctorReviewLabResult, canPatientViewLabResult, decideLabOrderProgress } from "@/lib/lab-workflow";
 import {
   createCarePulseAuditEvent,
   createCarePulseNotification,
@@ -48,6 +49,24 @@ const prescriptionSchema = z.object({
   quantity: z.string().trim().min(1).max(40),
   refills: z.number().int().min(0).max(10),
   instructions: z.string().trim().max(5000).optional(),
+}).strict();
+
+const labOrderSchema = z.object({
+  appointmentId: z.string().trim().min(1).max(36),
+  testName: z.string().trim().min(2).max(160),
+  testCode: z.string().trim().max(64).optional(),
+  priority: z.enum(["routine", "urgent"]).default("routine"),
+  clinicalQuestion: z.string().trim().max(2000).optional(),
+  instructions: z.string().trim().max(2000).optional(),
+}).strict();
+
+const labOrderProgressSchema = z.object({
+  labOrderId: z.string().trim().min(1).max(36),
+  status: z.enum(["collected", "processing", "result_ready", "cancelled"]),
+  resultSummary: z.string().trim().max(1000).optional(),
+  resultDetails: z.string().trim().max(10000).optional(),
+  resultUrgency: z.enum(["routine", "urgent"]).optional(),
+  cancellationReason: z.string().trim().max(500).optional(),
 }).strict();
 
 const prescriptionStatusUpdateSchema = z.object({
@@ -94,6 +113,7 @@ const recordMetadataSchema = z.object({
 }).strict();
 
 const VITALS_TABLE = "patient_vitals";
+const LAB_ORDERS_TABLE = "lab_orders";
 
 type DoctorContext = {
   userId: string;
@@ -145,6 +165,61 @@ async function requireMedicalRecordSharingSchema() {
     }
   } catch {
     throw new Error("MEDICAL_RECORD_SHARING_SCHEMA_NOT_READY");
+  }
+}
+
+async function requireLabOrderSchema() {
+  const requiredColumns = [
+    ["patientId", "varchar"],
+    ["doctorId", "varchar"],
+    ["appointmentId", "varchar"],
+    ["orderedByUserId", "varchar"],
+    ["testName", "varchar"],
+    ["testCode", "varchar"],
+    ["priority", "enum"],
+    ["status", "enum"],
+    ["clinicalQuestion", "text"],
+    ["instructions", "text"],
+    ["orderedAt", "datetime"],
+    ["collectedAt", "datetime"],
+    ["processingAt", "datetime"],
+    ["resultSummary", "text"],
+    ["resultDetails", "longtext"],
+    ["resultUrgency", "enum"],
+    ["resultEnteredByUserId", "varchar"],
+    ["resultEnteredAt", "datetime"],
+    ["reviewedByUserId", "varchar"],
+    ["reviewedAt", "datetime"],
+    ["cancellationReason", "text"],
+  ] as const;
+
+  try {
+    const table = await tablesDB.getTable({
+      databaseId: DATABASE_ID!,
+      tableId: LAB_ORDERS_TABLE,
+    });
+    const permissions = table.$permissions || [];
+
+    if (table.rowSecurity !== true ||
+        (Array.isArray(permissions) && permissions.length > 0)) {
+      throw new Error("LAB_ORDER_SCHEMA_NOT_READY");
+    }
+
+    const columns = await Promise.all(requiredColumns.map(([key]) =>
+      tablesDB.getColumn({
+        databaseId: DATABASE_ID!,
+        tableId: LAB_ORDERS_TABLE,
+        key,
+      })
+    ));
+
+    if (columns.some((column, index) =>
+      column.type !== requiredColumns[index][1] || column.status !== "available"
+    )) {
+      throw new Error("LAB_ORDER_SCHEMA_NOT_READY");
+    }
+  } catch {
+    throw new Error("LAB_ORDER_SCHEMA_NOT_READY");
   }
 }
 
