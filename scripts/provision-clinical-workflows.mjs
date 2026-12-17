@@ -28,6 +28,7 @@ const tableIds = {
   prescriptions: "prescriptions",
   medicalRecords: "medical_records",
   vitals: "patient_vitals",
+  labOrders: "lab_orders",
   notifications: "notifications",
   auditLogs: "audit_logs",
   availability: "doctor_availability",
@@ -565,6 +566,120 @@ async function ensureVitalSignsColumns() {
   );
 }
 
+async function ensureLabOrderColumns() {
+  const t = tableIds.labOrders;
+
+  await ensureColumn(t, "patientId", "varchar", () =>
+    tablesDB.createVarcharColumn({
+      databaseId, tableId: t, key: "patientId", size: 36, required: true,
+    })
+  );
+  await ensureColumn(t, "doctorId", "varchar", () =>
+    tablesDB.createVarcharColumn({
+      databaseId, tableId: t, key: "doctorId", size: 36, required: true,
+    })
+  );
+  await ensureColumn(t, "appointmentId", "varchar", () =>
+    tablesDB.createVarcharColumn({
+      databaseId, tableId: t, key: "appointmentId", size: 36, required: true,
+    })
+  );
+  await ensureColumn(t, "orderedByUserId", "varchar", () =>
+    tablesDB.createVarcharColumn({
+      databaseId, tableId: t, key: "orderedByUserId", size: 36, required: true,
+    })
+  );
+  await ensureColumn(t, "testName", "varchar", () =>
+    tablesDB.createVarcharColumn({
+      databaseId, tableId: t, key: "testName", size: 160, required: true,
+    })
+  );
+  await ensureColumn(t, "testCode", "varchar", () =>
+    tablesDB.createVarcharColumn({
+      databaseId, tableId: t, key: "testCode", size: 64, required: false,
+    })
+  );
+  await ensureColumn(t, "priority", "enum", () =>
+    tablesDB.createEnumColumn({
+      databaseId, tableId: t, key: "priority",
+      elements: ["routine", "urgent"], required: true,
+    })
+  );
+  await ensureColumn(t, "status", "enum", () =>
+    tablesDB.createEnumColumn({
+      databaseId, tableId: t, key: "status",
+      elements: ["requested", "collected", "processing", "result_ready", "reviewed", "cancelled"],
+      required: true,
+    })
+  );
+  await ensureColumn(t, "clinicalQuestion", "text", () =>
+    tablesDB.createTextColumn({
+      databaseId, tableId: t, key: "clinicalQuestion", required: false,
+    })
+  );
+  await ensureColumn(t, "instructions", "text", () =>
+    tablesDB.createTextColumn({
+      databaseId, tableId: t, key: "instructions", required: false,
+    })
+  );
+  await ensureColumn(t, "orderedAt", "datetime", () =>
+    tablesDB.createDatetimeColumn({
+      databaseId, tableId: t, key: "orderedAt", required: true,
+    })
+  );
+  await ensureColumn(t, "collectedAt", "datetime", () =>
+    tablesDB.createDatetimeColumn({
+      databaseId, tableId: t, key: "collectedAt", required: false,
+    })
+  );
+  await ensureColumn(t, "processingAt", "datetime", () =>
+    tablesDB.createDatetimeColumn({
+      databaseId, tableId: t, key: "processingAt", required: false,
+    })
+  );
+  await ensureColumn(t, "resultSummary", "text", () =>
+    tablesDB.createTextColumn({
+      databaseId, tableId: t, key: "resultSummary", required: false,
+    })
+  );
+  await ensureColumn(t, "resultDetails", "longtext", () =>
+    tablesDB.createLongtextColumn({
+      databaseId, tableId: t, key: "resultDetails", required: false,
+    })
+  );
+  await ensureColumn(t, "resultUrgency", "enum", () =>
+    tablesDB.createEnumColumn({
+      databaseId, tableId: t, key: "resultUrgency",
+      elements: ["routine", "urgent"], required: false,
+    })
+  );
+  await ensureColumn(t, "resultEnteredByUserId", "varchar", () =>
+    tablesDB.createVarcharColumn({
+      databaseId, tableId: t, key: "resultEnteredByUserId", size: 36, required: false,
+    })
+  );
+  await ensureColumn(t, "resultEnteredAt", "datetime", () =>
+    tablesDB.createDatetimeColumn({
+      databaseId, tableId: t, key: "resultEnteredAt", required: false,
+    })
+  );
+  await ensureColumn(t, "reviewedByUserId", "varchar", () =>
+    tablesDB.createVarcharColumn({
+      databaseId, tableId: t, key: "reviewedByUserId", size: 36, required: false,
+    })
+  );
+  await ensureColumn(t, "reviewedAt", "datetime", () =>
+    tablesDB.createDatetimeColumn({
+      databaseId, tableId: t, key: "reviewedAt", required: false,
+    })
+  );
+  await ensureColumn(t, "cancellationReason", "text", () =>
+    tablesDB.createTextColumn({
+      databaseId, tableId: t, key: "cancellationReason", required: false,
+    })
+  );
+}
+
 async function ensureAppointmentDuration() {
   await ensureColumn(
     appointmentsTableId,
@@ -815,6 +930,7 @@ async function main() {
   await ensureProtectedTable(tableIds.prescriptions, "Prescriptions");
   await ensureProtectedTable(tableIds.medicalRecords, "Medical Records");
   await ensureProtectedTable(tableIds.vitals, "Patient Vital Signs");
+  await ensureProtectedTable(tableIds.labOrders, "Laboratory Orders");
   await ensureProtectedTable(tableIds.notifications, "Notifications");
   await ensureProtectedTable(tableIds.auditLogs, "Audit Logs");
   await ensureProtectedTable(tableIds.availability, "Doctor Availability");
@@ -823,6 +939,7 @@ async function main() {
 
   await ensureClinicalColumns();
   await ensureVitalSignsColumns();
+  await ensureLabOrderColumns();
   await ensureOperationsColumns();
   await ensureAppointmentDuration();
 
@@ -868,6 +985,18 @@ async function main() {
   ]);
   await ensureIndex(tableIds.vitals, "doctorId_recordedAt_idx", "key", [
     "doctorId", "recordedAt",
+  ]);
+  await ensureIndex(tableIds.labOrders, "patientId_orderedAt_idx", "key", [
+    "patientId", "orderedAt",
+  ]);
+  await ensureIndex(tableIds.labOrders, "doctorId_appointmentId_idx", "key", [
+    "doctorId", "appointmentId",
+  ]);
+  await ensureIndex(tableIds.labOrders, "status_orderedAt_idx", "key", [
+    "status", "orderedAt",
+  ]);
+  await ensureIndex(tableIds.labOrders, "appointmentId_idx", "key", [
+    "appointmentId",
   ]);
   await ensureIndex(appointmentsTableId, "doctorId_userId_idx", "key", [
     "doctorId", "userId",
