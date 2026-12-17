@@ -1494,9 +1494,16 @@ export async function getMedicalRecordForDownload(recordId: string) {
         record.sharedWithDoctorId === doctor.doctorId &&
         String(patientRow.$id) === String(record.patientId);
 
-      let appointmentAssigned = false;
+      // Patient-uploaded records are private unless the patient explicitly shares
+      // them with this exact doctor. An appointment ID alone never grants access.
+      let doctorUploadedForAssignedEncounter = false;
 
-      if (typeof record.appointmentId === "string" && record.appointmentId) {
+      if (
+        record.uploadedByRole === "doctor" &&
+        record.doctorId === doctor.doctorId &&
+        typeof record.appointmentId === "string" &&
+        record.appointmentId
+      ) {
         const appointment = await tablesDB.getRow({
           databaseId: DATABASE_ID!,
           tableId: APPOINTMENT_COLLECTION_ID!,
@@ -1507,16 +1514,15 @@ export async function getMedicalRecordForDownload(recordId: string) {
           String(appointment.schedule)
         ).getTime();
 
-        appointmentAssigned =
+        doctorUploadedForAssignedEncounter =
           appointment.doctorId === doctor.doctorId &&
           appointment.userId === patientRow.userId &&
           ["scheduled", "completed"].includes(String(appointment.status)) &&
           Number.isFinite(appointmentStart) &&
-          appointmentStart <= Date.now() &&
-          (!record.doctorId || record.doctorId === doctor.doctorId);
+          appointmentStart <= Date.now();
       }
 
-      allowed = explicitlyShared || appointmentAssigned;
+      allowed = explicitlyShared || doctorUploadedForAssignedEncounter;
 
       if (allowed) {
         actorUserId = doctor.userId;
