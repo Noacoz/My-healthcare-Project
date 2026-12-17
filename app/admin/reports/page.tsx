@@ -102,7 +102,7 @@ export default async function AdminReportsPage() {
 
         {permissions.has("appointments:read") && <DashboardAnalytics
           title="Clinic activity"
-          description="A visual summary of appointment outcomes and recent appointment volume."
+          description="Explore role-scoped appointment outcomes, patient registrations and active services by department."
           statusData={statusChart}
           statusDataByRange={statusDataByRange}
           trendTitle="Appointments by month"
@@ -110,14 +110,13 @@ export default async function AdminReportsPage() {
           trendNote={appointmentAnalytics.truncated ? "Appointment trend is limited to the first 5,000 matching records in the 24-month window." : "Appointment trend uses all matching records in the 24-month window."}
           secondaryTrendTitle={permissions.has("patients:read") ? "Patient registrations by month" : undefined}
           secondaryTrendData={patientTrend}
-          secondaryTrendNote={patientAnalytics.truncated ? "Patient registration history is limited to the first 5,000 matching records in the 24-month window." : "Patient registration history uses all matching records in the 24-month window."}
+          secondaryTrendNote={permissions.has("patients:read") ? (patientAnalytics.truncated ? "Patient registration history is limited to the first 5,000 matching records in the 24-month window." : "Patient registration history uses all matching records in the 24-month window.") : undefined}
           tertiaryTrendTitle={catalog ? "Active services by department" : undefined}
           tertiaryTrendData={departmentServiceChart}
           tertiaryTrendNote={catalog ? "Current active services grouped by active department; this catalogue snapshot is not date-filtered." : undefined}
           tertiaryTrendFixed
-          statusNote={!permissions.has("appointments:read") ? "Appointment status data is not included in your role." : appointmentAnalytics.truncated ? "Status distribution is limited to the first 5,000 matching records in the selected date range." : "Status distribution uses all matching records in the selected date range."}
-          trendNote={permissions.has("appointments:read") ? "Trend is calculated from the latest 100 appointment records returned by the current dashboard query; it is not a full historical series." : "Appointment trend data is not included in your role."}
-        />
+          statusNote={appointmentAnalytics.truncated ? "Status distribution is limited to the first 5,000 matching records in the selected date range." : "Status distribution uses all matching records in the selected date range."}
+        />}
 
         <section className="overflow-hidden rounded-2xl border border-dark-400 bg-dark-200">
           <div className="border-b border-dark-400 px-5 py-4">
