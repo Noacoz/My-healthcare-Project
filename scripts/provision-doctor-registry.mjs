@@ -248,7 +248,7 @@ async function main() {
   await ensureColumn("isActive", "boolean", () =>
     tablesDB.createBooleanColumn({
       databaseId, tableId: doctorsTableId, key: "isActive",
-      required: false, default: false,
+      required: false, xdefault: false,
       description: "Administrator-controlled activation state; new profiles default to inactive.",
     })
   );
