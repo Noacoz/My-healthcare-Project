@@ -42,7 +42,7 @@ export function WorldTimeZonePanel({ clinicTimeZone }: { clinicTimeZone?: string
   const availableZones = useMemo(() => {
     const term = search.trim().toLowerCase();
     return ALL_TIME_ZONES.filter((zone) =>
-      !zones.includes(zone) && (!term || zone.toLowerCase().includes(term)),
+      !zones.includes(zone) && (!term || zoneLabel(zone).toLowerCase().includes(term)),
     );
   }, [search, zones]);
 
@@ -62,7 +62,7 @@ export function WorldTimeZonePanel({ clinicTimeZone }: { clinicTimeZone?: string
           <p className="mt-1 text-sm text-dark-700">Live local times across the world, including daylight-saving changes where applicable.</p>
         </div>
         <span className="rounded-full border border-dark-500 px-3 py-1 text-xs text-dark-600">
-          {ALL_TIME_ZONES.length} IANA zones available
+          {ALL_TIME_ZONES.length} time zones available
         </span>
       </div>
 
