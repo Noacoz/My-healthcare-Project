@@ -984,8 +984,32 @@ export async function getPatientClinicalData() {
         records: [],
         prescriptions: [],
         consultations: [],
+        vitals: [],
+        vitalsReady: false,
         sharingReady: false,
       };
+    }
+
+
+    let vitalRows: Array<Record<string, unknown>> = [];
+    let vitalsReady = false;
+
+    try {
+      await requireVitalSignsSchema();
+      const vitalResult = await tablesDB.listRows({
+        databaseId: DATABASE_ID!,
+        tableId: VITALS_TABLE,
+        queries: [
+          Query.equal("patientId", [String(patient.$id)]),
+          Query.orderDesc("recordedAt"),
+          Query.limit(25),
+        ],
+      });
+      vitalRows = vitalResult.rows as Array<Record<string, unknown>>;
+      vitalsReady = true;
+    } catch {
+      // A missing optional vitals table must not block existing patient records.
+      vitalsReady = false;
     }
 
     const [records, prescriptions, consultations] = await Promise.all([
@@ -1066,6 +1090,8 @@ export async function getPatientClinicalData() {
       records: patientRecords,
       prescriptions: sortNewest([...prescriptions.rows]),
       consultations: sortNewest([...consultations.rows]),
+      vitals: vitalRows,
+      vitalsReady,
       sharingReady,
     });
   } catch (error: unknown) {
@@ -1102,6 +1128,8 @@ export async function getPatientClinicalData() {
       records: [],
       prescriptions: [],
       consultations: [],
+      vitals: [],
+      vitalsReady: false,
       sharingReady: false,
     };
   }
