@@ -1059,6 +1059,9 @@ export async function createPrescription(input: unknown) {
 }
 
 export async function updatePrescriptionStatus(input: unknown) {
+  let transactionId: string | undefined;
+  let transactionOpen = false;
+
   try {
     const parsed = prescriptionStatusUpdateSchema.safeParse(input);
 
@@ -1072,26 +1075,36 @@ export async function updatePrescriptionStatus(input: unknown) {
     await requirePrescriptionStatusSchema();
 
     const values = parsed.data;
+    const doctor = await getDoctorContext();
+
+    // Keep the conditional status transition inside one short Appwrite transaction.
+    // Two concurrent requests may both start, but only one can commit the row change.
+    const transaction = await tablesDB.createTransaction({
+      ttl: 30,
+    });
+    transactionId = transaction.$id;
+    transactionOpen = true;
+
     const prescription = await tablesDB.getRow({
       databaseId: DATABASE_ID!,
       tableId: PRESCRIPTION_COLLECTION_ID!,
       rowId: values.prescriptionId,
+      transactionId,
     });
 
-    const initialTransition = decidePrescriptionStatusTransition({
+    const transition = decidePrescriptionStatusTransition({
       currentStatus: String(prescription.status || ""),
       nextStatus: values.status,
       reason: values.reason,
     });
 
-    if (!initialTransition.allowed) {
+    if (!transition.allowed) {
       return {
         success: false as const,
-        error: initialTransition.reason,
+        error: transition.reason,
       };
     }
 
-    const doctor = await getDoctorContext();
     const appointmentId = String(prescription.appointmentId || "");
 
     if (!appointmentId) {
@@ -1124,54 +1137,39 @@ export async function updatePrescriptionStatus(input: unknown) {
       };
     }
 
-    // An already-issued prescription remains reconcilable if the appointment
-    // is later cancelled or marked no-show. The original encounter ownership
-    // and start time are still verified above.
-    // Re-read immediately before update to reduce the chance of two concurrent
-    // actions overwriting each other's final status.
-    const latest = await tablesDB.getRow({
-      databaseId: DATABASE_ID!,
-      tableId: PRESCRIPTION_COLLECTION_ID!,
-      rowId: values.prescriptionId,
-    });
-
-    const finalTransition = decidePrescriptionStatusTransition({
-      currentStatus: String(latest.status || ""),
-      nextStatus: values.status,
-      reason: values.reason,
-    });
-
-    if (!finalTransition.allowed) {
-      return {
-        success: false as const,
-        error: "This prescription has already been reconciled or is no longer active.",
-      };
-    }
-
+    // If another request changed the prescription after our transactional read,
+    // Appwrite rejects the commit with a conflict rather than allowing a lost update.
     const changedAt = new Date().toISOString();
     const updated = await tablesDB.updateRow({
       databaseId: DATABASE_ID!,
       tableId: PRESCRIPTION_COLLECTION_ID!,
       rowId: values.prescriptionId,
+      transactionId,
       data: {
-        status: values.status,
+        status: transition.status,
         statusChangedAt: changedAt,
         statusChangedByUserId: doctor.userId,
-        statusChangeReason: finalTransition.reason,
+        statusChangeReason: transition.reason,
       },
     });
+
+    await tablesDB.updateTransaction({
+      transactionId,
+      commit: true,
+    });
+    transactionOpen = false;
 
     const auditResult = await Promise.allSettled([
       createCarePulseAuditEvent({
         actorUserId: doctor.userId,
         actorRole: "doctor",
-        action: values.status === "completed"
+        action: transition.status === "completed"
           ? "prescription.completed"
           : "prescription.discontinued",
         resourceType: "prescription",
         resourceId: String(updated.$id),
         patientId: String(patient.$id),
-        summary: values.status === "completed"
+        summary: transition.status === "completed"
           ? "Prescribing doctor marked a prescription completed."
           : "Prescribing doctor discontinued a prescription.",
       }),
@@ -1188,14 +1186,14 @@ export async function updatePrescriptionStatus(input: unknown) {
       console.error("Prescription status changed but audit event failed:", {
         prescriptionId: String(updated.$id),
         patientId: String(patient.$id),
-        status: values.status,
+        status: transition.status,
       });
     }
 
     return {
       success: true as const,
-      status: values.status,
-      message: values.status === "completed"
+      status: transition.status,
+      message: transition.status === "completed"
         ? "Prescription marked as completed."
         : "Prescription discontinued and recorded in the patient's medication history.",
       warning: auditWarning
@@ -1204,6 +1202,13 @@ export async function updatePrescriptionStatus(input: unknown) {
     };
   } catch (error: unknown) {
     const code = getErrorCode(error);
+
+    if (code === 409) {
+      return {
+        success: false as const,
+        error: "This prescription was updated by another action. Refresh the clinical record before trying again.",
+      };
+    }
 
     if (
       error instanceof Error &&
@@ -1218,7 +1223,7 @@ export async function updatePrescriptionStatus(input: unknown) {
     if (code === 404) {
       return {
         success: false as const,
-        error: "This prescription is unavailable or no longer exists.",
+        error: "This prescription or its source encounter is unavailable.",
       };
     }
 
@@ -1228,15 +1233,11 @@ export async function updatePrescriptionStatus(input: unknown) {
         "UNAUTHORIZED",
         "FORBIDDEN",
         "DOCTOR_PROFILE_INACTIVE",
-        "APPOINTMENT_NOT_ASSIGNED",
-        "APPOINTMENT_NOT_CLINICAL",
-        "APPOINTMENT_NOT_STARTED",
-        "PATIENT_PROFILE_MISSING",
       ].includes(error.message)
     ) {
       return {
         success: false as const,
-        error: "Only the active prescribing doctor can update this prescription after its encounter has started.",
+        error: "Only the active original prescribing doctor can reconcile this prescription.",
       };
     }
 
@@ -1251,6 +1252,10 @@ export async function updatePrescriptionStatus(input: unknown) {
       success: false as const,
       error: "The prescription status could not be updated. Please try again.",
     };
+  } finally {
+    if (transactionOpen && transactionId) {
+      await rollbackTransaction(transactionId);
+    }
   }
 }
 
