@@ -8,6 +8,7 @@ import { PatientAppointmentNegotiation } from "@/components/patient/PatientAppoi
 import { PatientAppointmentControls } from "@/components/PatientAppointmentControls";
 import { PatientProfileEditor } from "@/components/PatientProfileEditor";
 import { PatientClinicalHistoryEditor } from "@/components/PatientClinicalHistoryEditor";
+import { MedicalRecordSharingControl } from "@/components/patient/MedicalRecordSharingControl";
 import { StatusBadge } from "@/components/StatusBadge";
 import { getPatientClinicalData } from "@/lib/actions/clinical.actions";
 import { getAvailableDoctors } from "@/lib/actions/doctor-directory.actions";
@@ -46,6 +47,8 @@ export default async function PatientDashboard({
     category: string;
     originalFileName: string;
     description?: string;
+    sharingStatus?: string;
+    sharedWithDoctorId?: string;
     $createdAt: string;
   }>;
   const consultations = clinicalData.consultations as Array<{
@@ -388,11 +391,18 @@ export default async function PatientDashboard({
                             Download
                           </a>
                         </div>
+                        <MedicalRecordSharingControl
+                          recordId={record.$id}
+                          sharingStatus={record.sharingStatus}
+                          sharedWithDoctorId={record.sharedWithDoctorId}
+                          primaryDoctorId={String((data.patient as unknown as { primaryDoctorId?: string }).primaryDoctorId || "")}
+                          primaryDoctorName={String((data.patient as unknown as { primaryPhysician?: string }).primaryPhysician || "")}
+                        />
                       </article>
                     ))}
                   </div>
                 )}
-                <MedicalRecordUploadForm />
+                <MedicalRecordUploadForm allowPatientSharing />
               </>
             )}
           </div>
