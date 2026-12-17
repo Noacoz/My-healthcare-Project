@@ -203,7 +203,8 @@ to this clinical context.
 For an eligible appointment, the doctor view returns:
 - self-reported patient health history;
 - up to five recent signed/amended consultations;
-- up to ten active prescriptions;
+- up to twenty recent prescriptions, including active, completed and discontinued
+  records, with reconciliation controls available only for active prescriptions;
 - only medical documents whose current sharing state is `shared` and whose
   `sharedWithDoctorId` exactly matches the signed-in doctor's active profile.
 
