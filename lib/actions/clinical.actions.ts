@@ -24,6 +24,7 @@ import {
   createCarePulseNotification,
 } from "@/lib/server/operations";
 import { parseStringify } from "@/lib/utils";
+import { decidePrescriptionStatusTransition } from "@/lib/prescription-reconciliation";
 import { validateVitalMeasurementCombination } from "@/lib/vital-signs";
 
 const clinicalNoteSchema = z.object({
@@ -1077,10 +1078,16 @@ export async function updatePrescriptionStatus(input: unknown) {
       rowId: values.prescriptionId,
     });
 
-    if (prescription.status !== "active") {
+    const initialTransition = decidePrescriptionStatusTransition({
+      currentStatus: String(prescription.status || ""),
+      nextStatus: values.status,
+      reason: values.reason,
+    });
+
+    if (!initialTransition.allowed) {
       return {
         success: false as const,
-        error: "Only an active prescription can be completed or discontinued. This record may already have been updated.",
+        error: initialTransition.reason,
       };
     }
 
@@ -1128,10 +1135,16 @@ export async function updatePrescriptionStatus(input: unknown) {
       rowId: values.prescriptionId,
     });
 
-    if (latest.status !== "active") {
+    const finalTransition = decidePrescriptionStatusTransition({
+      currentStatus: String(latest.status || ""),
+      nextStatus: values.status,
+      reason: values.reason,
+    });
+
+    if (!finalTransition.allowed) {
       return {
         success: false as const,
-        error: "This prescription has already been reconciled by another action.",
+        error: "This prescription has already been reconciled or is no longer active.",
       };
     }
 
@@ -1144,7 +1157,7 @@ export async function updatePrescriptionStatus(input: unknown) {
         status: values.status,
         statusChangedAt: changedAt,
         statusChangedByUserId: doctor.userId,
-        statusChangeReason: values.reason,
+        statusChangeReason: finalTransition.reason,
       },
     });
 
