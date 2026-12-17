@@ -13,6 +13,27 @@ type PatientContext = {
   currentMedication: string;
   pastMedicalHistory: string;
   familyMedicalHistory: string;
+  consultations: Array<{
+    $id: string;
+    diagnosis: string;
+    clinicalNotes: string;
+    assessment: string;
+    treatmentPlan: string;
+    followUpInstructions: string;
+    status: string;
+    signedAt: string;
+  }>;
+  activePrescriptions: Array<{
+    $id: string;
+    medicationName: string;
+    strength: string;
+    dosage: string;
+    route: string;
+    frequency: string;
+    duration: string;
+    instructions: string;
+    prescribedAt: string;
+  }>;
 };
 
 export function AssignedPatientClinicalContext({
@@ -56,6 +77,13 @@ export function AssignedPatientClinicalContext({
 
   const clinicalValue = (value: string) =>
     value.trim() ? value : "Not recorded in the patient profile.";
+
+  const dateLabel = (value: string) => {
+    const date = new Date(value);
+    return Number.isFinite(date.getTime())
+      ? date.toLocaleDateString()
+      : "Date not available";
+  };
 
   return (
     <section className="rounded-xl border border-dark-500 bg-dark-400">
@@ -139,6 +167,88 @@ export function AssignedPatientClinicalContext({
                     {clinicalValue(patient.familyMedicalHistory)}
                   </p>
                 </article>
+              </div>
+
+              <div className="grid gap-4 xl:grid-cols-2">
+                <section className="space-y-3">
+                  <div>
+                    <h4 className="text-sm font-semibold">Recent consultations</h4>
+                    <p className="mt-1 text-xs text-dark-600">Latest signed notes in this patient's record.</p>
+                  </div>
+                  {patient.consultations.length === 0 ? (
+                    <p className="rounded-lg border border-dashed border-dark-500 p-3 text-sm text-dark-700">
+                      No previous signed consultation notes are recorded.
+                    </p>
+                  ) : (
+                    patient.consultations.map((note) => (
+                      <details key={note.$id} className="rounded-lg border border-dark-500 bg-dark-300 p-3">
+                        <summary className="cursor-pointer text-sm font-semibold">
+                          {note.diagnosis || "Consultation note"}
+                          <span className="ml-2 text-xs font-normal text-dark-600">
+                            {dateLabel(note.signedAt)}
+                          </span>
+                        </summary>
+                        <div className="mt-3 space-y-3 text-sm leading-5">
+                          {note.clinicalNotes && (
+                            <div>
+                              <p className="text-xs font-semibold uppercase tracking-wide text-dark-600">Clinical notes</p>
+                              <p className="mt-1 whitespace-pre-wrap">{note.clinicalNotes}</p>
+                            </div>
+                          )}
+                          {note.assessment && (
+                            <div>
+                              <p className="text-xs font-semibold uppercase tracking-wide text-dark-600">Assessment</p>
+                              <p className="mt-1 whitespace-pre-wrap">{note.assessment}</p>
+                            </div>
+                          )}
+                          {note.treatmentPlan && (
+                            <div>
+                              <p className="text-xs font-semibold uppercase tracking-wide text-dark-600">Treatment plan</p>
+                              <p className="mt-1 whitespace-pre-wrap">{note.treatmentPlan}</p>
+                            </div>
+                          )}
+                          {note.followUpInstructions && (
+                            <div>
+                              <p className="text-xs font-semibold uppercase tracking-wide text-dark-600">Follow-up</p>
+                              <p className="mt-1 whitespace-pre-wrap">{note.followUpInstructions}</p>
+                            </div>
+                          )}
+                        </div>
+                      </details>
+                    ))
+                  )}
+                </section>
+
+                <section className="space-y-3">
+                  <div>
+                    <h4 className="text-sm font-semibold">Active prescriptions</h4>
+                    <p className="mt-1 text-xs text-dark-600">Current active prescription records. Confirm medication use with the patient.</p>
+                  </div>
+                  {patient.activePrescriptions.length === 0 ? (
+                    <p className="rounded-lg border border-dashed border-dark-500 p-3 text-sm text-dark-700">
+                      No active prescriptions are recorded.
+                    </p>
+                  ) : (
+                    patient.activePrescriptions.map((prescription) => (
+                      <article key={prescription.$id} className="rounded-lg border border-dark-500 bg-dark-300 p-3">
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <h5 className="text-sm font-semibold">{prescription.medicationName}</h5>
+                          <span className="text-xs text-dark-600">{dateLabel(prescription.prescribedAt)}</span>
+                        </div>
+                        <p className="mt-2 text-sm text-white">
+                          {[prescription.strength, prescription.dosage, prescription.route, prescription.frequency, prescription.duration]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </p>
+                        {prescription.instructions && (
+                          <p className="mt-2 whitespace-pre-wrap text-xs leading-5 text-dark-700">
+                            {prescription.instructions}
+                          </p>
+                        )}
+                      </article>
+                    ))
+                  )}
+                </section>
               </div>
 
               <p className="text-xs leading-5 text-dark-600">
