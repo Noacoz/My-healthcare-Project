@@ -1690,7 +1690,8 @@ export async function getMedicalRecordForDownload(recordId: string) {
       let doctorUploadedForAssignedEncounter = false;
 
       if (
-        record.uploadedByRole === "doctor" &&
+        (record.uploadedByRole === "doctor" ||
+          (!record.uploadedByRole && Boolean(record.doctorId))) &&
         record.doctorId === doctor.doctorId &&
         typeof record.appointmentId === "string" &&
         record.appointmentId
