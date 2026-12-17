@@ -1,16 +1,17 @@
-// This file configures the initialization of Sentry on the server.
-// The config you add here will be used whenever the server handles a request.
-// https://docs.sentry.io/platforms/javascript/guides/nextjs/
+// Server-side Sentry configuration. Keep telemetry free of patient context.
 
 import * as Sentry from "@sentry/nextjs";
+
+import { scrubSentryEvent, scrubSentrySpan } from "@/lib/sentry-scrub";
 
 Sentry.init({
   dsn: "https://5c4c828d76d047fcc47a1be7aac51261@o4508324611883008.ingest.us.sentry.io/4508324640391168",
   integrations: [Sentry.serveTunnelIntegration()],
-
-  // Define how likely traces are sampled. Adjust this value in production, or use tracesSampler for greater control.
-  tracesSampleRate: 1,
-
-  // Setting this option to true will print useful information to the console while you're setting up Sentry.
+  sendDefaultPii: false,
+  sampleRate: 1,
+  tracesSampleRate: 0.1,
+  beforeSend: scrubSentryEvent,
+  beforeSendSpan: scrubSentrySpan,
+  beforeBreadcrumb: () => null,
   debug: false,
 });
