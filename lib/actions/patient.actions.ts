@@ -377,19 +377,23 @@ export async function updatePatientProfileDetails(input: unknown) {
 
     const physicianChanged =
       values.primaryPhysician !== String(existing.primaryPhysician || "");
+    const primaryDoctorNeedsResolution =
+      physicianChanged || !String(existing.primaryDoctorId || "").trim();
     let primaryDoctorId: string | undefined;
 
-    if (physicianChanged) {
+    if (primaryDoctorNeedsResolution) {
       const doctor = await findActiveDoctor(values.primaryPhysician);
 
-      if (!doctor.isValid) {
+      if (!doctor.isValid && physicianChanged) {
         return {
           success: false as const,
           error: "Choose an active primary care physician from the clinic directory.",
         };
       }
 
-      primaryDoctorId = doctor.doctorId;
+      if (doctor.isValid) {
+        primaryDoctorId = doctor.doctorId;
+      }
     }
 
     const updated = await tablesDB.updateRow({
@@ -402,7 +406,7 @@ export async function updatePatientProfileDetails(input: unknown) {
         emergencyContactName: values.emergencyContactName,
         emergencyContactNumber: values.emergencyContactNumber,
         primaryPhysician: values.primaryPhysician,
-        ...(physicianChanged && primaryDoctorId
+        ...(primaryDoctorNeedsResolution && primaryDoctorId
           ? { primaryDoctorId }
           : {}),
       },
