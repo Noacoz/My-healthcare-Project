@@ -50,6 +50,9 @@ export async function assignCarePulseStaffRole(input: unknown) {
     if (patientProfiles.rows.length || doctorProfiles.rows.length) {
       return { success: false as const, error: "Accounts with an existing patient or doctor profile cannot receive a delegated staff role." };
     }
+    if (!account.status) {
+      return { success: false as const, error: "Disabled accounts cannot receive a staff role." };
+    }
     if (!account.emailVerification) {
       return { success: false as const, error: "Verify the account email before assigning a staff role." };
     }
