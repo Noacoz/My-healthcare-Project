@@ -62,6 +62,19 @@ export default async function PatientDashboard({
     status: string;
     signedAt: string;
   }>;
+  const vitalReadings = (clinicalData.vitals || []) as Array<{
+    $id: string;
+    recordedAt: string;
+    systolicMmHg?: number;
+    diastolicMmHg?: number;
+    heartRateBpm?: number;
+    respiratoryRatePerMinute?: number;
+    oxygenSaturationPercent?: number;
+    temperatureTenthsC?: number;
+    weightGrams?: number;
+    heightMillimetres?: number;
+    notes?: string;
+  }>;
   const prescriptions = clinicalData.prescriptions as Array<{
     $id: string;
     medicationName: string;
@@ -289,6 +302,95 @@ export default async function PatientDashboard({
             </section>
           </aside>
         </section>
+        <section className="rounded-2xl border border-dark-400 bg-dark-200 p-5 md:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="text-xl font-semibold">Vital signs and observations</h2>
+              <p className="mt-1 text-sm text-dark-700">
+                Measurements recorded by your care team. This is a history of observations, not an automated interpretation.
+              </p>
+            </div>
+            <span className="text-sm text-dark-600">
+              {clinicalData.vitalsReady ? vitalReadings.length + " readings" : "Not configured"}
+            </span>
+          </div>
+
+          {!clinicalData.ready ? (
+            <p role="status" className="mt-4 rounded-xl border border-amber-900/70 bg-amber-950/20 p-4 text-sm leading-6 text-amber-100/80">
+              {clinicalData.reason}
+            </p>
+          ) : !clinicalData.vitalsReady ? (
+            <p role="status" className="mt-4 rounded-xl border border-amber-900/70 bg-amber-950/20 p-4 text-sm leading-6 text-amber-100/80">
+              Structured observations have not been enabled by this clinic yet. Your existing consultations and medical records remain available.
+            </p>
+          ) : vitalReadings.length === 0 ? (
+            <p className="mt-4 rounded-xl border border-dashed border-dark-500 p-5 text-center text-sm text-dark-700">
+              No vital signs or body measurements have been recorded yet.
+            </p>
+          ) : (
+            <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+              {vitalReadings.map((reading) => (
+                <article key={reading.$id} className="rounded-xl border border-dark-400 bg-dark-300 p-4">
+                  <p className="text-xs text-dark-600">
+                    {new Date(reading.recordedAt).toLocaleString()}
+                  </p>
+                  <div className="mt-3 grid grid-cols-2 gap-3 text-sm">
+                    {reading.systolicMmHg !== undefined && reading.diastolicMmHg !== undefined && (
+                      <div>
+                        <p className="text-xs text-dark-600">Blood pressure</p>
+                        <p className="font-semibold">{reading.systolicMmHg}/{reading.diastolicMmHg} mmHg</p>
+                      </div>
+                    )}
+                    {reading.heartRateBpm !== undefined && (
+                      <div>
+                        <p className="text-xs text-dark-600">Heart rate</p>
+                        <p className="font-semibold">{reading.heartRateBpm} bpm</p>
+                      </div>
+                    )}
+                    {reading.respiratoryRatePerMinute !== undefined && (
+                      <div>
+                        <p className="text-xs text-dark-600">Respiratory rate</p>
+                        <p className="font-semibold">{reading.respiratoryRatePerMinute}/min</p>
+                      </div>
+                    )}
+                    {reading.oxygenSaturationPercent !== undefined && (
+                      <div>
+                        <p className="text-xs text-dark-600">Oxygen saturation</p>
+                        <p className="font-semibold">{reading.oxygenSaturationPercent}%</p>
+                      </div>
+                    )}
+                    {reading.temperatureTenthsC !== undefined && (
+                      <div>
+                        <p className="text-xs text-dark-600">Temperature</p>
+                        <p className="font-semibold">{(reading.temperatureTenthsC / 10).toFixed(1)} °C</p>
+                      </div>
+                    )}
+                    {reading.weightGrams !== undefined && (
+                      <div>
+                        <p className="text-xs text-dark-600">Weight</p>
+                        <p className="font-semibold">{(reading.weightGrams / 1000).toFixed(1)} kg</p>
+                      </div>
+                    )}
+                    {reading.heightMillimetres !== undefined && (
+                      <div>
+                        <p className="text-xs text-dark-600">Height</p>
+                        <p className="font-semibold">{(reading.heightMillimetres / 10).toFixed(1)} cm</p>
+                      </div>
+                    )}
+                  </div>
+                  {reading.notes && (
+                    <p className="mt-3 whitespace-pre-wrap text-xs leading-5 text-dark-700">{reading.notes}</p>
+                  )}
+                </article>
+              ))}
+            </div>
+          )}
+
+          <p className="mt-4 text-xs leading-5 text-dark-600">
+            Measurements are recorded observations. They are not a diagnosis and should be discussed with your clinician, who can explain them in the context of your health and care plan.
+          </p>
+        </section>
+
         <section className="rounded-2xl border border-dark-400 bg-dark-200 p-5 md:p-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
