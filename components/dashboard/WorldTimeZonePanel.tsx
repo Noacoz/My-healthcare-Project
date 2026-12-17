@@ -31,9 +31,12 @@ export function WorldTimeZonePanel({ clinicTimeZone }: { clinicTimeZone?: string
   const [selectedZone, setSelectedZone] = useState("");
 
   useEffect(() => {
-    setNow(new Date());
+    const initialUpdate = window.setTimeout(() => setNow(new Date()), 0);
     const interval = window.setInterval(() => setNow(new Date()), 30_000);
-    return () => window.clearInterval(interval);
+    return () => {
+      window.clearTimeout(initialUpdate);
+      window.clearInterval(interval);
+    };
   }, []);
 
   const availableZones = useMemo(() => {
@@ -127,7 +130,7 @@ export function WorldTimeZonePanel({ clinicTimeZone }: { clinicTimeZone?: string
         })}
       </div>
       <p className="text-[11px] leading-5 text-dark-600">
-        Time-zone choices are provided by the browser's IANA time-zone database. Display clocks are informational; appointment storage remains in UTC and clinic scheduling uses the configured clinic time zone.
+        Time-zone choices are provided by the browser&apos;s IANA time-zone database. Display clocks are informational; appointment storage remains in UTC and clinic scheduling uses the configured clinic time zone.
       </p>
     </section>
   );
