@@ -238,8 +238,8 @@ export default async function DoctorDashboard() {
           secondaryTrendTitle="Appointments by weekday"
           secondaryTrendDataByRange={weekdayAppointmentDataByRange(analyticsRows, schedulingRules.timezone)}
           secondaryTrendNote={"Appointment distribution by " + schedulingRules.timezone + " weekday within the selected date range."}
-          statusNote={appointmentAnalytics.truncated ? "Status distribution is limited to the first 5,000 matching appointments in the selected date range." : "Status distribution uses all matching appointments assigned to your doctor profile."}
-          trendNote={appointmentAnalytics.truncated ? "The 24-month trend is limited to the first 5,000 matching appointments." : "The 24-month trend uses all matching appointments assigned to your doctor profile."}
+          statusNote={!appointmentAnalytics.ready ? appointmentAnalytics.reason || "Appointment analytics could not be loaded." : appointmentAnalytics.truncated ? "Status distribution is limited to the first 5,000 matching appointments in the selected date range." : "Status distribution uses all matching appointments assigned to your doctor profile."}
+          trendNote={!appointmentAnalytics.ready ? appointmentAnalytics.reason || "Appointment trend could not be loaded." : appointmentAnalytics.truncated ? "The 24-month trend is limited to the first 5,000 matching appointments." : "The 24-month trend uses all matching appointments assigned to your doctor profile."}
         />
 
 
