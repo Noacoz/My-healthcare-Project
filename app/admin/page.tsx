@@ -8,7 +8,7 @@ import { StatCard } from "@/components/StatCard";
 import { getRecentAppointmentList } from "@/lib/actions/appointment.actions";
 import { getAdminServiceCatalog } from "@/lib/actions/catalog.actions";
 import { getMyNotifications } from "@/lib/actions/notification.actions";
-import { requireAdmin } from "@/lib/auth";
+import { requireAdminWorkspace } from "@/lib/auth";
 import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import { appointmentStatusChartData, monthlyRecordChartData } from "@/lib/dashboard-analytics";
 import { getActiveDoctorDirectory } from "@/lib/doctor-directory";
@@ -16,7 +16,7 @@ import type { Appointment } from "@/types/appwrite.types";
 
 const AdminPage = async () => {
   try {
-    await requireAdmin();
+    await requireAdminWorkspace();
   } catch {
     return <PasskeyModal />;
   }
