@@ -114,12 +114,63 @@ export function AssignedPatientClinicalContext({
       }
 
       const context = result.patient;
+      const vitalReadings: PatientContext["vitalReadings"] = Array.isArray(
+        context.vitalReadings
+      )
+        ? context.vitalReadings.map((reading) => ({
+            $id: String(reading.$id || ""),
+            recordedAt: String(reading.recordedAt || ""),
+            ...(typeof reading.systolicMmHg === "number"
+              ? { systolicMmHg: reading.systolicMmHg }
+              : {}),
+            ...(typeof reading.diastolicMmHg === "number"
+              ? { diastolicMmHg: reading.diastolicMmHg }
+              : {}),
+            ...(typeof reading.heartRateBpm === "number"
+              ? { heartRateBpm: reading.heartRateBpm }
+              : {}),
+            ...(typeof reading.respiratoryRatePerMinute === "number"
+              ? { respiratoryRatePerMinute: reading.respiratoryRatePerMinute }
+              : {}),
+            ...(typeof reading.oxygenSaturationPercent === "number"
+              ? { oxygenSaturationPercent: reading.oxygenSaturationPercent }
+              : {}),
+            ...(typeof reading.temperatureTenthsC === "number"
+              ? { temperatureTenthsC: reading.temperatureTenthsC }
+              : {}),
+            ...(typeof reading.weightGrams === "number"
+              ? { weightGrams: reading.weightGrams }
+              : {}),
+            ...(typeof reading.heightMillimetres === "number"
+              ? { heightMillimetres: reading.heightMillimetres }
+              : {}),
+            notes: String(reading.notes || ""),
+          }))
+        : [];
+      const labOrders: PatientContext["labOrders"] = Array.isArray(result.labOrders)
+        ? result.labOrders.map((order) => ({
+            $id: String(order.$id || ""),
+            testName: String(order.testName || ""),
+            testCode: String(order.testCode || ""),
+            priority: String(order.priority || "routine"),
+            status: String(order.status || ""),
+            clinicalQuestion: String(order.clinicalQuestion || ""),
+            instructions: String(order.instructions || ""),
+            orderedAt: String(order.orderedAt || ""),
+            collectedAt: String(order.collectedAt || ""),
+            processingAt: String(order.processingAt || ""),
+            resultSummary: String(order.resultSummary || ""),
+            resultDetails: String(order.resultDetails || ""),
+            resultUrgency: String(order.resultUrgency || "routine"),
+            resultEnteredAt: String(order.resultEnteredAt || ""),
+            reviewedAt: String(order.reviewedAt || ""),
+            cancellationReason: String(order.cancellationReason || ""),
+          }))
+        : [];
 
       setPatient({
         ...context,
-        vitalReadings: Array.isArray(context.vitalReadings)
-          ? context.vitalReadings
-          : [],
+        vitalReadings,
         consultations: Array.isArray(result.consultations)
           ? result.consultations
           : [],
@@ -132,7 +183,7 @@ export function AssignedPatientClinicalContext({
           ? result.sharedDocuments
           : [],
         labOrdersReady: result.labOrdersReady === true,
-        labOrders: Array.isArray(result.labOrders) ? result.labOrders : [],
+        labOrders,
       });
     } catch {
       setError("Patient clinical context could not be retrieved.");
