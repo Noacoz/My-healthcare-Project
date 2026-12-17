@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Activity, Building2, CalendarDays, CalendarClock, FileText, HeartPulse,
+  Activity, Building2, CalendarDays, CalendarClock, FileText, FlaskConical, HeartPulse,
   LayoutDashboard, Stethoscope, Users, UserRound, ListChecks, type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
@@ -27,6 +27,7 @@ function getNavigation(role: DashboardRole, patientUserId?: string) {
         { href: "/admin/waitlist", label: "Cancellation waitlist", icon: ListChecks },
         { href: "/admin/patients", label: "Patients", icon: Users },
         { href: "/admin/doctors", label: "Doctors", icon: Stethoscope },
+        { href: "/admin/laboratory", label: "Laboratory", icon: FlaskConical },
         { href: "/admin/services", label: "Departments & services", icon: Building2 },
         { href: "/admin/reports", label: "Reports", icon: FileText },
       ],
