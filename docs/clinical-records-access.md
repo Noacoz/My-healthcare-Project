@@ -7,7 +7,12 @@ the original doctor profile, the source appointment and the ordering doctor user
 The doctor can create an order only through the existing appointment context
 guard: the active doctor must own the started encounter. The server derives the
 patient and doctor identifiers; browser input cannot select a different patient,
-doctor or appointment owner.
+doctor or appointment owner. Each form submission uses a UUID as the Appwrite row
+ID and retains it in the browser session until success. Retrying the same request
+returns the existing order only when patient, doctor, appointment and all submitted
+test fields match; reusing the key for different clinical content is rejected.
+This prevents duplicate test orders after a network timeout or page refresh in the
+same browser session.
 
 The lifecycle is deliberately linear:
 
@@ -376,6 +381,9 @@ Use synthetic patient and doctor accounts in a non-production environment:
 31. With more than 100 active orders, the clinic queue explicitly indicates that
     the displayed first page is incomplete rather than claiming the entire queue
     has been shown.
+32. Repeating the same lab order submission with the same UUID returns the original
+    order only when all patient, doctor, encounter and test fields match; reusing
+    the key for different clinical content is rejected.
 
 Do not use real patient data as a substitute for staging acceptance. Do not run
 this schema provisioning script against production without a separately reviewed
