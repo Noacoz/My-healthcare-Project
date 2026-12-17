@@ -1033,7 +1033,7 @@ const departmentMatch = /const departmentNames = (\[[\s\S]*?\]);/.exec(operation
 assert.ok(departmentMatch, "operations migration must contain the curated healthcare department catalogue");
 const departmentNames = JSON.parse(departmentMatch[1]);
 const departmentSlugs = departmentNames.map((name) => name.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""));
-assert.ok(departmentNames.length >= 60, "the catalogue must include comprehensive healthcare departments");
+assert.ok(departmentNames.length >= 100, "the catalogue must include comprehensive healthcare departments");
 assert.equal(new Set(departmentSlugs).size, departmentSlugs.length, "department slugs must be unique");
 assert.ok(operationsMigration.includes("await seedHealthDepartments();"), "operations migration must seed departments idempotently");
 assert.ok(operationsMigration.includes('"DEPARTMENT_COLLECTION_ID"'), "department migration must require the configured department table");
