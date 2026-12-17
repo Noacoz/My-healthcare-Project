@@ -3,15 +3,14 @@ import { AdminServiceManager } from "@/components/admin/AdminServiceManager";
 import { PasskeyModal } from "@/components/PasskeyModal";
 import { getAdminServiceCatalog } from "@/lib/actions/catalog.actions";
 import { requireAdminPermission } from "@/lib/auth";
+import { getCarePulseRolePermissions } from "@/lib/iam";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminServicesPage() {
-  try {
-    await requireAdminPermission("departments:read");
-  } catch {
-    return <PasskeyModal />;
-  }
+  const account = await requireAdminPermission("departments:read").catch(() => null);
+  if (!account) return <PasskeyModal />;
+  const canManageDepartments = getCarePulseRolePermissions(account.labels).has("departments:manage");
 
   let catalog;
 
@@ -41,6 +40,7 @@ export default async function AdminServicesPage() {
               description?: string;
               isActive: boolean;
             }>}
+            canManage={canManageDepartments}
             services={catalog.services as unknown as Array<{
               $id: string;
               departmentId: string;
