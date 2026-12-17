@@ -21,7 +21,7 @@ Required migration-key scopes:
 
 The scripts intentionally use `APPWRITE_MIGRATION_API_KEY`, not the normal runtime `API_KEY`. Do not put the temporary key in Vercel. Revoke it after verification.
 
-Environment variables required by the operations migration include `DEPARTMENT_COLLECTION_ID`, `APPOINTMENT_COLLECTION_ID`, and `DOCTOR_COLLECTION_ID`.
+The migration shell also needs `NEXT_PUBLIC_ENDPOINT`, `PROJECT_ID`, and `DATABASE_ID`. The clinical migration additionally needs `PATIENT_COLLECTION_ID`, `DOCTOR_COLLECTION_ID`, `APPOINTMENT_COLLECTION_ID`, and `NEXT_PUBLIC_BUCKET_ID`. The operations migration additionally needs `APPOINTMENT_COLLECTION_ID`, `DOCTOR_COLLECTION_ID`, and `DEPARTMENT_COLLECTION_ID`. These are identifiers/endpoints, not secrets; do not paste API keys into chat.
 
 ## 2. Appwrite IAM and staff identity
 
