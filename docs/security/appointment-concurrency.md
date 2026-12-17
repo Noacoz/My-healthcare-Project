@@ -105,7 +105,7 @@ include representative data volume and query latency.
 
 ## Remaining risks and deployment gates
 
-### Duplicate active waitlist joins
+### Atomic waitlist membership
 
 The waitlist resource type also supports a global membership mutex. Its
 resource key is a keyed HMAC of the patient account ID and doctor profile ID;
