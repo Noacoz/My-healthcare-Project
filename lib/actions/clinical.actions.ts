@@ -461,8 +461,9 @@ export async function getAssignedPatientClinicalContext(appointmentId: string) {
         reason: "Invalid appointment reference.",
         patient: null,
         consultations: [],
-        activePrescriptions: [],
+        recentPrescriptions: [],
         sharedDocuments: [],
+        prescriptionReconciliationReady: false,
         vitalReadings: [],
         vitalsReady: false,
       };
@@ -482,7 +483,7 @@ export async function getAssignedPatientClinicalContext(appointmentId: string) {
         reason: "Patient information is available only to the doctor assigned to this appointment.",
         patient: null,
         consultations: [],
-        activePrescriptions: [],
+        recentPrescriptions: [],
         sharedDocuments: [],
       };
     }
@@ -493,7 +494,7 @@ export async function getAssignedPatientClinicalContext(appointmentId: string) {
         reason: "Clinical history becomes available after the appointment is confirmed. Pending or cancelled requests do not grant access to the patient's medical history.",
         patient: null,
         consultations: [],
-        activePrescriptions: [],
+        recentPrescriptions: [],
         sharedDocuments: [],
       };
     }
@@ -506,7 +507,7 @@ export async function getAssignedPatientClinicalContext(appointmentId: string) {
         reason: "The patient registration record could not be found.",
         patient: null,
         consultations: [],
-        activePrescriptions: [],
+        recentPrescriptions: [],
         sharedDocuments: [],
       };
     }
@@ -543,6 +544,14 @@ export async function getAssignedPatientClinicalContext(appointmentId: string) {
     } catch {
       // Vital signs are an optional, separately provisioned clinical workflow.
       vitalsReady = false;
+    }
+
+    let prescriptionReconciliationReady = false;
+    try {
+      await requirePrescriptionStatusSchema();
+      prescriptionReconciliationReady = true;
+    } catch {
+      prescriptionReconciliationReady = false;
     }
 
     const [consultationResult, prescriptionResult, medicalRecordResult] = await Promise.all([
@@ -592,9 +601,10 @@ export async function getAssignedPatientClinicalContext(appointmentId: string) {
         signedAt: String(note.signedAt || note.$createdAt || ""),
       }));
 
-    const activePrescriptions = newestFirst(prescriptionResult.rows as Array<Record<string, unknown>>)
-      .filter((prescription) => prescription.status === "active")
-      .slice(0, 10)
+    const recentPrescriptions = newestFirst(
+      prescriptionResult.rows as Array<Record<string, unknown>>
+    )
+      .slice(0, 20)
       .map((prescription) => ({
         $id: String(prescription.$id),
         medicationName: String(prescription.medicationName || ""),
@@ -604,7 +614,10 @@ export async function getAssignedPatientClinicalContext(appointmentId: string) {
         frequency: String(prescription.frequency || ""),
         duration: String(prescription.duration || ""),
         instructions: String(prescription.instructions || ""),
+        status: String(prescription.status || "active"),
         prescribedAt: String(prescription.prescribedAt || prescription.$createdAt || ""),
+        statusChangedAt: String(prescription.statusChangedAt || ""),
+        statusChangeReason: String(prescription.statusChangeReason || ""),
       }));
 
     // Only explicit, current shares for this doctor are returned. Legacy documents
@@ -664,9 +677,10 @@ export async function getAssignedPatientClinicalContext(appointmentId: string) {
         familyMedicalHistory: String(patient.familyMedicalHistory || ""),
         vitalReadings,
         vitalsReady,
+        prescriptionReconciliationReady,
       },
       consultations,
-      activePrescriptions,
+      recentPrescriptions,
       sharedDocuments,
     });
   } catch (error: unknown) {
@@ -685,7 +699,7 @@ export async function getAssignedPatientClinicalContext(appointmentId: string) {
         reason: "Your doctor session is not authorised to view this patient.",
         patient: null,
         consultations: [],
-        activePrescriptions: [],
+        recentPrescriptions: [],
         sharedDocuments: [],
       };
     }
@@ -704,7 +718,7 @@ export async function getAssignedPatientClinicalContext(appointmentId: string) {
         : "Patient clinical context could not be retrieved right now.",
       patient: null,
       consultations: [],
-      activePrescriptions: [],
+      recentPrescriptions: [],
         sharedDocuments: [],
       vitalReadings: [],
       vitalsReady: false,
