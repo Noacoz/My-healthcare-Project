@@ -2,13 +2,13 @@
 import { AdminServiceManager } from "@/components/admin/AdminServiceManager";
 import { PasskeyModal } from "@/components/PasskeyModal";
 import { getAdminServiceCatalog } from "@/lib/actions/catalog.actions";
-import { requireAdmin } from "@/lib/auth";
+import { requireAdminPermission } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminServicesPage() {
   try {
-    await requireAdmin();
+    await requireAdminPermission("departments:read");
   } catch {
     return <PasskeyModal />;
   }
