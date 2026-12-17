@@ -27,6 +27,7 @@ const tableIds = {
   consultations: "consultations",
   prescriptions: "prescriptions",
   medicalRecords: "medical_records",
+  vitals: "patient_vitals",
   notifications: "notifications",
   auditLogs: "audit_logs",
   availability: "doctor_availability",
@@ -474,6 +475,81 @@ async function ensureClinicalColumns() {
   );
 }
 
+async function ensureVitalSignsColumns() {
+  const v = tableIds.vitals;
+
+  await ensureColumn(v, "patientId", "varchar", () =>
+    tablesDB.createVarcharColumn({
+      databaseId, tableId: v, key: "patientId", size: 36, required: true,
+    })
+  );
+  await ensureColumn(v, "doctorId", "varchar", () =>
+    tablesDB.createVarcharColumn({
+      databaseId, tableId: v, key: "doctorId", size: 36, required: true,
+    })
+  );
+  await ensureColumn(v, "recordedByUserId", "varchar", () =>
+    tablesDB.createVarcharColumn({
+      databaseId, tableId: v, key: "recordedByUserId", size: 36, required: true,
+    })
+  );
+  await ensureColumn(v, "appointmentId", "varchar", () =>
+    tablesDB.createVarcharColumn({
+      databaseId, tableId: v, key: "appointmentId", size: 36, required: true,
+    })
+  );
+  await ensureColumn(v, "recordedAt", "datetime", () =>
+    tablesDB.createDatetimeColumn({
+      databaseId, tableId: v, key: "recordedAt", required: true,
+    })
+  );
+  await ensureColumn(v, "systolicMmHg", "integer", () =>
+    tablesDB.createIntegerColumn({
+      databaseId, tableId: v, key: "systolicMmHg", required: false, min: 40, max: 300,
+    })
+  );
+  await ensureColumn(v, "diastolicMmHg", "integer", () =>
+    tablesDB.createIntegerColumn({
+      databaseId, tableId: v, key: "diastolicMmHg", required: false, min: 20, max: 200,
+    })
+  );
+  await ensureColumn(v, "heartRateBpm", "integer", () =>
+    tablesDB.createIntegerColumn({
+      databaseId, tableId: v, key: "heartRateBpm", required: false, min: 20, max: 250,
+    })
+  );
+  await ensureColumn(v, "respiratoryRatePerMinute", "integer", () =>
+    tablesDB.createIntegerColumn({
+      databaseId, tableId: v, key: "respiratoryRatePerMinute", required: false, min: 4, max: 80,
+    })
+  );
+  await ensureColumn(v, "oxygenSaturationPercent", "integer", () =>
+    tablesDB.createIntegerColumn({
+      databaseId, tableId: v, key: "oxygenSaturationPercent", required: false, min: 0, max: 100,
+    })
+  );
+  await ensureColumn(v, "temperatureTenthsC", "integer", () =>
+    tablesDB.createIntegerColumn({
+      databaseId, tableId: v, key: "temperatureTenthsC", required: false, min: 200, max: 500,
+    })
+  );
+  await ensureColumn(v, "weightGrams", "integer", () =>
+    tablesDB.createIntegerColumn({
+      databaseId, tableId: v, key: "weightGrams", required: false, min: 100, max: 500000,
+    })
+  );
+  await ensureColumn(v, "heightMillimetres", "integer", () =>
+    tablesDB.createIntegerColumn({
+      databaseId, tableId: v, key: "heightMillimetres", required: false, min: 100, max: 2500,
+    })
+  );
+  await ensureColumn(v, "notes", "text", () =>
+    tablesDB.createTextColumn({
+      databaseId, tableId: v, key: "notes", required: false,
+    })
+  );
+}
+
 async function ensureAppointmentDuration() {
   await ensureColumn(
     appointmentsTableId,
@@ -723,6 +799,7 @@ async function main() {
   await ensureProtectedTable(tableIds.consultations, "Consultations");
   await ensureProtectedTable(tableIds.prescriptions, "Prescriptions");
   await ensureProtectedTable(tableIds.medicalRecords, "Medical Records");
+  await ensureProtectedTable(tableIds.vitals, "Patient Vital Signs");
   await ensureProtectedTable(tableIds.notifications, "Notifications");
   await ensureProtectedTable(tableIds.auditLogs, "Audit Logs");
   await ensureProtectedTable(tableIds.availability, "Doctor Availability");
@@ -730,6 +807,7 @@ async function main() {
   await ensureProtectedTable(tableIds.services, "Services");
 
   await ensureClinicalColumns();
+  await ensureVitalSignsColumns();
   await ensureOperationsColumns();
   await ensureAppointmentDuration();
 
@@ -763,6 +841,15 @@ async function main() {
   ]);
   await ensureIndex(tableIds.medicalRecords, "fileId_unique", "unique", [
     "fileId",
+  ]);
+  await ensureIndex(tableIds.vitals, "patientId_recordedAt_idx", "key", [
+    "patientId", "recordedAt",
+  ]);
+  await ensureIndex(tableIds.vitals, "appointmentId_idx", "key", [
+    "appointmentId",
+  ]);
+  await ensureIndex(tableIds.vitals, "doctorId_recordedAt_idx", "key", [
+    "doctorId", "recordedAt",
   ]);
   await ensureIndex(appointmentsTableId, "doctorId_userId_idx", "key", [
     "doctorId", "userId",
