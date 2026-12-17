@@ -20,13 +20,18 @@ export type NotificationType =
   | "appointment_reminder"
   | "consultation_signed"
   | "prescription_issued"
-  | "medical_record_uploaded";
+  | "medical_record_uploaded"
+  | "lab_order_created"
+  | "lab_result_ready"
+  | "lab_order_cancelled"
+  | "lab_result_available";
 
 export type NotificationResourceType =
   | "appointment"
   | "consultation"
   | "prescription"
-  | "medical_record";
+  | "medical_record"
+  | "lab_order";
 
 type NotificationInput = {
   recipientUserId: string;
@@ -85,7 +90,7 @@ export async function createCarePulseNotification(input: NotificationInput): Pro
   }
 }
 
-export async function createCarePulseAuditEvent(input: AuditInput) {
+export async function createCarePulseAuditEvent(input: AuditInput): Promise<boolean> {
   if (
     !DATABASE_ID ||
     !AUDIT_LOG_COLLECTION_ID ||
@@ -95,7 +100,7 @@ export async function createCarePulseAuditEvent(input: AuditInput) {
     input.resourceType.length > 50 ||
     (input.summary?.length || 0) > 1000
   ) {
-    return;
+    return false;
   }
 
   try {
@@ -113,6 +118,7 @@ export async function createCarePulseAuditEvent(input: AuditInput) {
         ...(input.summary ? { summary: input.summary } : {}),
       },
     });
+    return true;
   } catch (error: unknown) {
     const appwriteError = error as { code?: number; type?: string };
     console.error("CarePulse audit event write failed:", {
@@ -121,5 +127,6 @@ export async function createCarePulseAuditEvent(input: AuditInput) {
       action: input.action,
       resourceType: input.resourceType,
     });
+    return false;
   }
 }

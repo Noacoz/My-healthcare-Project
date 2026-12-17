@@ -7,8 +7,10 @@ import { uploadMedicalRecord } from "@/lib/actions/clinical.actions";
 
 export function MedicalRecordUploadForm({
   appointmentId,
+  allowPatientSharing = false,
 }: {
   appointmentId?: string;
+  allowPatientSharing?: boolean;
 }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
@@ -36,7 +38,8 @@ export function MedicalRecordUploadForm({
         return;
       }
 
-      setMessage("Medical record uploaded successfully.");
+      setMessage(result.message || "Medical record uploaded successfully.");
+      if (result.warning) setError(result.warning);
       formElement.reset();
       router.refresh();
     } catch {
@@ -91,6 +94,22 @@ export function MedicalRecordUploadForm({
           placeholder="Add a short description."
         />
       </label>
+
+      {allowPatientSharing && (
+        <label className="flex items-start gap-3 rounded-lg border border-dark-500 bg-dark-400 p-3 text-sm text-dark-700">
+          <input
+            name="shareWithPrimaryDoctor"
+            type="checkbox"
+            className="mt-1 size-4 accent-green-600"
+          />
+          <span>
+            <span className="block font-semibold text-white">Share with my primary physician</span>
+            <span className="mt-1 block text-xs leading-5 text-dark-600">
+              This is optional and off by default. Your selected active primary physician can access this document while sharing remains enabled. You can revoke access from your records list at any time.
+            </span>
+          </span>
+        </label>
+      )}
 
       <label className="block space-y-2 text-sm text-dark-700">
         <span>File (PDF, JPG or PNG; maximum 10 MB)</span>

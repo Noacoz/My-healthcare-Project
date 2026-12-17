@@ -10,7 +10,7 @@ import {
   SERVICE_COLLECTION_ID,
   tablesDB,
 } from "@/lib/appwrite.config";
-import { requireAdmin, requirePatient } from "@/lib/auth";
+import { requireAdminPermission, requirePatient } from "@/lib/auth";
 import { createCarePulseAuditEvent } from "@/lib/server/operations";
 import { parseStringify } from "@/lib/utils";
 
@@ -118,7 +118,7 @@ export async function getActiveServiceCatalog() {
 }
 
 export async function getAdminServiceCatalog() {
-  await requireAdmin();
+  await requireAdminPermission("departments:read");
   requireCatalogConfig();
 
   const [departments, services] = await Promise.all([
@@ -143,7 +143,7 @@ export async function getAdminServiceCatalog() {
 }
 
 export async function createDepartment(input: unknown) {
-  const administrator = await requireAdmin();
+  const administrator = await requireAdminPermission("departments:manage");
   requireCatalogConfig();
 
   const parsed = departmentSchema.safeParse(input);
@@ -194,7 +194,7 @@ export async function createDepartment(input: unknown) {
 }
 
 export async function createService(input: unknown) {
-  const administrator = await requireAdmin();
+  const administrator = await requireAdminPermission("departments:manage");
   requireCatalogConfig();
 
   const parsed = serviceSchema.safeParse(input);
@@ -268,7 +268,7 @@ export async function setDepartmentActive(
   departmentId: string,
   isActive: boolean
 ) {
-  const administrator = await requireAdmin();
+  const administrator = await requireAdminPermission("departments:manage");
   requireCatalogConfig();
 
   if (!departmentId || departmentId.length > 36 || typeof isActive !== "boolean") {
@@ -306,7 +306,7 @@ export async function setServiceActive(
   serviceId: string,
   isActive: boolean
 ) {
-  const administrator = await requireAdmin();
+  const administrator = await requireAdminPermission("departments:manage");
   requireCatalogConfig();
 
   if (!serviceId || serviceId.length > 36 || typeof isActive !== "boolean") {

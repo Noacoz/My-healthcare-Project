@@ -29,6 +29,13 @@ const patientProfileUpdateSchema = z.object({
   primaryPhysician: z.string().trim().min(2).max(255),
 }).strict();
 
+const patientClinicalHistoryUpdateSchema = z.object({
+  allergies: z.string().trim().max(4000),
+  currentMedication: z.string().trim().max(4000),
+  pastMedicalHistory: z.string().trim().max(8000),
+  familyMedicalHistory: z.string().trim().max(8000),
+}).strict();
+
 // CREATE APPWRITE USER
 export const createUser = async (user: CreateUserParams) => {
   try {
@@ -370,19 +377,23 @@ export async function updatePatientProfileDetails(input: unknown) {
 
     const physicianChanged =
       values.primaryPhysician !== String(existing.primaryPhysician || "");
+    const primaryDoctorNeedsResolution =
+      physicianChanged || !String(existing.primaryDoctorId || "").trim();
     let primaryDoctorId: string | undefined;
 
-    if (physicianChanged) {
+    if (primaryDoctorNeedsResolution) {
       const doctor = await findActiveDoctor(values.primaryPhysician);
 
-      if (!doctor.isValid) {
+      if (!doctor.isValid && physicianChanged) {
         return {
           success: false as const,
           error: "Choose an active primary care physician from the clinic directory.",
         };
       }
 
-      primaryDoctorId = doctor.doctorId;
+      if (doctor.isValid) {
+        primaryDoctorId = doctor.doctorId;
+      }
     }
 
     const updated = await tablesDB.updateRow({
@@ -395,7 +406,7 @@ export async function updatePatientProfileDetails(input: unknown) {
         emergencyContactName: values.emergencyContactName,
         emergencyContactNumber: values.emergencyContactNumber,
         primaryPhysician: values.primaryPhysician,
-        ...(physicianChanged && primaryDoctorId
+        ...(primaryDoctorNeedsResolution && primaryDoctorId
           ? { primaryDoctorId }
           : {}),
       },
@@ -441,6 +452,120 @@ export async function updatePatientProfileDetails(input: unknown) {
     };
   }
 }
+
+
+/**
+ * Updates only the signed-in patient's self-reported health history.
+ * Clinical notes and prescriptions remain clinician-authored and immutable here.
+ * Empty fields mean "not recorded"; patients must explicitly enter "No known allergies"
+ * when that is their confirmed status.
+ */
+export async function updatePatientClinicalHistory(input: unknown) {
+  try {
+    const account = await requirePatient();
+    const parsed = patientClinicalHistoryUpdateSchema.safeParse(input);
+
+    if (!parsed.success) {
+      return {
+        success: false as const,
+        error: "Review the health history fields. One or more entries are too long or invalid.",
+      };
+    }
+
+    if (!DATABASE_ID || !PATIENT_COLLECTION_ID) {
+      return {
+        success: false as const,
+        error: "Patient health records are not configured for this clinic.",
+      };
+    }
+
+    const result = await tablesDB.listRows({
+      databaseId: DATABASE_ID,
+      tableId: PATIENT_COLLECTION_ID,
+      queries: [
+        Query.equal("userId", [account.$id]),
+        Query.limit(2),
+      ],
+    });
+
+    if (result.rows.length !== 1) {
+      return {
+        success: false as const,
+        error: result.rows.length === 0
+          ? "Complete patient registration before updating your health history."
+          : "Your patient profile needs administrator review before it can be changed.",
+      };
+    }
+
+    const patient = result.rows[0];
+    const values = parsed.data;
+    const updated = await tablesDB.updateRow({
+      databaseId: DATABASE_ID,
+      tableId: PATIENT_COLLECTION_ID,
+      rowId: String(patient.$id),
+      data: {
+        allergies: values.allergies,
+        currentMedication: values.currentMedication,
+        pastMedicalHistory: values.pastMedicalHistory,
+        familyMedicalHistory: values.familyMedicalHistory,
+      },
+    });
+
+    const auditRecorded = await createCarePulseAuditEvent({
+      actorUserId: account.$id,
+      actorRole: "patient",
+      action: "patient.clinical_history_updated",
+      resourceType: "patient",
+      resourceId: String(patient.$id),
+      patientId: String(patient.$id),
+      summary: "Patient updated self-reported allergies, current medication and medical/family history.",
+    });
+
+    revalidatePath("/patients/" + account.$id + "/dashboard");
+    revalidatePath("/doctor");
+
+    return {
+      success: true as const,
+      message: auditRecorded
+        ? "Your self-reported health information has been updated."
+        : "Your health information was saved, but the audit event needs administrator review.",
+      warning: auditRecorded
+        ? undefined
+        : "The update succeeded, but the audit event could not be recorded.",
+      patient: parseStringify(updated),
+    };
+  } catch (error: unknown) {
+    const appwriteError = error as { code?: number; type?: string };
+
+    if (
+      error instanceof Error &&
+      ["UNAUTHORIZED", "FORBIDDEN"].includes(error.message)
+    ) {
+      return {
+        success: false as const,
+        error: "Your patient session has expired. Sign in again to update your health information.",
+      };
+    }
+
+    if (appwriteError?.code === 400 || appwriteError?.code === 404) {
+      return {
+        success: false as const,
+        error: "The patient health-history fields are not available in the current database schema. Contact the clinic administrator.",
+      };
+    }
+
+    console.error("Patient clinical history update failed:", {
+      code: appwriteError?.code,
+      type: appwriteError?.type,
+    });
+
+    return {
+      success: false as const,
+      error: "Your health information could not be updated. Please try again.",
+    };
+  }
+}
+
 
 // GET THE AUTHENTICATED PATIENT'S OWN PROFILE
 export const getPatient = async () => {

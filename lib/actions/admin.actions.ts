@@ -11,7 +11,8 @@ import {
   tablesDB,
   users,
 } from "@/lib/appwrite.config";
-import { isCrossRoleAccount, requireAdmin } from "@/lib/auth";
+import { isCrossRoleAccount, requireAdminPermission } from "@/lib/auth";
+import { CAREPULSE_ROLES } from "@/lib/iam";
 import { createCarePulseAuditEvent } from "@/lib/server/operations";
 import { parseStringify } from "@/lib/utils";
 
@@ -35,7 +36,7 @@ function requireDoctorTable() {
 }
 
 export async function getAdminPatientDirectory() {
-  await requireAdmin();
+  await requireAdminPermission("patients:read");
 
   if (!DATABASE_ID || !PATIENT_COLLECTION_ID) {
     throw new Error("Patient storage is not configured.");
@@ -98,7 +99,7 @@ export async function getAdminPatientDirectory() {
 }
 
 export async function getAdminDoctorDirectory() {
-  await requireAdmin();
+  await requireAdminPermission("doctors:read");
 
   let tableConfig: { databaseId: string; tableId: string };
 
@@ -160,7 +161,7 @@ export async function getAdminDoctorDirectory() {
 }
 
 export async function linkExistingDoctorAccount(input: unknown) {
-  const administrator = await requireAdmin();
+  const administrator = await requireAdminPermission("doctors:manage");
 
   const parsed = doctorInputSchema.safeParse(input);
 
@@ -210,6 +211,13 @@ export async function linkExistingDoctorAccount(input: unknown) {
       return {
         success: false as const,
         error: "An administrator account cannot also be assigned as a doctor.",
+      };
+    }
+
+    if (CAREPULSE_ROLES.some((role) => role.assignable && account.labels.includes(role.id))) {
+      return {
+        success: false as const,
+        error: "Remove the delegated staff role before linking this account as a doctor.",
       };
     }
 
@@ -342,7 +350,7 @@ export async function setDoctorAccountActive(
   doctorId: string,
   isActive: boolean
 ) {
-  const administrator = await requireAdmin();
+  const administrator = await requireAdminPermission("doctors:manage");
 
   if (typeof doctorId !== "string" || !doctorId.trim() || typeof isActive !== "boolean") {
     return {
@@ -369,6 +377,13 @@ export async function setDoctorAccountActive(
       return {
         success: false as const,
         error: "An administrator account cannot be activated as a doctor.",
+      };
+    }
+
+    if (isActive && CAREPULSE_ROLES.some((role) => role.assignable && account.labels.includes(role.id))) {
+      return {
+        success: false as const,
+        error: "An account with a delegated staff role cannot also be activated as a doctor.",
       };
     }
 

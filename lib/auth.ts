@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { Account, Client } from "node-appwrite";
 
 import { ENDPOINT, PROJECT_ID } from "@/lib/appwrite.config";
+import { hasCarePulsePermission, type CarePulsePermission } from "@/lib/iam";
 
 const CROSS_ROLE_EMAIL = process.env.CARE_PULSE_CROSS_ROLE_EMAIL?.trim().toLowerCase();
 
@@ -42,7 +43,7 @@ export async function requirePatient() {
 
   if (
     !isCrossRoleAccount(user) &&
-    (user.labels.includes("admin") || user.labels.includes("doctor"))
+    (user.labels.includes("admin") || user.labels.includes("doctor") || hasCarePulsePermission(user.labels, "dashboard:admin:read"))
   ) {
     throw new Error("FORBIDDEN");
   }
@@ -55,11 +56,30 @@ export async function requireDoctor() {
 
   if (
     !isCrossRoleAccount(user) &&
-    (!user.labels.includes("doctor") || user.labels.includes("admin"))
+    (!user.labels.includes("doctor") || user.labels.includes("admin") || hasCarePulsePermission(user.labels, "dashboard:admin:read"))
   ) {
     throw new Error("FORBIDDEN");
   }
 
+  return user;
+}
+
+export async function requireAdminWorkspace() {
+  const user = await getAccountFromCookie(SESSION_COOKIE);
+  if (
+    (!isCrossRoleAccount(user) && (user.labels.includes("doctor") || user.labels.includes("patient"))) ||
+    !hasCarePulsePermission(user.labels, "dashboard:admin:read")
+  ) {
+    throw new Error("FORBIDDEN");
+  }
+  return user;
+}
+
+export async function requireAdminPermission(permission: CarePulsePermission) {
+  const user = await requireAdminWorkspace();
+  if (!hasCarePulsePermission(user.labels, permission)) {
+    throw new Error("FORBIDDEN");
+  }
   return user;
 }
 

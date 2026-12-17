@@ -7,11 +7,11 @@ import {
   DATABASE_ID,
   tablesDB,
 } from "@/lib/appwrite.config";
-import { requireAdmin } from "@/lib/auth";
+import { requireAdminPermission } from "@/lib/auth";
 import { parseStringify } from "@/lib/utils";
 
 export async function getAdminAuditTrail() {
-  await requireAdmin();
+  await requireAdminPermission("audit:read");
 
   if (!DATABASE_ID || !AUDIT_LOG_COLLECTION_ID) {
     return {

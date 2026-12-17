@@ -15,9 +15,38 @@ async function loadTypeScriptModule(relativePath) {
 }
 
 const { generateBookableSlots } = await loadTypeScriptModule("lib/availability-slots.ts");
-const { parseDateTimeLocalInTimeZone, formatInTimeZone } = await loadTypeScriptModule("lib/timezone.ts");
+const { parseDateTimeLocalInTimeZone, formatInTimeZone, getSupportedTimeZones, getTimeZoneOffsetLabel } = await loadTypeScriptModule("lib/timezone.ts");
 const { isAuthorizedCronRequest } = await loadTypeScriptModule("lib/cron-auth.ts");
 const { getReminderAppointmentWindow, decideReminderClaim, getReminderRunHealth } = await loadTypeScriptModule("lib/reminder-scheduler-logic.ts");
+const { canDoctorAccessMedicalRecord, decideMedicalRecordSharingTransition } = await loadTypeScriptModule("lib/clinical-record-access.ts");
+const { validateVitalMeasurementCombination } = await loadTypeScriptModule("lib/vital-signs.ts");
+const { decidePrescriptionStatusTransition } = await loadTypeScriptModule("lib/prescription-reconciliation.ts");
+const { decideLabOrderProgress, canPatientViewLabResult, canDoctorReviewLabResult } = await loadTypeScriptModule("lib/lab-workflow.ts");
+const { appointmentStatusChartData, appointmentStatusFromRows, appointmentStatusDataByRange, weekdayAppointmentDataByRange, departmentServiceChartData, monthlyRecordChartData } = await loadTypeScriptModule("lib/dashboard-analytics.ts");
+const { CAREPULSE_ROLES, getCarePulseRolePermissions, hasCarePulsePermission } = await loadTypeScriptModule("lib/iam.ts");
+const { matchesAppwriteColumnType } = await loadTypeScriptModule("lib/appwrite-schema.ts");
+
+assert.equal(
+  matchesAppwriteColumnType({ type: "string", format: "enum" }, "enum"),
+  true,
+  "Appwrite's live TablesDB enum metadata uses type=string and format=enum",
+);
+assert.equal(
+  matchesAppwriteColumnType({ type: "enum" }, "enum"),
+  true,
+  "enum columns represented by the explicit enum type remain supported",
+);
+assert.equal(
+  matchesAppwriteColumnType({ type: "string" }, "enum"),
+  false,
+  "ordinary string columns must not pass an enum schema check",
+);
+assert.equal(
+  matchesAppwriteColumnType({ type: "varchar" }, "varchar"),
+  true,
+  "ordinary Appwrite column types must still match exactly",
+);
+
 
 const now = Date.parse("2026-12-16T08:00:00.000Z");
 const rules = {
@@ -242,4 +271,796 @@ assert.throws(() => getReminderRunHealth({
   waitlistSweepFailed: false,
 }), RangeError);
 
-console.log("PASS: scheduling, timezone, UTF-8 cron-auth and reminder-claim logic assertions.");
+
+const doctorRecordBase = {
+  doctorId: "doctor-1",
+  patientUserId: "patient-user-1",
+  recordPatientMatches: true,
+  uploadedByRole: "patient",
+  recordDoctorId: null,
+  sharingStatus: "private",
+  sharedWithDoctorId: null,
+  appointment: {
+    doctorId: "doctor-1",
+    patientUserId: "patient-user-1",
+    status: "scheduled",
+    started: true,
+  },
+};
+
+assert.equal(
+  canDoctorAccessMedicalRecord(doctorRecordBase),
+  false,
+  "a patient upload stays private even when it is linked to the assigned appointment",
+);
+assert.equal(
+  canDoctorAccessMedicalRecord({
+    ...doctorRecordBase,
+    sharingStatus: "shared",
+    sharedWithDoctorId: "doctor-1",
+    appointment: null,
+  }),
+  true,
+  "an explicit current share grants the named doctor access without an appointment",
+);
+assert.equal(
+  canDoctorAccessMedicalRecord({
+    ...doctorRecordBase,
+    sharingStatus: "shared",
+    sharedWithDoctorId: "doctor-2",
+    appointment: null,
+  }),
+  false,
+  "a share to another doctor never grants access",
+);
+assert.equal(
+  canDoctorAccessMedicalRecord({
+    ...doctorRecordBase,
+    sharingStatus: "revoked",
+    sharedWithDoctorId: "doctor-1",
+    appointment: null,
+  }),
+  false,
+  "revoked shares no longer grant access",
+);
+assert.equal(
+  canDoctorAccessMedicalRecord({
+    ...doctorRecordBase,
+    sharingStatus: "shared",
+    sharedWithDoctorId: "doctor-1",
+    recordPatientMatches: false,
+  }),
+  false,
+  "a document whose patient row does not match is denied even when share metadata matches",
+);
+assert.equal(
+  canDoctorAccessMedicalRecord({
+    ...doctorRecordBase,
+    uploadedByRole: "doctor",
+    recordDoctorId: "doctor-1",
+  }),
+  true,
+  "the authoring doctor can access their own document for the started assigned encounter",
+);
+assert.equal(
+  canDoctorAccessMedicalRecord({
+    ...doctorRecordBase,
+    uploadedByRole: "doctor",
+    recordDoctorId: "doctor-2",
+  }),
+  false,
+  "a different doctor cannot access a clinician-authored encounter document",
+);
+assert.equal(
+  canDoctorAccessMedicalRecord({
+    ...doctorRecordBase,
+    uploadedByRole: "doctor",
+    recordDoctorId: "doctor-1",
+    appointment: {
+      doctorId: "doctor-1",
+      patientUserId: "another-patient",
+      status: "scheduled",
+      started: true,
+    },
+  }),
+  false,
+  "the encounter must belong to the same patient account",
+);
+assert.equal(
+  canDoctorAccessMedicalRecord({
+    ...doctorRecordBase,
+    uploadedByRole: "doctor",
+    recordDoctorId: "doctor-1",
+    appointment: {
+      doctorId: "doctor-1",
+      patientUserId: "patient-user-1",
+      status: "scheduled",
+      started: false,
+    },
+  }),
+  false,
+  "a future appointment does not grant encounter-document access",
+);
+assert.equal(
+  canDoctorAccessMedicalRecord({
+    ...doctorRecordBase,
+    uploadedByRole: "doctor",
+    recordDoctorId: "doctor-1",
+    appointment: {
+      doctorId: "doctor-1",
+      patientUserId: "patient-user-1",
+      status: "pending",
+      started: true,
+    },
+  }),
+  false,
+  "a pending appointment does not grant encounter-document access",
+);
+assert.equal(
+  canDoctorAccessMedicalRecord({
+    ...doctorRecordBase,
+    uploadedByRole: "doctor",
+    recordDoctorId: "doctor-1",
+    appointment: {
+      doctorId: "doctor-1",
+      patientUserId: "patient-user-1",
+      status: "completed",
+      started: true,
+    },
+  }),
+  true,
+  "the authoring doctor retains access for a completed encounter",
+);
+assert.equal(
+  canDoctorAccessMedicalRecord({
+    ...doctorRecordBase,
+    uploadedByRole: null,
+    recordDoctorId: "doctor-1",
+  }),
+  true,
+  "legacy clinician records with a matching doctorId remain accessible",
+);
+assert.equal(
+  canDoctorAccessMedicalRecord({
+    ...doctorRecordBase,
+    uploadedByRole: null,
+    recordDoctorId: null,
+  }),
+  false,
+  "legacy records without a verified author remain private",
+);
+assert.equal(
+  canDoctorAccessMedicalRecord({
+    ...doctorRecordBase,
+    doctorId: "",
+    sharingStatus: "shared",
+    sharedWithDoctorId: "doctor-1",
+  }),
+  false,
+  "an unauthenticated doctor identity never receives access",
+);
+
+console.log("PASS: medical-record privacy, explicit sharing, revocation and encounter authorization assertions.");
+
+const privateToShare = decideMedicalRecordSharingTransition({
+  currentStatus: "private",
+  targetDoctorId: "doctor-1",
+  share: true,
+});
+assert.deepEqual(
+  privateToShare,
+  { allowed: true, noOp: false, status: "shared" },
+  "a private document can be explicitly shared with the active primary doctor",
+);
+assert.deepEqual(
+  decideMedicalRecordSharingTransition({
+    currentStatus: "shared",
+    currentSharedDoctorId: "doctor-1",
+    targetDoctorId: "doctor-1",
+    share: true,
+  }),
+  { allowed: true, noOp: true, status: "shared" },
+  "repeating the same share is idempotent and must not send duplicate notifications",
+);
+assert.equal(
+  decideMedicalRecordSharingTransition({
+    currentStatus: "shared",
+    currentSharedDoctorId: "doctor-1",
+    targetDoctorId: "doctor-2",
+    share: true,
+  }).allowed,
+  false,
+  "a patient must revoke the previous physician before sharing with a new physician",
+);
+assert.equal(
+  decideMedicalRecordSharingTransition({
+    currentStatus: "shared",
+    currentSharedDoctorId: null,
+    targetDoctorId: "doctor-2",
+    share: true,
+  }).allowed,
+  false,
+  "an incomplete existing share must fail closed",
+);
+assert.deepEqual(
+  decideMedicalRecordSharingTransition({
+    currentStatus: "shared",
+    currentSharedDoctorId: "doctor-1",
+    targetDoctorId: "doctor-1",
+    share: false,
+  }),
+  { allowed: true, noOp: false, status: "revoked" },
+  "an active share can be revoked",
+);
+assert.deepEqual(
+  decideMedicalRecordSharingTransition({
+    currentStatus: "revoked",
+    currentSharedDoctorId: "doctor-1",
+    targetDoctorId: "doctor-2",
+    share: false,
+  }),
+  { allowed: true, noOp: true, status: "revoked" },
+  "repeating a revocation is idempotent",
+);
+assert.deepEqual(
+  decideMedicalRecordSharingTransition({
+    currentStatus: "private",
+    targetDoctorId: "doctor-1",
+    share: false,
+  }),
+  { allowed: true, noOp: true, status: "private" },
+  "revoking an already private document is a harmless no-op",
+);
+assert.equal(
+  decideMedicalRecordSharingTransition({
+    currentStatus: "shared",
+    currentSharedDoctorId: "doctor-1",
+    share: true,
+  }).allowed,
+  false,
+  "sharing without a selected primary physician is denied",
+);
+assert.equal(
+  decideMedicalRecordSharingTransition({
+    currentStatus: "unknown",
+    targetDoctorId: "doctor-1",
+    share: true,
+  }).allowed,
+  false,
+  "unknown persisted sharing states fail closed",
+);
+
+console.log("PASS: medical-record sharing transition, idempotency and physician-change assertions.");
+
+
+
+
+
+assert.equal(
+  validateVitalMeasurementCombination({}).valid,
+  false,
+  "a vital entry must include at least one measurement",
+);
+assert.equal(
+  validateVitalMeasurementCombination({ systolicMmHg: 120 }).valid,
+  false,
+  "blood pressure must include both systolic and diastolic values",
+);
+assert.equal(
+  validateVitalMeasurementCombination({ diastolicMmHg: 80 }).valid,
+  false,
+  "diastolic-only blood pressure is rejected",
+);
+assert.equal(
+  validateVitalMeasurementCombination({
+    systolicMmHg: 120,
+    diastolicMmHg: 120,
+  }).valid,
+  false,
+  "diastolic must be lower than systolic",
+);
+assert.equal(
+  validateVitalMeasurementCombination({
+    systolicMmHg: 120,
+    diastolicMmHg: 80,
+  }).valid,
+  true,
+  "a complete, ordered blood-pressure pair is accepted",
+);
+assert.equal(
+  validateVitalMeasurementCombination({ heartRateBpm: 72 }).valid,
+  true,
+  "an individual non-pressure observation can be recorded",
+);
+assert.equal(
+  validateVitalMeasurementCombination({
+    systolicMmHg: 120,
+    diastolicMmHg: 80,
+    oxygenSaturationPercent: 0,
+  }).valid,
+  true,
+  "zero oxygen saturation is a recorded numeric value, not a missing field",
+);
+
+console.log("PASS: vital measurement completeness and consistency assertions.");
+
+
+
+assert.deepEqual(
+  decidePrescriptionStatusTransition({
+    currentStatus: "active",
+    nextStatus: "completed",
+    reason: "Course completed as prescribed.",
+  }),
+  {
+    allowed: true,
+    status: "completed",
+    reason: "Course completed as prescribed.",
+  },
+  "an active prescription can be completed with a documented reason",
+);
+assert.deepEqual(
+  decidePrescriptionStatusTransition({
+    currentStatus: "active",
+    nextStatus: "discontinued",
+    reason: "Patient experienced an adverse effect.",
+  }),
+  {
+    allowed: true,
+    status: "discontinued",
+    reason: "Patient experienced an adverse effect.",
+  },
+  "an active prescription can be discontinued with a documented reason",
+);
+assert.equal(
+  decidePrescriptionStatusTransition({
+    currentStatus: "completed",
+    nextStatus: "discontinued",
+    reason: "Changed mind.",
+  }).allowed,
+  false,
+  "a completed prescription cannot be changed to discontinued",
+);
+assert.equal(
+  decidePrescriptionStatusTransition({
+    currentStatus: "discontinued",
+    nextStatus: "completed",
+    reason: "Changed mind.",
+  }).allowed,
+  false,
+  "a discontinued prescription cannot be reactivated as completed",
+);
+assert.equal(
+  decidePrescriptionStatusTransition({
+    currentStatus: "active",
+    nextStatus: "active",
+    reason: "Keep it active.",
+  }).allowed,
+  false,
+  "the reconciliation action cannot be used to reactivate or preserve a prescription",
+);
+assert.equal(
+  decidePrescriptionStatusTransition({
+    currentStatus: "active",
+    nextStatus: "completed",
+    reason: "  ",
+  }).allowed,
+  false,
+  "a blank reason is rejected",
+);
+assert.equal(
+  decidePrescriptionStatusTransition({
+    currentStatus: "active",
+    nextStatus: "completed",
+    reason: "OK",
+  }).allowed,
+  false,
+  "a reason shorter than three characters is rejected",
+);
+assert.equal(
+  decidePrescriptionStatusTransition({
+    currentStatus: "active",
+    nextStatus: "discontinued",
+    reason: "x".repeat(501),
+  }).allowed,
+  false,
+  "a reason longer than 500 characters is rejected",
+);
+assert.equal(
+  decidePrescriptionStatusTransition({
+    currentStatus: "active",
+    nextStatus: "cancelled",
+    reason: "Clinician cancelled.",
+  }).allowed,
+  false,
+  "an unsupported final status is rejected",
+);
+
+console.log("PASS: prescription status transition and reconciliation reason assertions.");
+
+
+
+assert.deepEqual(
+  decideLabOrderProgress({
+    currentStatus: "requested",
+    nextStatus: "collected",
+  }),
+  { allowed: true, status: "collected" },
+  "requested laboratory order can be marked collected",
+);
+assert.deepEqual(
+  decideLabOrderProgress({
+    currentStatus: "collected",
+    nextStatus: "processing",
+  }),
+  { allowed: true, status: "processing" },
+  "collected laboratory order can move to processing",
+);
+assert.deepEqual(
+  decideLabOrderProgress({
+    currentStatus: "processing",
+    nextStatus: "result_ready",
+    resultSummary: "Within the laboratory reference interval.",
+    resultDetails: "The reported value and units were verified by the laboratory.",
+    resultUrgency: "routine",
+  }),
+  {
+    allowed: true,
+    status: "result_ready",
+    resultSummary: "Within the laboratory reference interval.",
+    resultDetails: "The reported value and units were verified by the laboratory.",
+    resultUrgency: "routine",
+  },
+  "complete laboratory result can be submitted for clinician review",
+);
+assert.deepEqual(
+  decideLabOrderProgress({
+    currentStatus: "requested",
+    nextStatus: "cancelled",
+    cancellationReason: "Sample not available.",
+  }),
+  {
+    allowed: true,
+    status: "cancelled",
+    cancellationReason: "Sample not available.",
+  },
+  "a not-yet-collected order can be cancelled with a reason",
+);
+assert.equal(
+  decideLabOrderProgress({
+    currentStatus: "processing",
+    nextStatus: "cancelled",
+    cancellationReason: "Cancelled.",
+  }).allowed,
+  false,
+  "an order cannot be cancelled after processing has begun",
+);
+assert.equal(
+  decideLabOrderProgress({
+    currentStatus: "requested",
+    nextStatus: "result_ready",
+    resultSummary: "Ready.",
+    resultDetails: "Result details.",
+  }).allowed,
+  false,
+  "a requested test cannot skip collection and processing",
+);
+assert.equal(
+  decideLabOrderProgress({
+    currentStatus: "processing",
+    nextStatus: "result_ready",
+    resultSummary: "",
+    resultDetails: "Result details.",
+  }).allowed,
+  false,
+  "laboratory result requires a non-empty summary",
+);
+assert.equal(
+  decideLabOrderProgress({
+    currentStatus: "processing",
+    nextStatus: "result_ready",
+    resultSummary: "Result summary.",
+    resultDetails: "",
+  }).allowed,
+  false,
+  "laboratory result requires details",
+);
+assert.equal(
+  decideLabOrderProgress({
+    currentStatus: "result_ready",
+    nextStatus: "processing",
+  }).allowed,
+  false,
+  "result-ready orders cannot be rolled back to processing",
+);
+assert.equal(
+  canDoctorReviewLabResult({
+    status: "result_ready",
+    orderDoctorId: "doctor-1",
+    authenticatedDoctorId: "doctor-1",
+  }),
+  true,
+  "the original ordering doctor can review a ready result",
+);
+assert.equal(
+  canDoctorReviewLabResult({
+    status: "result_ready",
+    orderDoctorId: "doctor-1",
+    authenticatedDoctorId: "doctor-2",
+  }),
+  false,
+  "a different doctor cannot review another doctor's laboratory result",
+);
+assert.equal(
+  canPatientViewLabResult({
+    status: "reviewed",
+    reviewedAt: "2026-12-17T07:00:00.000Z",
+    reviewedByUserId: "doctor-user-1",
+  }),
+  true,
+  "patient can see result only after a recorded doctor review",
+);
+assert.equal(
+  canPatientViewLabResult({
+    status: "result_ready",
+    reviewedAt: null,
+    reviewedByUserId: null,
+  }),
+  false,
+  "patient cannot see an unreleased laboratory result",
+);
+
+console.log("PASS: laboratory workflow transitions, review authorization and patient release assertions.");
+
+
+assert.equal(
+  decideLabOrderProgress({
+    currentStatus: "requested",
+    nextStatus: "cancelled",
+    cancellationReason: "  ",
+  }).allowed,
+  false,
+  "cancellation requires a meaningful reason",
+);
+assert.equal(
+  decideLabOrderProgress({
+    currentStatus: "requested",
+    nextStatus: "cancelled",
+    cancellationReason: "x".repeat(501),
+  }).allowed,
+  false,
+  "cancellation reason cannot exceed 500 characters",
+);
+assert.equal(
+  decideLabOrderProgress({
+    currentStatus: "collected",
+    nextStatus: "result_ready",
+    resultSummary: "Result",
+    resultDetails: "Report details",
+  }).allowed,
+  false,
+  "a collected sample cannot skip the processing state",
+);
+assert.equal(
+  decideLabOrderProgress({
+    currentStatus: "processing",
+    nextStatus: "result_ready",
+    resultSummary: "Result summary",
+    resultDetails: "Report details",
+    resultUrgency: "critical",
+  }).allowed,
+  false,
+  "only the defined laboratory urgency values are accepted",
+);
+assert.equal(
+  decideLabOrderProgress({
+    currentStatus: "reviewed",
+    nextStatus: "result_ready",
+    resultSummary: "Updated result",
+    resultDetails: "Replaced report",
+  }).allowed,
+  false,
+  "a reviewed final result cannot be overwritten through the progress action",
+);
+assert.equal(
+  decideLabOrderProgress({
+    currentStatus: "cancelled",
+    nextStatus: "collected",
+  }).allowed,
+  false,
+  "a cancelled order cannot be reopened through the progress action",
+);
+assert.equal(
+  canPatientViewLabResult({
+    status: "reviewed",
+    reviewedAt: null,
+    reviewedByUserId: "doctor-user-1",
+  }),
+  false,
+  "reviewed status without a review timestamp does not release a result",
+);
+assert.equal(
+  canPatientViewLabResult({
+    status: "reviewed",
+    reviewedAt: "2026-12-17T07:00:00.000Z",
+    reviewedByUserId: null,
+  }),
+  false,
+  "reviewed status without an identified reviewer does not release a result",
+);
+assert.equal(
+  canDoctorReviewLabResult({
+    status: "result_ready",
+    orderDoctorId: "doctor-1",
+    authenticatedDoctorId: "",
+  }),
+  false,
+  "missing doctor identity never grants result review access",
+);
+
+console.log("PASS: laboratory cancellation, terminal-state and review-metadata edge cases.");
+
+
+const operationsMigration = await readFile(
+  new URL("../scripts/provision-operations-suite.mjs", import.meta.url),
+  "utf8",
+);
+const clinicalMigration = await readFile(
+  new URL("../scripts/provision-clinical-workflows.mjs", import.meta.url),
+  "utf8",
+);
+const notificationContracts = await readFile(
+  new URL("../lib/server/operations.ts", import.meta.url),
+  "utf8",
+);
+for (const notificationType of [
+  "lab_order_created",
+  "lab_result_ready",
+  "lab_order_cancelled",
+  "lab_result_available",
+]) {
+  assert.ok(
+    operationsMigration.includes('"' + notificationType + '"'),
+    "Appwrite migration must provision notification type " + notificationType,
+  );
+  assert.ok(
+    notificationContracts.includes('| "' + notificationType + '"'),
+    "TypeScript notification contract must include " + notificationType,
+  );
+  assert.ok(
+    clinicalMigration.includes('"' + notificationType + '"'),
+    "Clinical workflow migration must provision notification type " + notificationType,
+  );
+}
+assert.ok(
+  operationsMigration.includes('ensureEnumElements(notifications, "resourceType", ["lab_order"])'),
+  "Operations migration must add the lab_order notification resource type to existing installations",
+);
+assert.ok(
+  clinicalMigration.includes('ensureEnumElements(tableIds.notifications, "resourceType", ["lab_order"])'),
+  "Clinical workflow migration must add the lab_order notification resource type to existing installations",
+);
+assert.ok(
+  notificationContracts.includes('| "lab_order";'),
+  "TypeScript notification resource contract must include lab_order",
+);
+
+console.log("PASS: laboratory notification TypeScript and Appwrite enum contracts.");
+
+for (const [name, migration] of [
+  ["operations", operationsMigration],
+  ["clinical", clinicalMigration],
+]) {
+  assert.ok(
+    migration.includes('"APPWRITE_MIGRATION_API_KEY"') &&
+      migration.includes(".setKey(process.env.APPWRITE_MIGRATION_API_KEY)"),
+    name + " migration must require a dedicated Appwrite migration key",
+  );
+  assert.ok(
+    !migration.includes(".setKey(process.env.API_KEY)"),
+    name + " migration must not use the normal runtime API key",
+  );
+  const enumUpdate = /updateEnumColumn\(\{([\s\S]*?)\}\)/.exec(migration);
+  assert.ok(enumUpdate, name + " migration must update enum columns through TablesDB");
+  assert.match(enumUpdate[1], /\brequired\s*(?::|,)/, name + " migration must pass required to updateEnumColumn");
+  assert.match(enumUpdate[1], /\bxdefault\s*:/);
+  assert.doesNotMatch(enumUpdate[1], /(?:^|,)\s*default\s*:/,
+    name + " migration must use the Node SDK xdefault parameter, not the HTTP default property");
+}
+assert.ok(
+  clinicalMigration.includes('"patient_appt_recorded_idx"') &&
+    !clinicalMigration.includes('"patientId_appointmentId_recordedAt_idx"'),
+  "Clinical migration index names must comply with Appwrite's 36-character key limit",
+);
+
+const appwriteConfig = JSON.parse(await readFile(
+  new URL("../appwrite.config.json", import.meta.url),
+  "utf8",
+));
+assert.ok(Array.isArray(appwriteConfig.tablesDB), "Appwrite CLI config must declare TablesDB databases");
+assert.ok(Array.isArray(appwriteConfig.tables), "Appwrite CLI config must declare TablesDB tables");
+assert.ok(!Array.isArray(appwriteConfig.collections), "Appwrite CLI config must not provision legacy DocumentsDB collections");
+for (const tableId of ["consultations", "prescriptions", "medical_records", "patient_vitals", "lab_orders"]) {
+  const table = appwriteConfig.tables.find((entry) => entry.$id === tableId);
+  assert.ok(table, "Appwrite CLI config must include " + tableId);
+  assert.equal(table.rowSecurity, true, tableId + " must have row security enabled");
+  assert.deepEqual(table.$permissions, [], tableId + " must have no table-level permissions");
+}
+
+console.log("PASS: Appwrite migration key, enum, index-name and TablesDB configuration safeguards.");
+
+const timeZones = getSupportedTimeZones();
+assert.ok(timeZones.length >= 400, "the runtime IANA database must expose a broad world timezone catalogue");
+assert.ok(timeZones.includes("UTC") && timeZones.includes("Africa/Nairobi") && timeZones.includes("America/New_York"));
+assert.equal(new Set(timeZones).size, timeZones.length, "timezone options must be unique");
+assert.match(getTimeZoneOffsetLabel(new Date("2026-01-01T00:00:00.000Z"), "Africa/Nairobi"), /UTC|GMT/);
+assert.equal(getTimeZoneOffsetLabel(new Date(), "Invalid/Timezone"), "UTC offset unavailable");
+
+const chartStatuses = appointmentStatusChartData({
+  pending: -4,
+  scheduled: 3.8,
+  completed: Number.NaN,
+  no_show: 1,
+  cancelled: 0,
+});
+assert.deepEqual(chartStatuses.map((item) => item.value), [0, 3, 0, 1, 0]);
+assert.deepEqual(
+  appointmentStatusFromRows([{ status: "pending" }, { status: "scheduled" }, { status: "scheduled" }, { status: "unknown" }]).map((item) => item.value),
+  [1, 2, 0, 0, 0],
+);
+const monthSeries = monthlyRecordChartData([
+  { schedule: "2026-01-15T10:00:00.000Z" },
+  { schedule: "2026-03-15T10:00:00.000Z" },
+  { schedule: "not-a-date" },
+  { schedule: "2025-12-15T10:00:00.000Z" },
+], "schedule", 6, new Date("2026-06-15T12:00:00.000Z"));
+assert.deepEqual(monthSeries.map((item) => item.label), ["Jan", "Feb", "Mar", "Apr", "May", "Jun"]);
+assert.deepEqual(monthSeries.map((item) => item.value), [1, 0, 1, 0, 0, 0]);
+assert.equal(monthlyRecordChartData([], "schedule", 100, new Date("2026-06-15T12:00:00.000Z")).length, 24);
+
+const analyticsReference = new Date("2026-06-15T12:00:00.000Z");
+const analyticsRows = [
+  { schedule: "2026-04-01T10:00:00.000Z", status: "scheduled" },
+  { schedule: "2026-05-15T10:00:00.000Z", status: "completed" },
+  { schedule: "2026-01-15T10:00:00.000Z", status: "no_show" },
+  { schedule: "2025-07-15T10:00:00.000Z", status: "cancelled" },
+];
+const rangeStatuses = appointmentStatusDataByRange(analyticsRows, analyticsReference);
+assert.equal(rangeStatuses[3].reduce((sum, item) => sum + item.value, 0), 2);
+assert.equal(rangeStatuses[6].reduce((sum, item) => sum + item.value, 0), 3);
+assert.equal(rangeStatuses[12].reduce((sum, item) => sum + item.value, 0), 4);
+const weekdaySeries = weekdayAppointmentDataByRange(analyticsRows, "Africa/Nairobi", analyticsReference);
+assert.equal(weekdaySeries[3].length, 7);
+assert.equal(weekdaySeries[3].reduce((sum, item) => sum + item.value, 0), 2);
+const departmentSeries = departmentServiceChartData(
+  [{ $id: "d1", name: "Cardiology", isActive: true }, { $id: "d2", name: "Dental", isActive: true }, { $id: "d3", name: "Inactive", isActive: false }],
+  [{ departmentId: "d1", isActive: true }, { departmentId: "d1", isActive: true }, { departmentId: "d2", isActive: false }],
+);
+assert.deepEqual(departmentSeries.map((item) => [item.label, item.value]), [["Cardiology", 2], ["Dental", 0]]);
+
+
+assert.equal(new Set(CAREPULSE_ROLES.map((role) => role.id)).size, CAREPULSE_ROLES.length);
+assert.ok(CAREPULSE_ROLES.length >= 12, "CarePulse must define operational, clinical and specialist roles");
+assert.equal(hasCarePulsePermission(["receptionist"], "appointments:manage"), true);
+assert.equal(hasCarePulsePermission(["receptionist"], "doctors:read"), true);
+assert.equal(hasCarePulsePermission(["receptionist"], "clinical:read"), false);
+assert.equal(hasCarePulsePermission(["nurse"], "clinical:manage"), false);
+assert.equal(hasCarePulsePermission(["lab_technician"], "lab:manage"), true);
+assert.equal(hasCarePulsePermission(["lab_technician"], "doctors:read"), true);
+assert.equal(hasCarePulsePermission(["billing_officer"], "dashboard:admin:read"), false);
+assert.equal(hasCarePulsePermission(["auditor"], "audit:read"), true);
+assert.equal(hasCarePulsePermission(["auditor"], "appointments:manage"), false);
+assert.equal(hasCarePulsePermission(["admin"], "iam:manage"), true);
+assert.equal(getCarePulseRolePermissions(["doctor"]).size, 0, "doctor role must remain isolated from admin IAM permissions");
+
+const departmentMatch = /const departmentNames = (\[[\s\S]*?\]);/.exec(operationsMigration);
+assert.ok(departmentMatch, "operations migration must contain the curated healthcare department catalogue");
+const departmentNames = JSON.parse(departmentMatch[1]);
+const departmentSlugs = departmentNames.map((name) => name.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""));
+assert.ok(departmentNames.length >= 100, "the catalogue must include comprehensive healthcare departments");
+assert.equal(new Set(departmentSlugs).size, departmentSlugs.length, "department slugs must be unique");
+assert.ok(operationsMigration.includes("await seedHealthDepartments();"), "operations migration must seed departments idempotently");
+assert.ok(operationsMigration.includes('"DEPARTMENT_COLLECTION_ID"'), "department migration must require the configured department table");
+
+
+console.log("PASS: scheduling, timezone, UTF-8 cron-auth, reminder-claim and medical-record access assertions.");

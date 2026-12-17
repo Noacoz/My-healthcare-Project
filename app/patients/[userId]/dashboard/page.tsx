@@ -2,19 +2,23 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { DashboardAnalytics } from "@/components/dashboard/DashboardAnalytics";
+import { WorldTimeZonePanel } from "@/components/dashboard/WorldTimeZonePanel";
 import { MedicalRecordUploadForm } from "@/components/MedicalRecordUploadForm";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
+import { MedicalRecordSharingControl } from "@/components/patient/MedicalRecordSharingControl";
 import { PatientAppointmentNegotiation } from "@/components/patient/PatientAppointmentNegotiation";
 import { PatientAppointmentControls } from "@/components/PatientAppointmentControls";
+import { PatientClinicalHistoryEditor } from "@/components/PatientClinicalHistoryEditor";
 import { PatientProfileEditor } from "@/components/PatientProfileEditor";
 import { StatusBadge } from "@/components/StatusBadge";
+import { getPatientAppointmentAnalytics } from "@/lib/actions/analytics.actions";
 import { getPatientClinicalData } from "@/lib/actions/clinical.actions";
 import { getAvailableDoctors } from "@/lib/actions/doctor-directory.actions";
 import { getMyNotifications } from "@/lib/actions/notification.actions";
 import { getPatientPortalData } from "@/lib/actions/portal.actions";
 import { requirePatient } from "@/lib/auth";
 import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
-import { appointmentStatusFromRows, monthlyRecordChartData } from "@/lib/dashboard-analytics";
+import { appointmentStatusDataByRange, monthlyRecordChartData } from "@/lib/dashboard-analytics";
 import { formatDateTime } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -33,11 +37,12 @@ export default async function PatientDashboard({
     redirect("/patients/" + account.$id + "/register");
   }
 
-  const [clinicalData, notifications, doctorDirectory, schedulingRules] = await Promise.all([
+  const [clinicalData, notifications, doctorDirectory, schedulingRules, appointmentAnalytics] = await Promise.all([
     getPatientClinicalData(),
     getMyNotifications(),
     getAvailableDoctors(),
     getClinicSchedulingRules(),
+    getPatientAppointmentAnalytics(24),
   ]);
   const records = clinicalData.records as Array<{
     $id: string;
@@ -45,6 +50,9 @@ export default async function PatientDashboard({
     category: string;
     originalFileName: string;
     description?: string;
+    sharingStatus?: string;
+    sharedWithDoctorId?: string;
+    sharedWithDoctorName?: string;
     $createdAt: string;
   }>;
   const consultations = clinicalData.consultations as Array<{
@@ -56,6 +64,35 @@ export default async function PatientDashboard({
     followUpInstructions?: string;
     status: string;
     signedAt: string;
+  }>;
+  const vitalReadings = (clinicalData.vitals || []) as Array<{
+    $id: string;
+    recordedAt: string;
+    systolicMmHg?: number;
+    diastolicMmHg?: number;
+    heartRateBpm?: number;
+    respiratoryRatePerMinute?: number;
+    oxygenSaturationPercent?: number;
+    temperatureTenthsC?: number;
+    weightGrams?: number;
+    heightMillimetres?: number;
+    notes?: string;
+  }>;
+  const labOrders = (clinicalData.labOrders || []) as Array<{
+    $id: string;
+    testName: string;
+    testCode: string;
+    priority: string;
+    status: string;
+    orderedAt: string;
+    collectedAt: string;
+    resultEnteredAt: string;
+    reviewedAt: string;
+    resultReleased: boolean;
+    resultSummary?: string;
+    resultDetails?: string;
+    resultUrgency?: string;
+    cancellationReason: string;
   }>;
   const prescriptions = clinicalData.prescriptions as Array<{
     $id: string;
@@ -70,6 +107,8 @@ export default async function PatientDashboard({
     instructions?: string;
     status: string;
     prescribedAt: string;
+    statusChangedAt?: string;
+    statusChangeReason?: string;
   }>;
 
   const appointments = data.appointments as unknown as Array<{
@@ -91,8 +130,10 @@ export default async function PatientDashboard({
     );
   }).length;
 
-  const statusChart = appointmentStatusFromRows(appointments);
-  const appointmentTrend = monthlyRecordChartData(appointments, "schedule");
+  const analyticsRows = appointmentAnalytics.rows as Array<{ status: string; schedule: string | Date }>;
+  const statusDataByRange = appointmentStatusDataByRange(analyticsRows);
+  const statusChart = statusDataByRange[6];
+  const appointmentTrend = monthlyRecordChartData(analyticsRows, "schedule", 24);
 
   const activeCount = appointments.filter((appointment) => {
     return appointment.status === "pending" || appointment.status === "scheduled";
@@ -149,6 +190,8 @@ export default async function PatientDashboard({
           reason={notifications.ready ? undefined : notifications.reason}
         />
 
+        <WorldTimeZonePanel clinicTimeZone={schedulingRules.timezone} />
+
         <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           <article className="rounded-2xl border border-dark-400 bg-dark-200 p-5">
             <p className="text-sm text-dark-700">All appointments</p>
@@ -167,15 +210,42 @@ export default async function PatientDashboard({
           </article>
         </section>
 
+        <section aria-label="Clinical care summary" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <article className="rounded-2xl border border-dark-400 bg-dark-200 p-4">
+            <p className="text-xs text-dark-600">Active prescriptions</p>
+            <p className="mt-2 text-2xl font-bold tabular-nums">{prescriptions.filter((item) => item.status === "active").length}</p>
+            <p className="mt-1 text-xs text-dark-700">Current medication plans</p>
+          </article>
+          <article className="rounded-2xl border border-dark-400 bg-dark-200 p-4">
+            <p className="text-xs text-dark-600">Open laboratory orders</p>
+            <p className="mt-2 text-2xl font-bold tabular-nums">{labOrders.filter((item) => !["reviewed", "cancelled"].includes(item.status)).length}</p>
+            <p className="mt-1 text-xs text-dark-700">Awaiting results or clinician review</p>
+          </article>
+          <article className="rounded-2xl border border-dark-400 bg-dark-200 p-4">
+            <p className="text-xs text-dark-600">Medical documents</p>
+            <p className="mt-2 text-2xl font-bold tabular-nums">{records.length}</p>
+            <p className="mt-1 text-xs text-dark-700">Private and explicitly shared files</p>
+          </article>
+          <article className="rounded-2xl border border-dark-400 bg-dark-200 p-4">
+            <p className="text-xs text-dark-600">Signed consultations</p>
+            <p className="mt-2 text-2xl font-bold tabular-nums">{consultations.filter((item) => item.status === "signed" || item.status === "amended").length}</p>
+            <p className="mt-1 text-xs text-dark-700">Clinical visit history</p>
+          </article>
+        </section>
+
         {data.ready && (
           <DashboardAnalytics
             title="Your care activity"
             description="A private overview of your appointment outcomes and recent visit activity."
             statusData={statusChart}
+            statusDataByRange={statusDataByRange}
             trendTitle="Your appointments by month"
             trendData={appointmentTrend}
+            secondaryTrendTitle="Vital readings by month"
+            secondaryTrendData={monthlyRecordChartData(vitalReadings, "recordedAt", 24)}
+            secondaryTrendNote="Your recorded vital-sign activity in the selected date range."
             statusNote="Based only on appointments associated with your signed-in patient account."
-            trendNote="Shows up to the latest 50 appointments available in your patient portal."
+            trendNote={!appointmentAnalytics.ready ? appointmentAnalytics.reason || "Your appointment trend could not be loaded." : appointmentAnalytics.truncated ? "Your 24-month trend is limited to the first 5,000 matching appointments." : "Your 24-month trend uses all matching appointments for your patient account."}
           />
         )}
 
@@ -264,17 +334,210 @@ export default async function PatientDashboard({
               doctorDirectoryReady={doctorDirectory.ready}
             />
 
+            <PatientClinicalHistoryEditor
+              history={data.patient as unknown as {
+                allergies: string;
+                currentMedication: string;
+                pastMedicalHistory: string;
+                familyMedicalHistory: string;
+              }}
+            />
+
             <section className="rounded-2xl border border-dark-400 bg-dark-200 p-5 md:p-6">
               <h2 className="text-lg font-semibold">Need help?</h2>
               <p className="mt-2 text-sm leading-6 text-dark-700">
                 Contact your care team for questions about your appointments or registration details.
               </p>
               <p className="mt-4 text-xs leading-5 text-dark-600">
-                Medical records, prescriptions and secure messaging will appear here once the corresponding protected Appwrite tables are installed.
+                Contact your care team for questions about appointment changes, registration details or information in your health record.
               </p>
             </section>
           </aside>
         </section>
+        <section className="rounded-2xl border border-dark-400 bg-dark-200 p-5 md:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="text-xl font-semibold">Vital signs and observations</h2>
+              <p className="mt-1 text-sm text-dark-700">
+                Measurements recorded by your care team. This is a history of observations, not an automated interpretation.
+              </p>
+            </div>
+            <span className="text-sm text-dark-600">
+              {clinicalData.vitalsReady ? vitalReadings.length + " readings" : "Not configured"}
+            </span>
+          </div>
+
+          {!clinicalData.ready ? (
+            <p role="status" className="mt-4 rounded-xl border border-amber-900/70 bg-amber-950/20 p-4 text-sm leading-6 text-amber-100/80">
+              {clinicalData.reason}
+            </p>
+          ) : !clinicalData.vitalsReady ? (
+            <p role="status" className="mt-4 rounded-xl border border-amber-900/70 bg-amber-950/20 p-4 text-sm leading-6 text-amber-100/80">
+              Structured observations have not been enabled by this clinic yet. Your existing consultations and medical records remain available.
+            </p>
+          ) : vitalReadings.length === 0 ? (
+            <p className="mt-4 rounded-xl border border-dashed border-dark-500 p-5 text-center text-sm text-dark-700">
+              No vital signs or body measurements have been recorded yet.
+            </p>
+          ) : (
+            <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+              {vitalReadings.map((reading) => (
+                <article key={reading.$id} className="rounded-xl border border-dark-400 bg-dark-300 p-4">
+                  <p className="text-xs text-dark-600">
+                    {new Date(reading.recordedAt).toLocaleString()}
+                  </p>
+                  <div className="mt-3 grid grid-cols-2 gap-3 text-sm">
+                    {reading.systolicMmHg !== undefined && reading.diastolicMmHg !== undefined && (
+                      <div>
+                        <p className="text-xs text-dark-600">Blood pressure</p>
+                        <p className="font-semibold">{reading.systolicMmHg}/{reading.diastolicMmHg} mmHg</p>
+                      </div>
+                    )}
+                    {reading.heartRateBpm !== undefined && (
+                      <div>
+                        <p className="text-xs text-dark-600">Heart rate</p>
+                        <p className="font-semibold">{reading.heartRateBpm} bpm</p>
+                      </div>
+                    )}
+                    {reading.respiratoryRatePerMinute !== undefined && (
+                      <div>
+                        <p className="text-xs text-dark-600">Respiratory rate</p>
+                        <p className="font-semibold">{reading.respiratoryRatePerMinute}/min</p>
+                      </div>
+                    )}
+                    {reading.oxygenSaturationPercent !== undefined && (
+                      <div>
+                        <p className="text-xs text-dark-600">Oxygen saturation</p>
+                        <p className="font-semibold">{reading.oxygenSaturationPercent}%</p>
+                      </div>
+                    )}
+                    {reading.temperatureTenthsC !== undefined && (
+                      <div>
+                        <p className="text-xs text-dark-600">Temperature</p>
+                        <p className="font-semibold">{(reading.temperatureTenthsC / 10).toFixed(1)} °C</p>
+                      </div>
+                    )}
+                    {reading.weightGrams !== undefined && (
+                      <div>
+                        <p className="text-xs text-dark-600">Weight</p>
+                        <p className="font-semibold">{(reading.weightGrams / 1000).toFixed(1)} kg</p>
+                      </div>
+                    )}
+                    {reading.heightMillimetres !== undefined && (
+                      <div>
+                        <p className="text-xs text-dark-600">Height</p>
+                        <p className="font-semibold">{(reading.heightMillimetres / 10).toFixed(1)} cm</p>
+                      </div>
+                    )}
+                  </div>
+                  {reading.notes && (
+                    <p className="mt-3 whitespace-pre-wrap text-xs leading-5 text-dark-700">{reading.notes}</p>
+                  )}
+                </article>
+              ))}
+            </div>
+          )}
+
+          <p className="mt-4 text-xs leading-5 text-dark-600">
+            Measurements are recorded observations. They are not a diagnosis and should be discussed with your clinician, who can explain them in the context of your health and care plan.
+          </p>
+        </section>
+
+        <section className="rounded-2xl border border-dark-400 bg-dark-200 p-5 md:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="text-xl font-semibold">Laboratory tests and results</h2>
+              <p className="mt-1 text-sm text-dark-700">
+                Track tests ordered by your care team. Full report details appear only after your ordering doctor has reviewed them.
+              </p>
+            </div>
+            <span className="text-sm text-dark-600">
+              {clinicalData.labOrdersReady ? labOrders.length + " tests" : "Not configured"}
+            </span>
+          </div>
+
+          {!clinicalData.ready ? (
+            <p role="status" className="mt-4 rounded-xl border border-amber-900/70 bg-amber-950/20 p-4 text-sm text-amber-100/80">
+              {clinicalData.reason}
+            </p>
+          ) : !clinicalData.labOrdersReady ? (
+            <p role="status" className="mt-4 rounded-xl border border-amber-900/70 bg-amber-950/20 p-4 text-sm text-amber-100/80">
+              Laboratory tracking has not been enabled by this clinic yet. Your existing clinical records remain available.
+            </p>
+          ) : labOrders.length === 0 ? (
+            <p className="mt-4 rounded-xl border border-dashed border-dark-500 p-5 text-center text-sm text-dark-700">
+              No laboratory tests have been ordered yet.
+            </p>
+          ) : (
+            <div className="mt-4 space-y-3">
+              {labOrders.map((order) => (
+                <article key={order.$id} className="rounded-xl border border-dark-400 bg-dark-300 p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <h3 className="font-semibold">{order.testName}</h3>
+                      {order.testCode && (
+                        <p className="mt-1 text-xs text-dark-600">Code: {order.testCode}</p>
+                      )}
+                      <p className="mt-1 text-xs text-dark-600">
+                        Ordered {new Date(order.orderedAt).toLocaleDateString()}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <span className="rounded-full border border-dark-500 px-3 py-1 text-xs capitalize text-dark-600">
+                        {order.status.replaceAll("_", " ")}
+                      </span>
+                      <span className={
+                        "rounded-full border px-3 py-1 text-xs capitalize " +
+                        (order.priority === "urgent"
+                          ? "border-amber-700 bg-amber-950/20 text-amber-200"
+                          : "border-dark-500 text-dark-600")
+                      }>
+                        {order.priority}
+                      </span>
+                    </div>
+                  </div>
+
+                  {order.status === "cancelled" ? (
+                    <p className="mt-3 text-sm text-dark-700">
+                      This test was cancelled. {order.cancellationReason}
+                    </p>
+                  ) : order.resultReleased ? (
+                    <div className="mt-4 space-y-3 border-t border-dark-400 pt-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h4 className="text-sm font-semibold">Reviewed laboratory report</h4>
+                        {order.resultUrgency === "urgent" && (
+                          <span className="rounded-full border border-amber-700 bg-amber-950/20 px-3 py-1 text-xs font-semibold text-amber-200">
+                            Laboratory marked urgent
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-sm font-semibold">{order.resultSummary}</p>
+                      <p className="whitespace-pre-wrap text-sm leading-6 text-white">{order.resultDetails}</p>
+                      <p className="text-xs text-dark-600">
+                        Reviewed {order.reviewedAt ? new Date(order.reviewedAt).toLocaleString() : "by your ordering doctor"}
+                      </p>
+                    </div>
+                  ) : (
+                    <p className="mt-3 rounded-lg border border-dark-400 bg-dark-200 p-3 text-sm leading-5 text-dark-700">
+                      {order.status === "requested"
+                        ? "Your test has been ordered and is awaiting sample collection."
+                        : order.status === "collected"
+                          ? "Your sample has been collected and is awaiting processing."
+                          : order.status === "processing"
+                            ? "Your sample is being processed by the laboratory."
+                            : "The report has been entered and is awaiting review by your ordering doctor. It is not available to view yet."}
+                    </p>
+                  )}
+                </article>
+              ))}
+            </div>
+          )}
+
+          <p className="mt-4 text-xs leading-5 text-dark-600">
+            An “urgent” label reflects the laboratory workflow flag and is not a diagnosis or an interpretation. Contact your care team to understand a report or any next steps.
+          </p>
+        </section>
+
         <section className="rounded-2xl border border-dark-400 bg-dark-200 p-5 md:p-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
@@ -378,11 +641,25 @@ export default async function PatientDashboard({
                             Download
                           </a>
                         </div>
+                        <MedicalRecordSharingControl
+                          recordId={record.$id}
+                          sharingStatus={record.sharingStatus}
+                          sharedWithDoctorId={record.sharedWithDoctorId}
+                          sharedWithDoctorName={record.sharedWithDoctorName}
+                          primaryDoctorId={String((data.patient as unknown as { primaryDoctorId?: string }).primaryDoctorId || "")}
+                          primaryDoctorName={String((data.patient as unknown as { primaryPhysician?: string }).primaryPhysician || "")}
+                          sharingReady={clinicalData.sharingReady}
+                        />
                       </article>
                     ))}
                   </div>
                 )}
-                <MedicalRecordUploadForm />
+                {!clinicalData.sharingReady && (
+                  <p role="status" className="rounded-lg border border-amber-900/70 bg-amber-950/20 p-3 text-sm leading-5 text-amber-100/80">
+                    Document sharing is not configured yet. You can still upload private medical documents; the clinic must complete the reviewed sharing migration before you can share them with a physician.
+                  </p>
+                )}
+                <MedicalRecordUploadForm allowPatientSharing={clinicalData.sharingReady} />
               </>
             )}
           </div>
@@ -412,7 +689,18 @@ export default async function PatientDashboard({
                   <article key={prescription.$id} className="rounded-xl border border-dark-400 bg-dark-300 p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <h3 className="font-semibold">{prescription.medicationName}</h3>
-                      <span className="rounded-full bg-green-950 px-3 py-1 text-xs capitalize text-green-300">
+                      <span
+                        className={
+                          "rounded-full border px-3 py-1 text-xs capitalize " +
+                          (prescription.status === "active"
+                            ? "border-green-800 bg-green-950 text-green-300"
+                            : prescription.status === "completed"
+                              ? "border-dark-500 bg-dark-400 text-dark-600"
+                              : prescription.status === "discontinued"
+                                ? "border-red-800 bg-red-950 text-red-200"
+                                : "border-dark-500 bg-dark-400 text-dark-700")
+                        }
+                      >
                         {prescription.status}
                       </span>
                     </div>
@@ -431,6 +719,15 @@ export default async function PatientDashboard({
                     <p className="mt-3 text-xs text-dark-600">
                       Issued {new Date(prescription.prescribedAt).toLocaleDateString()}
                     </p>
+                    {prescription.statusChangeReason && (
+                      <p className="mt-2 rounded-lg border border-dark-500 bg-dark-400 p-3 text-xs leading-5 text-dark-700">
+                        Status updated
+                        {prescription.statusChangedAt
+                          ? " " + new Date(prescription.statusChangedAt).toLocaleDateString()
+                          : ""}
+                        : {prescription.statusChangeReason}
+                      </p>
+                    )}
                   </article>
                 ))}
               </div>

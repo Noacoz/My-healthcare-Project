@@ -1,11 +1,11 @@
-import { Client, TablesDB } from "node-appwrite";
+import { Client, ID, Query, TablesDB } from "node-appwrite";
 
-const required = ["NEXT_PUBLIC_ENDPOINT", "PROJECT_ID", "API_KEY", "DATABASE_ID", "APPOINTMENT_COLLECTION_ID", "DOCTOR_COLLECTION_ID"];
+const required = ["NEXT_PUBLIC_ENDPOINT", "PROJECT_ID", "APPWRITE_MIGRATION_API_KEY", "DATABASE_ID", "APPOINTMENT_COLLECTION_ID", "DOCTOR_COLLECTION_ID", "DEPARTMENT_COLLECTION_ID"];
 for (const key of required) if (!process.env[key]) throw new Error("Missing required environment variable: " + key);
 
 const databaseId = process.env.DATABASE_ID;
 const appointmentsTable = process.env.APPOINTMENT_COLLECTION_ID;
-const client = new Client().setEndpoint(process.env.NEXT_PUBLIC_ENDPOINT).setProject(process.env.PROJECT_ID).setKey(process.env.API_KEY);
+const client = new Client().setEndpoint(process.env.NEXT_PUBLIC_ENDPOINT).setProject(process.env.PROJECT_ID).setKey(process.env.APPWRITE_MIGRATION_API_KEY);
 const tablesDB = new TablesDB(client);
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const notFound = error => error && typeof error === "object" && error.code === 404;
@@ -65,7 +65,7 @@ async function ensureEnumElements(tableId, key, additions, options = {}) {
   if (!schemaChanged) return;
   await tablesDB.updateEnumColumn({
     databaseId, tableId, key, elements, required,
-    ...(!required ? { xdefault: defaultValue } : {}),
+    xdefault: required ? null : defaultValue,
   });
   for (let attempt = 0; attempt < 90; attempt += 1) {
     const updated = await tablesDB.getColumn({ databaseId, tableId, key });
@@ -118,8 +118,8 @@ const columnCreators = {
   varchar: (tableId, key, size, required = false, description) => () => tablesDB.createVarcharColumn({ databaseId, tableId, key, size, required, ...(description ? { description } : {}) }),
   text: (tableId, key, required = false) => () => tablesDB.createTextColumn({ databaseId, tableId, key, required }),
   datetime: (tableId, key, required = false) => () => tablesDB.createDatetimeColumn({ databaseId, tableId, key, required }),
-  integer: (tableId, key, required = false, min, max, defaultValue) => () => tablesDB.createIntegerColumn({ databaseId, tableId, key, required, ...(min !== undefined ? { min } : {}), ...(max !== undefined ? { max } : {}), ...(!required && defaultValue !== undefined ? { default: defaultValue } : {}) }),
-  boolean: (tableId, key, required = false, defaultValue) => () => tablesDB.createBooleanColumn({ databaseId, tableId, key, required, ...(!required && defaultValue !== undefined ? { default: defaultValue } : {}) }),
+  integer: (tableId, key, required = false, min, max, defaultValue) => () => tablesDB.createIntegerColumn({ databaseId, tableId, key, required, ...(min !== undefined ? { min } : {}), ...(max !== undefined ? { max } : {}), ...(!required && defaultValue !== undefined ? { xdefault: defaultValue } : {}) }),
+  boolean: (tableId, key, required = false, defaultValue) => () => tablesDB.createBooleanColumn({ databaseId, tableId, key, required, ...(!required && defaultValue !== undefined ? { xdefault: defaultValue } : {}) }),
   enum: (tableId, key, elements, required = false) => () => tablesDB.createEnumColumn({ databaseId, tableId, key, elements, required }),
 };
 
@@ -129,6 +129,197 @@ async function provisionTable(tableId, name, columns, indexes = []) {
   for (const index of indexes) await ensureIndex(tableId, index.key, index.type || "key", index.columns);
 }
 
+const departmentNames = [
+  "Allied Health Services",
+  "Anaesthesiology",
+  "Audiology",
+  "Burns and Wound Care",
+  "Cardiology",
+  "Cardiothoracic Surgery",
+  "Clinical Chemistry",
+  "Critical Care and Intensive Care",
+  "Dental and Oral Health",
+  "Dermatology",
+  "Diabetes and Endocrinology",
+  "Emergency Medicine",
+  "Family Planning and Reproductive Health",
+  "Gastroenterology",
+  "General Practice and Family Medicine",
+  "General Surgery",
+  "Genetics and Genomic Medicine",
+  "Geriatrics",
+  "Haematology",
+  "Hepatology",
+  "HIV and STI Services",
+  "Infectious Diseases",
+  "Interventional Radiology",
+  "Maternal and Child Health",
+  "Medical Microbiology",
+  "Medical Records and Health Information",
+  "Mental Health Services",
+  "Midwifery",
+  "Neonatology",
+  "Nephrology",
+  "Neurology",
+  "Neurosurgery",
+  "Nuclear Medicine",
+  "Nutrition and Dietetics",
+  "Obstetrics and Gynaecology",
+  "Occupational Health",
+  "Occupational Therapy",
+  "Oncology",
+  "Ophthalmology",
+  "Optometry",
+  "Oral and Maxillofacial Surgery",
+  "Orthopaedics",
+  "Paediatric Surgery",
+  "Paediatrics",
+  "Palliative and Hospice Care",
+  "Pathology",
+  "Pharmacy",
+  "Physiotherapy",
+  "Plastic and Reconstructive Surgery",
+  "Psychiatry",
+  "Psychology and Counselling",
+  "Public Health and Preventive Medicine",
+  "Pulmonology and Respiratory Medicine",
+  "Radiation Oncology",
+  "Radiology and Medical Imaging",
+  "Rehabilitation Medicine",
+  "Reproductive Medicine and Fertility",
+  "Rheumatology",
+  "Sleep Medicine",
+  "Social Work and Patient Support",
+  "Speech and Language Therapy",
+  "Sports and Exercise Medicine",
+  "Transfusion Medicine",
+  "Trauma and Acute Care Surgery",
+  "Travel Medicine",
+  "Urology",
+  "Vascular Surgery",
+  "Vaccination and Immunisation",
+  "Acute Medicine",
+  "Adolescent Medicine",
+  "Bariatric Surgery",
+  "Breast Surgery",
+  "Cardiac Electrophysiology",
+  "Child and Adolescent Psychiatry",
+  "Clinical Genetics",
+  "Colorectal Surgery",
+  "Community Health",
+  "Day Surgery",
+  "Dental Public Health",
+  "Endodontics",
+  "Endoscopy",
+  "Endocrine Surgery",
+  "Family Medicine",
+  "Forensic Medicine",
+  "Gynaecologic Oncology",
+  "Hand Surgery",
+  "Headache Medicine",
+  "Home Healthcare",
+  "Hospice Medicine",
+  "Hospital Medicine",
+  "Hepatobiliary and Pancreatic Surgery",
+  "Inpatient Medicine",
+  "Interventional Cardiology",
+  "Maternal Fetal Medicine",
+  "Neurodevelopmental Medicine",
+  "Neurophysiology",
+  "Neuropsychology",
+  "Paediatric Cardiology",
+  "Paediatric Dentistry",
+  "Paediatric Neurology",
+  "Paediatric Respiratory Medicine",
+  "Periodontology",
+  "Perinatal Medicine",
+  "Prosthodontics",
+  "Psychosexual Medicine",
+  "School Health",
+  "Spinal Surgery",
+  "Transplant Surgery",
+  "Upper Gastrointestinal Surgery",
+  "Urgent Care",
+  "Wound and Ostomy Care",
+  "Women's Health",
+  "Community Nursing",
+  "Pain Medicine"
+];
+
+function departmentSlug(name) {
+  return name.toLowerCase()
+    .replace(/&/g, "and")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
+async function seedHealthDepartments() {
+  const tableId = process.env.DEPARTMENT_COLLECTION_ID;
+  const table = await tablesDB.getTable({ databaseId, tableId });
+  if (table.rowSecurity !== true) {
+    throw new Error("Refusing to seed departments: row-level security must be enabled.");
+  }
+  const permissions = table.$permissions || [];
+  if (Array.isArray(permissions) && permissions.length > 0) {
+    throw new Error("Refusing to seed departments: unexpected table-level permissions.");
+  }
+
+  const [nameColumn, slugColumn, descriptionColumn, activeColumn] = await Promise.all([
+    tablesDB.getColumn({ databaseId, tableId, key: "name" }),
+    tablesDB.getColumn({ databaseId, tableId, key: "slug" }),
+    tablesDB.getColumn({ databaseId, tableId, key: "description" }),
+    tablesDB.getColumn({ databaseId, tableId, key: "isActive" }),
+  ]);
+  if (nameColumn.type !== "varchar" || slugColumn.type !== "varchar" ||
+      descriptionColumn.type !== "varchar" && descriptionColumn.type !== "text" ||
+      activeColumn.type !== "boolean") {
+    throw new Error("Department table schema does not match the expected name/slug/description/isActive contract.");
+  }
+  for (const column of [nameColumn, slugColumn, descriptionColumn, activeColumn]) {
+    if (column.status !== "available") {
+      throw new Error("Department column is not available: " + column.key);
+    }
+  }
+
+  await ensureIndex(tableId, "slug_unique", "unique", ["slug"]);
+  const existing = await tablesDB.listRows({
+    databaseId,
+    tableId,
+    queries: [Query.limit(1000), Query.select(["$id", "slug", "name", "isActive"])],
+  });
+  const existingSlugs = new Set(existing.rows.map((row) => String(row.slug)));
+  let created = 0;
+  let skipped = 0;
+
+  for (const name of departmentNames) {
+    const slug = departmentSlug(name);
+    if (existingSlugs.has(slug)) {
+      skipped += 1;
+      continue;
+    }
+    await tablesDB.createRow({
+      databaseId,
+      tableId,
+      rowId: ID.unique(),
+      data: {
+        name,
+        slug,
+        description: name + " services and specialist consultations.",
+        isActive: true,
+      },
+    });
+    existingSlugs.add(slug);
+    created += 1;
+  }
+
+  console.log("Health department catalogue verified:", {
+    defined: departmentNames.length,
+    created,
+    alreadyPresent: skipped,
+    totalAfterSeed: existingSlugs.size,
+  });
+}
+
 async function main() {
   console.log("CarePulse operations suite migration: schema-only changes; no existing patient or appointment rows are modified.");
 
@@ -136,17 +327,18 @@ async function main() {
   await provisionTable(notifications, "Notifications", [
     { key: "recipientUserId", type: "varchar", create: columnCreators.varchar(notifications, "recipientUserId", 36, true) },
     { key: "recipientRole", type: "enum", create: columnCreators.enum(notifications, "recipientRole", ["patient", "doctor", "admin"], true) },
-    { key: "type", type: "enum", create: columnCreators.enum(notifications, "type", ["appointment_created", "appointment_scheduled", "appointment_cancelled", "appointment_completed", "appointment_no_show", "appointment_reminder", "consultation_signed", "prescription_issued", "medical_record_uploaded"], true) },
+    { key: "type", type: "enum", create: columnCreators.enum(notifications, "type", ["appointment_created", "appointment_scheduled", "appointment_cancelled", "appointment_completed", "appointment_no_show", "appointment_reminder", "consultation_signed", "prescription_issued", "medical_record_uploaded", "lab_order_created", "lab_result_ready", "lab_order_cancelled", "lab_result_available"], true) },
     { key: "title", type: "varchar", create: columnCreators.varchar(notifications, "title", 150, true) },
     { key: "message", type: "text", create: columnCreators.text(notifications, "message", true) },
-    { key: "resourceType", type: "enum", create: columnCreators.enum(notifications, "resourceType", ["appointment", "consultation", "prescription", "medical_record"], true) },
+    { key: "resourceType", type: "enum", create: columnCreators.enum(notifications, "resourceType", ["appointment", "consultation", "prescription", "medical_record", "lab_order"], true) },
     { key: "resourceId", type: "varchar", create: columnCreators.varchar(notifications, "resourceId", 36, true) },
     { key: "isRead", type: "boolean", create: columnCreators.boolean(notifications, "isRead", true) },
   ], [
     { key: "recipientUserId_idx", columns: ["recipientUserId"] },
     { key: "recipientUserId_isRead_idx", columns: ["recipientUserId", "isRead"] },
   ]);
-  await ensureEnumElements(notifications, "type", ["appointment_reminder"]);
+  await ensureEnumElements(notifications, "type", ["appointment_reminder", "lab_order_created", "lab_result_ready", "lab_order_cancelled", "lab_result_available"]);
+  await ensureEnumElements(notifications, "resourceType", ["lab_order"]);
 
   const availability = "doctor_availability";
   await provisionTable(availability, "Doctor Availability", [
@@ -243,6 +435,8 @@ async function main() {
     });
     console.log("Created default clinic scheduling rules. Existing appointments were not changed.");
   }
+
+  await seedHealthDepartments();
 
   console.log("Operations suite schema verified. No existing patient or appointment rows were modified.");
 }

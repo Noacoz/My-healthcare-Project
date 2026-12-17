@@ -30,9 +30,11 @@ type Service = {
 export function AdminServiceManager({
   departments,
   services,
+  canManage = true,
 }: {
   departments: Department[];
   services: Service[];
+  canManage?: boolean;
 }) {
   const router = useRouter();
   const [departmentName, setDepartmentName] = useState("");
@@ -155,7 +157,7 @@ export function AdminServiceManager({
 
   return (
     <div className="space-y-8">
-      <div className="grid gap-6 xl:grid-cols-2">
+      {canManage ? <div className="grid gap-6 xl:grid-cols-2">
         <form onSubmit={submitDepartment} className="space-y-4 rounded-2xl border border-dark-400 bg-dark-200 p-5 md:p-6">
           <div>
             <h2 className="text-lg font-semibold">Add department</h2>
@@ -277,7 +279,7 @@ export function AdminServiceManager({
             <p className="text-xs text-amber-300">Create an active department before adding services.</p>
           )}
         </form>
-      </div>
+      </div> : <p className="rounded-xl border border-dark-400 bg-dark-300 p-4 text-sm text-dark-700">Read-only catalogue access. Department and service changes require the departments:manage permission.</p>}
 
       <div className="grid gap-6 xl:grid-cols-2">
         <section className="overflow-hidden rounded-2xl border border-dark-400 bg-dark-200">
@@ -295,14 +297,14 @@ export function AdminServiceManager({
                     <p className="font-medium">{department.name}</p>
                     <p className="mt-1 text-xs text-dark-600">{department.slug}</p>
                   </div>
-                  <button
+                  {canManage && <button
                     type="button"
                     disabled={pending}
                     onClick={() => toggleDepartment(department)}
                     className="shrink-0 rounded-lg border border-dark-500 px-3 py-2 text-xs font-semibold text-dark-700 hover:border-green-500 hover:text-white disabled:opacity-50"
                   >
                     {department.isActive ? "Deactivate" : "Activate"}
-                  </button>
+                  </button>}
                 </article>
               ))}
             </div>
@@ -327,14 +329,14 @@ export function AdminServiceManager({
                       {" · "}{service.durationMinutes} min
                     </p>
                   </div>
-                  <button
+                  {canManage && <button
                     type="button"
                     disabled={pending}
                     onClick={() => toggleService(service)}
                     className="shrink-0 rounded-lg border border-dark-500 px-3 py-2 text-xs font-semibold text-dark-700 hover:border-green-500 hover:text-white disabled:opacity-50"
                   >
                     {service.isActive ? "Deactivate" : "Activate"}
-                  </button>
+                  </button>}
                 </article>
               ))}
             </div>

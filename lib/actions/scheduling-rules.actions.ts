@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { DATABASE_ID, tablesDB } from "@/lib/appwrite.config";
-import { requireAdmin } from "@/lib/auth";
+import { requireAdminPermission } from "@/lib/auth";
 import { DEFAULT_CLINIC_RULES, getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import { createCarePulseAuditEvent } from "@/lib/server/operations";
 
@@ -26,7 +26,7 @@ const schema = z.object({
 const tableId = "clinic_scheduling_rules";
 
 export async function saveClinicSchedulingRules(input: unknown) {
-  const administrator = await requireAdmin();
+  const administrator = await requireAdminPermission("scheduling:manage");
   const parsed = schema.safeParse(input);
   if (!parsed.success) return { success: false as const, error: "One or more scheduling settings are invalid." };
   try {
@@ -71,7 +71,7 @@ export async function saveClinicSchedulingRules(input: unknown) {
 }
 
 export async function getClinicSchedulingRulesForAdmin() {
-  await requireAdmin();
+  await requireAdminPermission("scheduling:manage");
   if (!DATABASE_ID) return { ready: false as const, rules: DEFAULT_CLINIC_RULES, reason: "Clinic database is not configured." };
   try {
     await tablesDB.getRow({ databaseId: DATABASE_ID, tableId, rowId: "default" });

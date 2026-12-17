@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -78,6 +79,7 @@ export const PasskeyModal = () => {
             {loading ? "Signing in..." : "Sign in"}
           </button>
         </form>
+        <p className="text-center text-xs text-dark-600">Delegated staff? <Link href="/admin/staff-login" className="font-semibold text-green-400 hover:text-green-300">Use staff sign in</Link></p>
       </AlertDialogContent>
     </AlertDialog>
   );

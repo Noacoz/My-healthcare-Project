@@ -1,13 +1,13 @@
 import { SchedulingRulesForm } from "@/components/admin/SchedulingRulesForm";
 import { PasskeyModal } from "@/components/PasskeyModal";
 import { getClinicSchedulingRulesForAdmin } from "@/lib/actions/scheduling-rules.actions";
-import { requireAdmin } from "@/lib/auth";
+import { requireAdminPermission } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminSchedulingPage() {
   try {
-    await requireAdmin();
+    await requireAdminPermission("scheduling:manage");
   } catch {
     return <PasskeyModal />;
   }

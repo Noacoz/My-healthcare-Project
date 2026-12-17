@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { ID, Query } from "node-appwrite";
 import { z } from "zod";
 
-import { requireAdmin, requirePatient } from "@/lib/auth";
+import { requireAdminPermission, requirePatient } from "@/lib/auth";
 import { assertDoctorAvailability, assertPatientAvailability } from "@/lib/doctor-availability";
 import { findActiveDoctor } from "@/lib/doctor-directory";
 import {
@@ -297,13 +297,13 @@ export const createAppointment = async (input: CreateAppointmentParams) => {
 // Patient relationship selection is deliberately restricted.
 export const getRecentAppointmentList = async () => {
   try {
-    await requireAdmin();
+    await requireAdminPermission("appointments:read");
 
     const result = await tablesDB.listRows({
       ...tableConfig(APPOINTMENT_COLLECTION_ID),
       queries: [
         Query.orderDesc("$createdAt"),
-        Query.limit(25),
+        Query.limit(100),
         Query.select(["*", "patient.$id", "patient.name"]),
       ],
     });
@@ -391,7 +391,7 @@ export const getRecentAppointmentList = async () => {
 };
 
 export async function getAdminAppointmentCalendar() {
-  await requireAdmin();
+  await requireAdminPermission("appointments:read");
   const result = await tablesDB.listRows({
     ...tableConfig(APPOINTMENT_COLLECTION_ID),
     queries: [
@@ -411,7 +411,7 @@ export async function getAdminAppointmentCalendar() {
 // The recipient is read from the stored appointment, never from the browser.
 export const updateAppointment = async (input: UpdateAppointmentParams) => {
   try {
-    const administrator = await requireAdmin();
+    const administrator = await requireAdminPermission("appointments:manage");
 
     if (
       !input ||
@@ -629,7 +629,7 @@ export async function setAdminAppointmentOutcome(
   outcome: "completed" | "no_show"
 ) {
   try {
-    const administrator = await requireAdmin();
+    const administrator = await requireAdminPermission("appointments:manage");
 
     if (
       typeof appointmentId !== "string" ||

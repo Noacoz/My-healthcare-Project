@@ -14,6 +14,7 @@ import {
   SESSION_COOKIE,
   isCrossRoleAccount,
 } from "@/lib/auth";
+import { hasCarePulsePermission } from "@/lib/iam";
 
 type LoginResult = { ok: true } | { ok: false };
 
@@ -136,6 +137,36 @@ async function createRoleSession(
       type: appwriteError?.type,
     });
 
+    return { ok: false };
+  }
+}
+
+export async function staffLogin(
+  email: string,
+  password: string
+): Promise<LoginResult> {
+  let sessionSecret: string | undefined;
+  try {
+    const session = await new Account(createPrivilegedClient())
+      .createEmailPasswordSession(email.trim().toLowerCase(), password);
+    sessionSecret = session.secret;
+    const account = await new Account(createSessionClient(session.secret)).get();
+    const allowed = account.status && hasCarePulsePermission(account.labels, "dashboard:admin:read") &&
+      !account.labels.includes("doctor") &&
+      !account.labels.includes("patient");
+    if (!allowed) {
+      await new Account(createSessionClient(session.secret)).deleteSession("current").catch(() => undefined);
+      return { ok: false };
+    }
+    await clearRoleSessions();
+    await setSessionCookies([SESSION_COOKIE], session.secret, session.expire);
+    return { ok: true };
+  } catch (error: unknown) {
+    if (sessionSecret) {
+      await new Account(createSessionClient(sessionSecret)).deleteSession("current").catch(() => undefined);
+    }
+    const appwriteError = error as { code?: number; type?: string };
+    console.error("Staff sign-in failed:", { code: appwriteError?.code, type: appwriteError?.type });
     return { ok: false };
   }
 }
