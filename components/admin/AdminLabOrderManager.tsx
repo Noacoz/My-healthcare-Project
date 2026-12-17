@@ -47,9 +47,13 @@ export function AdminLabOrderManager({
   ready,
   orders,
   reason,
+  total,
+  truncated,
 }: {
   ready: boolean;
   orders: LabOrder[];
+  total: number;
+  truncated: boolean;
   reason?: string;
 }) {
   const router = useRouter();
@@ -165,9 +169,15 @@ export function AdminLabOrderManager({
           </p>
         </div>
         <span className="rounded-full border border-dark-500 px-3 py-1 text-xs text-dark-600">
-          {orders.length} active orders
+          Showing {orders.length} of {total} active orders
         </span>
       </header>
+
+      {truncated && (
+        <p role="status" className="rounded-lg border border-amber-900/70 bg-amber-950/20 p-3 text-sm text-amber-100/80">
+          This queue view is showing the oldest 100 active orders. Additional orders exist; process the oldest entries or use the Appwrite administration view to inspect the remaining queue.
+        </p>
+      )}
 
       {orders.length === 0 ? (
         <p className="rounded-2xl border border-dashed border-dark-500 p-8 text-center text-sm text-dark-700">
