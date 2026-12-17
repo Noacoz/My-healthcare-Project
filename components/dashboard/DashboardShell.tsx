@@ -2,7 +2,7 @@
 
 import {
   Activity, Building2, CalendarDays, CalendarClock, FileText, FlaskConical, HeartPulse,
-  LayoutDashboard, Stethoscope, Users, UserRound, ListChecks, type LucideIcon,
+  LayoutDashboard, Stethoscope, Users, UserRound, ListChecks, ShieldCheck, type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -30,6 +30,7 @@ function getNavigation(role: DashboardRole, patientUserId?: string) {
         { href: "/admin/laboratory", label: "Laboratory", icon: FlaskConical },
         { href: "/admin/services", label: "Departments & services", icon: Building2 },
         { href: "/admin/reports", label: "Reports", icon: FileText },
+        { href: "/admin/iam", label: "Access & roles", icon: ShieldCheck },
       ],
     },
     doctor: {
