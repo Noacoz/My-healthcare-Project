@@ -10,7 +10,7 @@ import {
   SERVICE_COLLECTION_ID,
   tablesDB,
 } from "@/lib/appwrite.config";
-import { requireAdmin, requirePatient } from "@/lib/auth";
+import { requireAdmin, requireAdminPermission, requirePatient } from "@/lib/auth";
 import { createCarePulseAuditEvent } from "@/lib/server/operations";
 import { parseStringify } from "@/lib/utils";
 
@@ -118,7 +118,7 @@ export async function getActiveServiceCatalog() {
 }
 
 export async function getAdminServiceCatalog() {
-  await requireAdmin();
+  await requireAdminPermission("departments:read");
   requireCatalogConfig();
 
   const [departments, services] = await Promise.all([
