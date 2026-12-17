@@ -20,6 +20,7 @@ const { isAuthorizedCronRequest } = await loadTypeScriptModule("lib/cron-auth.ts
 const { getReminderAppointmentWindow, decideReminderClaim, getReminderRunHealth } = await loadTypeScriptModule("lib/reminder-scheduler-logic.ts");
 const { canDoctorAccessMedicalRecord } = await loadTypeScriptModule("lib/clinical-record-access.ts");
 const { validateVitalMeasurementCombination } = await loadTypeScriptModule("lib/vital-signs.ts");
+const { decidePrescriptionStatusTransition } = await loadTypeScriptModule("lib/prescription-reconciliation.ts");
 
 const now = Date.parse("2026-12-16T08:00:00.000Z");
 const rules = {
@@ -465,5 +466,99 @@ assert.equal(
 );
 
 console.log("PASS: vital measurement completeness and consistency assertions.");
+
+
+
+assert.deepEqual(
+  decidePrescriptionStatusTransition({
+    currentStatus: "active",
+    nextStatus: "completed",
+    reason: "Course completed as prescribed.",
+  }),
+  {
+    allowed: true,
+    status: "completed",
+    reason: "Course completed as prescribed.",
+  },
+  "an active prescription can be completed with a documented reason",
+);
+assert.deepEqual(
+  decidePrescriptionStatusTransition({
+    currentStatus: "active",
+    nextStatus: "discontinued",
+    reason: "Patient experienced an adverse effect.",
+  }),
+  {
+    allowed: true,
+    status: "discontinued",
+    reason: "Patient experienced an adverse effect.",
+  },
+  "an active prescription can be discontinued with a documented reason",
+);
+assert.equal(
+  decidePrescriptionStatusTransition({
+    currentStatus: "completed",
+    nextStatus: "discontinued",
+    reason: "Changed mind.",
+  }).allowed,
+  false,
+  "a completed prescription cannot be changed to discontinued",
+);
+assert.equal(
+  decidePrescriptionStatusTransition({
+    currentStatus: "discontinued",
+    nextStatus: "completed",
+    reason: "Changed mind.",
+  }).allowed,
+  false,
+  "a discontinued prescription cannot be reactivated as completed",
+);
+assert.equal(
+  decidePrescriptionStatusTransition({
+    currentStatus: "active",
+    nextStatus: "active",
+    reason: "Keep it active.",
+  }).allowed,
+  false,
+  "the reconciliation action cannot be used to reactivate or preserve a prescription",
+);
+assert.equal(
+  decidePrescriptionStatusTransition({
+    currentStatus: "active",
+    nextStatus: "completed",
+    reason: "  ",
+  }).allowed,
+  false,
+  "a blank reason is rejected",
+);
+assert.equal(
+  decidePrescriptionStatusTransition({
+    currentStatus: "active",
+    nextStatus: "completed",
+    reason: "OK",
+  }).allowed,
+  false,
+  "a reason shorter than three characters is rejected",
+);
+assert.equal(
+  decidePrescriptionStatusTransition({
+    currentStatus: "active",
+    nextStatus: "discontinued",
+    reason: "x".repeat(501),
+  }).allowed,
+  false,
+  "a reason longer than 500 characters is rejected",
+);
+assert.equal(
+  decidePrescriptionStatusTransition({
+    currentStatus: "active",
+    nextStatus: "cancelled",
+    reason: "Clinician cancelled.",
+  }).allowed,
+  false,
+  "an unsupported final status is rejected",
+);
+
+console.log("PASS: prescription status transition and reconciliation reason assertions.");
 
 console.log("PASS: scheduling, timezone, UTF-8 cron-auth, reminder-claim and medical-record access assertions.");
