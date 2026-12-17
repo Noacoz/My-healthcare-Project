@@ -59,6 +59,52 @@ export function appointmentStatusDataByRange(
   }));
 }
 
+export function weekdayAppointmentDataByRange(
+  rows: Array<{ schedule?: string | Date }>,
+  timezone = "UTC",
+  referenceDate = new Date()
+): Record<number, DashboardChartDatum[]> {
+  const reference = Number.isFinite(referenceDate.getTime()) ? referenceDate : new Date();
+  const labels = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  const colors = ["#3b82f6", "#22c55e", "#a78bfa", "#f59e0b", "#06b6d4", "#ec4899", "#94a3b8"];
+  return Object.fromEntries([3, 6, 12, 24].map((months) => {
+    const cutoff = new Date(reference);
+    cutoff.setUTCDate(1);
+    cutoff.setUTCHours(0, 0, 0, 0);
+    cutoff.setUTCMonth(cutoff.getUTCMonth() - months + 1);
+    const counts = new Map(labels.map((label) => [label, 0]));
+    for (const row of rows) {
+      const date = new Date(String(row.schedule || ""));
+      if (!Number.isFinite(date.getTime()) || date < cutoff || date > reference) continue;
+      let day = "Mon";
+      try {
+        day = new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: timezone }).format(date);
+      } catch {
+        day = new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: "UTC" }).format(date);
+      }
+      if (counts.has(day)) counts.set(day, (counts.get(day) || 0) + 1);
+    }
+    return [months, labels.map((label, index) => ({ label, value: counts.get(label) || 0, color: colors[index] }))];
+  }));
+}
+
+export function departmentServiceChartData(
+  departments: Array<{ $id: string; name: string; isActive?: boolean }>,
+  services: Array<{ departmentId: string; isActive?: boolean }>
+): DashboardChartDatum[] {
+  const colors = ["#3b82f6", "#22c55e", "#a78bfa", "#f59e0b", "#06b6d4", "#ec4899", "#94a3b8", "#f97316"];
+  return departments
+    .filter((department) => department.isActive !== false)
+    .map((department) => ({
+      label: department.name,
+      value: services.filter((service) => service.departmentId === department.$id && service.isActive !== false).length,
+      color: colors[0],
+    }))
+    .sort((left, right) => right.value - left.value || left.label.localeCompare(right.label))
+    .slice(0, 8)
+    .map((item, index) => ({ ...item, color: colors[index % colors.length] }));
+}
+
 export function monthlyRecordChartData(
   rows: Array<{ schedule?: string | Date; $createdAt?: string }>,
   field: "schedule" | "$createdAt",
