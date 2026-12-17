@@ -19,8 +19,8 @@ import {
 } from "@/lib/appwrite.config";
 import { requireAdmin, requireDoctor, requirePatient } from "@/lib/auth";
 import { canDoctorAccessMedicalRecord } from "@/lib/clinical-record-access";
-import { decidePrescriptionStatusTransition } from "@/lib/prescription-reconciliation";
 import { canDoctorReviewLabResult, canPatientViewLabResult, decideLabOrderProgress } from "@/lib/lab-workflow";
+import { decidePrescriptionStatusTransition } from "@/lib/prescription-reconciliation";
 import {
   createCarePulseAuditEvent,
   createCarePulseNotification,
@@ -663,7 +663,6 @@ export async function getAssignedPatientClinicalContext(appointmentId: string) {
         cancellationReason: String(row.cancellationReason || ""),
         resultEnteredAt: String(row.resultEnteredAt || ""),
         reviewedAt: String(row.reviewedAt || ""),
-        cancellationReason: String(row.cancellationReason || ""),
       }));
       labOrdersReady = true;
     } catch {
