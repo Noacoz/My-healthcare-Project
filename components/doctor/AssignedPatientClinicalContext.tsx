@@ -321,8 +321,12 @@ export function AssignedPatientClinicalContext({
                   )}
                 </section>
 
-                <section clas<h4 className="text-sm font-semibold">Medication history</h4>
-                    <p className="mt-1 text-xs text-dark-600">Recent prescriptions across care visits, including active and reconciled medicines. Confirm what the patient is actually taking.</p>
+                <section className="space-y-3">
+                  <div>
+                    <h4 className="text-sm font-semibold">Medication history</h4>
+                    <p className="mt-1 text-xs text-dark-600">
+                      Recent prescriptions across care visits, including active and reconciled medicines. Confirm what the patient is actually taking.
+                    </p>
                   </div>
                   {patient.recentPrescriptions.length === 0 ? (
                     <p className="rounded-lg border border-dashed border-dark-500 p-3 text-sm text-dark-700">
@@ -366,8 +370,6 @@ export function AssignedPatientClinicalContext({
                     ))
                   )}
                 </section>
-              </div>
-
               </div>
 
               <section className="space-y-3">
