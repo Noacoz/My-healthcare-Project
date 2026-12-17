@@ -3,12 +3,12 @@ import { redirect } from "next/navigation";
 
 import { DashboardAnalytics } from "@/components/dashboard/DashboardAnalytics";
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
-import { DoctorLabReviewPanel } from "@/components/doctor/DoctorLabReviewPanel";
 import { WorldTimeZonePanel } from "@/components/dashboard/WorldTimeZonePanel";
 import { AssignedPatientClinicalContext } from "@/components/doctor/AssignedPatientClinicalContext";
 import { DoctorAppointmentControls } from "@/components/doctor/DoctorAppointmentControls";
 import { DoctorAvailabilityManager } from "@/components/doctor/DoctorAvailabilityManager";
 import { DoctorEncounterForms } from "@/components/doctor/DoctorEncounterForms";
+import { DoctorLabReviewPanel } from "@/components/doctor/DoctorLabReviewPanel";
 import { DoctorOutcomeControls } from "@/components/doctor/DoctorOutcomeControls";
 import { DoctorWorkloadPanel } from "@/components/doctor/DoctorWorkloadPanel";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
