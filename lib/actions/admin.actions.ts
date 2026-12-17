@@ -11,7 +11,7 @@ import {
   tablesDB,
   users,
 } from "@/lib/appwrite.config";
-import { isCrossRoleAccount, requireAdmin } from "@/lib/auth";
+import { isCrossRoleAccount, requireAdmin, requireAdminPermission } from "@/lib/auth";
 import { createCarePulseAuditEvent } from "@/lib/server/operations";
 import { parseStringify } from "@/lib/utils";
 
@@ -35,7 +35,7 @@ function requireDoctorTable() {
 }
 
 export async function getAdminPatientDirectory() {
-  await requireAdmin();
+  await requireAdminPermission("patients:read");
 
   if (!DATABASE_ID || !PATIENT_COLLECTION_ID) {
     throw new Error("Patient storage is not configured.");
@@ -98,7 +98,7 @@ export async function getAdminPatientDirectory() {
 }
 
 export async function getAdminDoctorDirectory() {
-  await requireAdmin();
+  await requireAdminPermission("doctors:read");
 
   let tableConfig: { databaseId: string; tableId: string };
 
