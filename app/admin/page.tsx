@@ -28,7 +28,7 @@ const AdminPage = async () => {
   const emptyAnalytics = { ready: false as const, rows: [], total: 0, truncated: false };
   const [appointments, doctorDirectory, notifications, serviceCatalog, schedulingRules, appointmentAnalytics, patientAnalytics] = await Promise.all([
     permissions.has("appointments:read") ? getRecentAppointmentList() : Promise.resolve(emptyAppointments),
-    permissions.has("doctors:read") ? getActiveDoctorDirectory() : Promise.resolve({ ready: true, registryAvailable: true, doctors: [], total: 0 }),
+    permissions.has("doctors:read") ? getActiveDoctorDirectory() : Promise.resolve({ ready: true, registryAvailable: true, usingLegacyDirectory: false, doctors: [], reason: undefined }),
     getMyNotifications(),
     permissions.has("departments:read") ? getAdminServiceCatalog().catch(() => null) : Promise.resolve(null),
     getClinicSchedulingRules(),
@@ -40,7 +40,8 @@ const AdminPage = async () => {
   const statusChart = statusDataByRange[6];
   const appointmentTrend = monthlyRecordChartData(analyticsRows, "schedule", 24);
   const patientTrend = monthlyRecordChartData(patientAnalytics.rows as Array<{ $createdAt: string }>, "$createdAt", 24);
-  const departmentServiceChart = serviceCatalog ? departmentServiceChartData(serviceCatalog.departments as Array<{ $id: string; name: string; isActive?: boolean }>, serviceCatalog.services as Array<{ departmentId: string; isActive?: boolean }>) : [];
+  const recentAppointmentRows = appointments.documents as unknown as Appointment[];
+  const departmentServiceChart = serviceCatalog ? departmentServiceChartData(serviceCatalog.departments as unknown as Array<{ $id: string; name: string; isActive?: boolean }>, serviceCatalog.services as unknown as Array<{ departmentId: string; isActive?: boolean }>) : [];
 
   return (
     <div className="mx-auto flex max-w-7xl flex-col space-y-14">
@@ -143,7 +144,7 @@ const AdminPage = async () => {
           </a>}
           {permissions.has("doctors:read") && <a href="/admin/doctors" className="rounded-2xl border border-dark-400 bg-dark-200 p-5 transition hover:border-green-700">
             <p className="text-xs font-semibold uppercase tracking-wide text-green-300">Clinical workforce</p>
-            <h2 className="mt-2 font-semibold">{doctorDirectory.total ?? doctorDirectory.doctors.length} doctor profiles</h2>
+            <h2 className="mt-2 font-semibold">{doctorDirectory.doctors.length} doctor profiles</h2>
             <p className="mt-1 text-sm text-dark-700">Manage verified clinician profiles and availability.</p>
           </a>}
           {permissions.has("reports:read") && <a href="/admin/reports" className="rounded-2xl border border-dark-400 bg-dark-200 p-5 transition hover:border-green-700">
@@ -167,7 +168,7 @@ const AdminPage = async () => {
         /> : permissions.has("appointments:read") ? (
           <section className="overflow-hidden rounded-2xl border border-dark-400 bg-dark-200">
             <div className="border-b border-dark-400 p-5"><h2 className="font-semibold">Recent appointments</h2><p className="mt-1 text-xs text-dark-600">Read-only view for your assigned role.</p></div>
-            {appointments.documents.length === 0 ? <p className="p-5 text-sm text-dark-700">No recent appointments are available.</p> : <div className="divide-y divide-dark-400">{appointments.documents.map((item: Appointment) => <article key={item.$id} className="flex flex-wrap justify-between gap-2 p-4 text-sm"><div><p className="font-semibold">{item.primaryPhysician || "Doctor unassigned"}</p><p className="mt-1 text-xs text-dark-600">{new Date(String(item.schedule)).toLocaleString()} · {String(item.status).replaceAll("_", " ")}</p></div><p className="text-xs text-dark-700">{item.reason}</p></article>)}</div>}
+            {appointments.documents.length === 0 ? <p className="p-5 text-sm text-dark-700">No recent appointments are available.</p> : <div className="divide-y divide-dark-400">{recentAppointmentRows.map((item) => <article key={item.$id} className="flex flex-wrap justify-between gap-2 p-4 text-sm"><div><p className="font-semibold">{item.primaryPhysician || "Doctor unassigned"}</p><p className="mt-1 text-xs text-dark-600">{new Date(String(item.schedule)).toLocaleString()} · {String(item.status).replaceAll("_", " ")}</p></div><p className="text-xs text-dark-700">{item.reason}</p></article>)}</div>}
           </section>
         ) : null}
       </main>
