@@ -7,7 +7,7 @@ import { getRecentAppointmentList } from "@/lib/actions/appointment.actions";
 import { getAdminAuditTrail } from "@/lib/actions/audit.actions";
 import { getAdminServiceCatalog } from "@/lib/actions/catalog.actions";
 import { requireAdminPermission } from "@/lib/auth";
-import { appointmentStatusDataByRange, monthlyRecordChartData } from "@/lib/dashboard-analytics";
+import { appointmentStatusDataByRange, departmentServiceChartData, monthlyRecordChartData } from "@/lib/dashboard-analytics";
 import { getCarePulseRolePermissions } from "@/lib/iam";
 
 export const dynamic = "force-dynamic";
@@ -46,6 +46,7 @@ export default async function AdminReportsPage() {
   const statusChart = statusDataByRange[6];
   const appointmentTrend = monthlyRecordChartData(analyticsRows, "schedule", 24);
   const patientTrend = monthlyRecordChartData(patientAnalytics.rows as Array<{ $createdAt: string }>, "$createdAt", 24);
+  const departmentServiceChart = catalog ? departmentServiceChartData(catalog.departments as Array<{ $id: string; name: string; isActive?: boolean }>, catalog.services as Array<{ departmentId: string; isActive?: boolean }>) : [];
 
   const upcomingInSample = rows.filter((row) => {
     return new Date(String(row.schedule)).getTime() > Date.now() &&
@@ -110,6 +111,10 @@ export default async function AdminReportsPage() {
           secondaryTrendTitle="Patient registrations by month"
           secondaryTrendData={patientTrend}
           secondaryTrendNote={patientAnalytics.truncated ? "Patient registration history is limited to the first 5,000 matching records in the 24-month window." : "Patient registration history uses all matching records in the 24-month window."}
+          tertiaryTrendTitle={catalog ? "Active services by department" : undefined}
+          tertiaryTrendData={departmentServiceChart}
+          tertiaryTrendNote={catalog ? "Current active services grouped by active department; this catalogue snapshot is not date-filtered." : undefined}
+          tertiaryTrendFixed
           statusNote={!permissions.has("appointments:read") ? "Appointment status data is not included in your role." : appointmentAnalytics.truncated ? "Status distribution is limited to the first 5,000 matching records in the selected date range." : "Status distribution uses all matching records in the selected date range."}
           trendNote={permissions.has("appointments:read") ? "Trend is calculated from the latest 100 appointment records returned by the current dashboard query; it is not a full historical series." : "Appointment trend data is not included in your role."}
         />
