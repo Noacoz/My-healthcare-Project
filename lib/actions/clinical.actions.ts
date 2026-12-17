@@ -1065,15 +1065,23 @@ export async function createLabOrder(input: unknown) {
       },
     });
 
-    await createCarePulseAuditEvent({
-      actorUserId: context.doctor.userId,
-      actorRole: "doctor",
-      action: "lab.order_created",
-      resourceType: "lab_order",
-      resourceId: String(row.$id),
-      patientId: String(context.patient.$id),
-      summary: "Doctor ordered a laboratory test for an assigned encounter.",
-    });
+    const auditResult = await Promise.allSettled([
+      createCarePulseAuditEvent({
+        actorUserId: context.doctor.userId,
+        actorRole: "doctor",
+        action: "lab.order_created",
+        resourceType: "lab_order",
+        resourceId: String(row.$id),
+        patientId: String(context.patient.$id),
+        summary: "Doctor ordered a laboratory test for an assigned encounter.",
+      }),
+    ]);
+    const auditWarning = auditResult.some((result) => result.status === "rejected");
+    if (auditWarning) {
+      console.error("Laboratory order saved but audit event failed:", {
+        labOrderId: String(row.$id),
+      });
+    }
 
     revalidatePath("/doctor");
     revalidatePath("/admin/laboratory");
@@ -1083,7 +1091,12 @@ export async function createLabOrder(input: unknown) {
 
     return {
       success: true as const,
-      message: "Laboratory order created and added to the clinic work queue.",
+      message: auditWarning
+        ? "Laboratory order created, but its audit event requires administrator review."
+        : "Laboratory order created and added to the clinic work queue.",
+      warning: auditWarning
+        ? "The order was saved, but its audit event could not be recorded."
+        : undefined,
       labOrder: parseStringify(row),
     };
   } catch (error: unknown) {
@@ -1282,29 +1295,35 @@ export async function updateLabOrderProgress(input: unknown) {
     });
     transactionOpen = false;
 
-    await createCarePulseAuditEvent({
-      actorUserId: admin.$id,
-      actorRole: "admin",
-      action: transition.status === "result_ready"
-        ? "lab.result_entered"
-        : transition.status === "cancelled"
-          ? "lab.order_cancelled"
-          : "lab.order_progress_updated",
-      resourceType: "lab_order",
-      resourceId: String(updated.$id),
-      patientId: String(order.patientId),
-      summary: transition.status === "result_ready"
-        ? "Authorized clinic staff entered a laboratory result pending clinician review."
-        : transition.status === "cancelled"
-          ? "Authorized clinic staff cancelled a laboratory order before processing."
-          : "Authorized clinic staff updated laboratory order progress.",
-    });
+    const auditResult = await Promise.allSettled([
+      createCarePulseAuditEvent({
+        actorUserId: admin.$id,
+        actorRole: "admin",
+        action: transition.status === "result_ready"
+          ? "lab.result_entered"
+          : transition.status === "cancelled"
+            ? "lab.order_cancelled"
+            : "lab.order_progress_updated",
+        resourceType: "lab_order",
+        resourceId: String(updated.$id),
+        patientId: String(order.patientId),
+        summary: transition.status === "result_ready"
+          ? "Authorized clinic staff entered a laboratory result pending clinician review."
+          : transition.status === "cancelled"
+            ? "Authorized clinic staff cancelled a laboratory order before processing."
+            : "Authorized clinic staff updated laboratory order progress.",
+      }),
+    ]);
+    const auditWarning = auditResult.some((result) => result.status === "rejected");
+    if (auditWarning) {
+      console.error("Laboratory order updated but audit event failed:", {
+        labOrderId: String(updated.$id),
+        status: transition.status,
+      });
+    }
 
     revalidatePath("/admin/laboratory");
     revalidatePath("/doctor");
-    revalidatePath(
-      "/patients/" + String(order.patientId) + "/dashboard"
-    );
 
     return {
       success: true as const,
@@ -1316,6 +1335,9 @@ export async function updateLabOrderProgress(input: unknown) {
           : transition.status === "collected"
             ? "Sample collection recorded."
             : "Laboratory order moved to processing.",
+      warning: auditWarning
+        ? "The status was saved, but its audit event could not be recorded. Administrator review is required."
+        : undefined,
     };
   } catch (error: unknown) {
     const code = getErrorCode(error);
@@ -1434,15 +1456,24 @@ export async function reviewLabOrderResult(labOrderId: string) {
     });
     transactionOpen = false;
 
-    await createCarePulseAuditEvent({
-      actorUserId: doctor.userId,
-      actorRole: "doctor",
-      action: "lab.result_reviewed",
-      resourceType: "lab_order",
-      resourceId: labOrderId,
-      patientId: String(patient.$id),
-      summary: "The ordering doctor reviewed a laboratory result for the patient.",
-    });
+    const auditResult = await Promise.allSettled([
+      createCarePulseAuditEvent({
+        actorUserId: doctor.userId,
+        actorRole: "doctor",
+        action: "lab.result_reviewed",
+        resourceType: "lab_order",
+        resourceId: labOrderId,
+        patientId: String(patient.$id),
+        summary: "The ordering doctor reviewed a laboratory result for the patient.",
+      }),
+    ]);
+    const auditWarning = auditResult.some((result) => result.status === "rejected");
+    if (auditWarning) {
+      console.error("Laboratory result released but audit event failed:", {
+        labOrderId,
+        patientId: String(patient.$id),
+      });
+    }
 
     revalidatePath("/doctor");
     revalidatePath(
@@ -1452,7 +1483,12 @@ export async function reviewLabOrderResult(labOrderId: string) {
 
     return {
       success: true as const,
-      message: "Laboratory result reviewed. It is now available in the patient's portal.",
+      message: auditWarning
+        ? "Laboratory result reviewed and released, but its audit event requires administrator review."
+        : "Laboratory result reviewed. It is now available in the patient's portal.",
+      warning: auditWarning
+        ? "The review was saved, but its audit event could not be recorded."
+        : undefined,
       labOrder: parseStringify(updated),
     };
   } catch (error: unknown) {
