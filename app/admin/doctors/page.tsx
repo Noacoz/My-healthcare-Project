@@ -3,7 +3,7 @@ import { AdminDoctorForm } from "@/components/admin/AdminDoctorForm";
 import { DoctorStatusButton } from "@/components/admin/DoctorStatusButton";
 import { PasskeyModal } from "@/components/PasskeyModal";
 import { getAdminDoctorDirectory } from "@/lib/actions/admin.actions";
-import { requireAdmin } from "@/lib/auth";
+import { requireAdminPermission } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +20,7 @@ type AdminDoctorRow = {
 
 export default async function AdminDoctorsPage() {
   try {
-    await requireAdmin();
+    await requireAdminPermission("doctors:read");
   } catch {
     return <PasskeyModal />;
   }
