@@ -43,7 +43,7 @@ export async function requirePatient() {
 
   if (
     !isCrossRoleAccount(user) &&
-    (user.labels.includes("admin") || user.labels.includes("doctor"))
+    (user.labels.includes("admin") || user.labels.includes("doctor") || hasCarePulsePermission(user.labels, "dashboard:admin:read"))
   ) {
     throw new Error("FORBIDDEN");
   }
@@ -56,7 +56,7 @@ export async function requireDoctor() {
 
   if (
     !isCrossRoleAccount(user) &&
-    (!user.labels.includes("doctor") || user.labels.includes("admin"))
+    (!user.labels.includes("doctor") || user.labels.includes("admin") || hasCarePulsePermission(user.labels, "dashboard:admin:read"))
   ) {
     throw new Error("FORBIDDEN");
   }
