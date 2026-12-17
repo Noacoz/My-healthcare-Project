@@ -9,7 +9,7 @@
 - [ ] Verify `notifications.resourceType` contains `lab_order`.
 - [ ] Run `npm run appwrite:provision-operations` with the same short-lived migration key.
 - [ ] Verify the operations tables, columns and indexes; seed the comprehensive healthcare department catalogue.
-- [ ] Verify the department table's `slug_unique` index and that all seeded rows are active.
+- [ ] Verify the department table's `slug_unique` index and that all 114 curated department rows are active.
 - [ ] Re-read schema metadata only. Do not inspect patient clinical rows as part of migration verification.
 
 Required migration-key scopes:
@@ -72,7 +72,7 @@ Do not test with real patient accounts or expose patient data. Role assignment U
 
 - [ ] Verify dashboard chart totals against Appwrite counts and confirm the 100-row trend sample is clearly labelled as a sample, not a full historical aggregate.
 - [ ] Test zero-data, one-record, large-value, invalid-value and unknown-status chart states.
-- [ ] Verify the browser exposes its IANA timezone list and that the clinic selector and world clocks work across regions.
+- [ ] Verify the bundled 418-zone IANA catalogue, clinic selector and world clocks work across regions.
 - [ ] Verify DST transitions and confirm appointment timestamps remain stored in UTC.
 - [ ] Verify the department catalogue displays all seeded departments and that patient booking only offers services that are actually configured and active.
 
