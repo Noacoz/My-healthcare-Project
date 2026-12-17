@@ -789,6 +789,10 @@ const operationsMigration = await readFile(
   new URL("../scripts/provision-operations-suite.mjs", import.meta.url),
   "utf8",
 );
+const clinicalMigration = await readFile(
+  new URL("../scripts/provision-clinical-workflows.mjs", import.meta.url),
+  "utf8",
+);
 const notificationContracts = await readFile(
   new URL("../lib/server/operations.ts", import.meta.url),
   "utf8",
@@ -807,10 +811,18 @@ for (const notificationType of [
     notificationContracts.includes('| "' + notificationType + '"'),
     "TypeScript notification contract must include " + notificationType,
   );
+  assert.ok(
+    clinicalMigration.includes('"' + notificationType + '"'),
+    "Clinical workflow migration must provision notification type " + notificationType,
+  );
 }
 assert.ok(
   operationsMigration.includes('ensureEnumElements(notifications, "resourceType", ["lab_order"])'),
-  "Appwrite migration must add the lab_order notification resource type to existing installations",
+  "Operations migration must add the lab_order notification resource type to existing installations",
+);
+assert.ok(
+  clinicalMigration.includes('ensureEnumElements(tableIds.notifications, "resourceType", ["lab_order"])'),
+  "Clinical workflow migration must add the lab_order notification resource type to existing installations",
 );
 assert.ok(
   notificationContracts.includes('| "lab_order";'),
