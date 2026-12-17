@@ -4,6 +4,7 @@ import { DoctorStatusButton } from "@/components/admin/DoctorStatusButton";
 import { PasskeyModal } from "@/components/PasskeyModal";
 import { getAdminDoctorDirectory } from "@/lib/actions/admin.actions";
 import { requireAdminPermission } from "@/lib/auth";
+import { getCarePulseRolePermissions } from "@/lib/iam";
 
 export const dynamic = "force-dynamic";
 
@@ -19,11 +20,9 @@ type AdminDoctorRow = {
 };
 
 export default async function AdminDoctorsPage() {
-  try {
-    await requireAdminPermission("doctors:read");
-  } catch {
-    return <PasskeyModal />;
-  }
+  const account = await requireAdminPermission("doctors:read").catch(() => null);
+  if (!account) return <PasskeyModal />;
+  const canManageDoctors = getCarePulseRolePermissions(account.labels).has("doctors:manage");
 
   const result = await getAdminDoctorDirectory();
   const doctors = result.doctors as AdminDoctorRow[];
@@ -49,7 +48,8 @@ export default async function AdminDoctorsPage() {
           </section>
         )}
 
-        {result.ready && <AdminDoctorForm />}
+        {result.ready && canManageDoctors && <AdminDoctorForm />}
+        {result.ready && !canManageDoctors && <p className="rounded-xl border border-dark-400 bg-dark-200 p-4 text-sm text-dark-700">Read-only directory access. Doctor account linking and activation require the doctors:manage permission.</p>}
 
         {result.ready && (
           <section className="overflow-hidden rounded-2xl border border-dark-400 bg-dark-200">
@@ -84,7 +84,7 @@ export default async function AdminDoctorsPage() {
                         {doctor.isActive ? "Active" : "Inactive"}
                       </span>
                     </div>
-                    <DoctorStatusButton doctorId={doctor.$id} isActive={doctor.isActive} />
+                    {canManageDoctors && <DoctorStatusButton doctorId={doctor.$id} isActive={doctor.isActive} />}
                   </article>
                 ))}
               </div>
