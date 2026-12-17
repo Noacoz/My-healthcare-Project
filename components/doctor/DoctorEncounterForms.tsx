@@ -6,6 +6,7 @@ import { useState } from "react";
 import { MedicalRecordUploadForm } from "@/components/MedicalRecordUploadForm";
 import {
   createClinicalNote,
+  createLabOrder,
   createPrescription,
   recordPatientVitalSigns,
 } from "@/lib/actions/clinical.actions";
@@ -22,6 +23,8 @@ export function DoctorEncounterForms({
   const [prescriptionMessage, setPrescriptionMessage] = useState("");
   const [vitalPending, setVitalPending] = useState(false);
   const [vitalMessage, setVitalMessage] = useState("");
+  const [labPending, setLabPending] = useState(false);
+  const [labMessage, setLabMessage] = useState("");
   const [error, setError] = useState("");
 
   const submitNote = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -102,6 +105,40 @@ export function DoctorEncounterForms({
       setError("Vital signs could not be saved. Please try again.");
     } finally {
       setVitalPending(false);
+    }
+  };
+
+  const submitLabOrder = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setLabPending(true);
+    setError("");
+    setLabMessage("");
+    const formElement = event.currentTarget;
+
+    try {
+      const form = new FormData(formElement);
+      const result = await createLabOrder({
+        appointmentId,
+        testName: String(form.get("testName") || ""),
+        testCode: String(form.get("testCode") || ""),
+        priority: String(form.get("priority") || "routine"),
+        clinicalQuestion: String(form.get("clinicalQuestion") || ""),
+        instructions: String(form.get("instructions") || ""),
+      });
+
+      if (!result.success) {
+        setError(result.error);
+        return;
+      }
+
+      setLabMessage(result.message);
+      if (result.warning) setError(result.warning);
+      formElement.reset();
+      router.refresh();
+    } catch {
+      setError("The laboratory order could not be created. Please try again.");
+    } finally {
+      setLabPending(false);
     }
   };
 
@@ -335,6 +372,83 @@ export function DoctorEncounterForms({
             className="rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
           >
             {vitalPending ? "Saving..." : "Save observations"}
+          </button>
+        </form>
+      </details>
+
+      <details className="rounded-xl border border-dark-500 bg-dark-400 p-4">
+        <summary className="cursor-pointer font-semibold">
+          Order a laboratory test
+        </summary>
+        <form onSubmit={submitLabOrder} className="mt-4 space-y-3">
+          <p className="text-xs leading-5 text-dark-600">
+            Orders are linked to this patient and encounter. Only the ordering doctor can review the resulting report. Patient visibility is held until that review is recorded.
+          </p>
+
+          <label className="block space-y-2 text-sm text-dark-700">
+            <span>Test or investigation name</span>
+            <input
+              name="testName"
+              required
+              minLength={2}
+              maxLength={160}
+              className="shad-input w-full rounded-lg border p-3"
+              placeholder="e.g. Full blood count"
+            />
+          </label>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="block space-y-2 text-sm text-dark-700">
+              <span>Laboratory test code (optional)</span>
+              <input
+                name="testCode"
+                maxLength={64}
+                className="shad-input w-full rounded-lg border p-3"
+                placeholder="Clinic/laboratory code"
+              />
+            </label>
+            <label className="block space-y-2 text-sm text-dark-700">
+              <span>Priority</span>
+              <select
+                name="priority"
+                defaultValue="routine"
+                className="shad-input w-full rounded-lg border p-3"
+              >
+                <option value="routine">Routine</option>
+                <option value="urgent">Urgent</option>
+              </select>
+            </label>
+          </div>
+
+          <label className="block space-y-2 text-sm text-dark-700">
+            <span>Clinical question (optional)</span>
+            <textarea
+              name="clinicalQuestion"
+              maxLength={2000}
+              rows={3}
+              className="shad-textArea w-full rounded-lg border p-3"
+              placeholder="What should the investigation help the care team assess?"
+            />
+          </label>
+
+          <label className="block space-y-2 text-sm text-dark-700">
+            <span>Collection or preparation instructions (optional)</span>
+            <textarea
+              name="instructions"
+              maxLength={2000}
+              rows={2}
+              className="shad-textArea w-full rounded-lg border p-3"
+              placeholder="Only enter instructions confirmed by the clinic."
+            />
+          </label>
+
+          {labMessage && <p role="status" className="text-sm text-green-400">{labMessage}</p>}
+          <button
+            type="submit"
+            disabled={labPending}
+            className="rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+          >
+            {labPending ? "Creating order..." : "Create laboratory order"}
           </button>
         </form>
       </details>
