@@ -7,6 +7,7 @@ import { NotificationCenter } from "@/components/notifications/NotificationCente
 import { PatientAppointmentNegotiation } from "@/components/patient/PatientAppointmentNegotiation";
 import { PatientAppointmentControls } from "@/components/PatientAppointmentControls";
 import { PatientProfileEditor } from "@/components/PatientProfileEditor";
+import { PatientClinicalHistoryEditor } from "@/components/PatientClinicalHistoryEditor";
 import { StatusBadge } from "@/components/StatusBadge";
 import { getPatientClinicalData } from "@/lib/actions/clinical.actions";
 import { getAvailableDoctors } from "@/lib/actions/doctor-directory.actions";
@@ -264,13 +265,22 @@ export default async function PatientDashboard({
               doctorDirectoryReady={doctorDirectory.ready}
             />
 
+            <PatientClinicalHistoryEditor
+              history={data.patient as unknown as {
+                allergies: string;
+                currentMedication: string;
+                pastMedicalHistory: string;
+                familyMedicalHistory: string;
+              }}
+            />
+
             <section className="rounded-2xl border border-dark-400 bg-dark-200 p-5 md:p-6">
               <h2 className="text-lg font-semibold">Need help?</h2>
               <p className="mt-2 text-sm leading-6 text-dark-700">
                 Contact your care team for questions about your appointments or registration details.
               </p>
               <p className="mt-4 text-xs leading-5 text-dark-600">
-                Medical records, prescriptions and secure messaging will appear here once the corresponding protected Appwrite tables are installed.
+                Contact your care team for questions about appointment changes, registration details or information in your health record.
               </p>
             </section>
           </aside>
