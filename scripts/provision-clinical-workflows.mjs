@@ -135,6 +135,41 @@ async function ensureColumn(tableId, key, expectedType, create) {
   throw new Error("Timed out waiting for column: " + tableId + "." + key);
 }
 
+async function ensureEnumElements(tableId, key, additions) {
+  const column = await getColumn(tableId, key);
+
+  if (!matchesColumnType(column, "enum") || column.status !== "available") {
+    throw new Error("Expected an available enum at " + tableId + "." + key);
+  }
+
+  const current = Array.isArray(column.elements) ? column.elements : [];
+  const missing = additions.filter((element) => !current.includes(element));
+
+  if (missing.length === 0) return;
+
+  const updatedElements = [...current, ...missing];
+  await tablesDB.updateEnumColumn({
+    databaseId,
+    tableId,
+    key,
+    elements: updatedElements,
+  });
+
+  for (let attempt = 0; attempt < 90; attempt += 1) {
+    await delay(1000);
+    const updated = await getColumn(tableId, key);
+
+    if (
+      updated.status === "available" &&
+      updatedElements.every((element) => updated.elements?.includes(element))
+    ) {
+      return;
+    }
+  }
+
+  throw new Error("Timed out waiting for enum update at " + tableId + "." + key);
+}
+
 async function ensureIndex(tableId, key, type, columns) {
   try {
     await tablesDB.getIndex({
@@ -718,9 +753,14 @@ async function ensureOperationsColumns() {
         "appointment_cancelled",
         "appointment_completed",
         "appointment_no_show",
+        "appointment_reminder",
         "consultation_signed",
         "prescription_issued",
         "medical_record_uploaded",
+        "lab_order_created",
+        "lab_result_ready",
+        "lab_order_cancelled",
+        "lab_result_available",
       ],
       required: true,
     })
@@ -738,7 +778,7 @@ async function ensureOperationsColumns() {
   await ensureColumn(n, "resourceType", "enum", () =>
     tablesDB.createEnumColumn({
       databaseId, tableId: n, key: "resourceType",
-      elements: ["appointment", "consultation", "prescription", "medical_record"],
+      elements: ["appointment", "consultation", "prescription", "medical_record", "lab_order"],
       required: true,
     })
   );
@@ -941,6 +981,14 @@ async function main() {
   await ensureVitalSignsColumns();
   await ensureLabOrderColumns();
   await ensureOperationsColumns();
+  await ensureEnumElements(tableIds.notifications, "type", [
+    "appointment_reminder",
+    "lab_order_created",
+    "lab_result_ready",
+    "lab_order_cancelled",
+    "lab_result_available",
+  ]);
+  await ensureEnumElements(tableIds.notifications, "resourceType", ["lab_order"]);
   await ensureAppointmentDuration();
 
   await ensureIndex(tableIds.consultations, "doctorId_patientId_idx", "key", [
