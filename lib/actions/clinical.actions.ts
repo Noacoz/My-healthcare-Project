@@ -19,6 +19,7 @@ import {
 } from "@/lib/appwrite.config";
 import { requireAdmin, requireDoctor, requirePatient } from "@/lib/auth";
 import { canDoctorAccessMedicalRecord } from "@/lib/clinical-record-access";
+import { validateVitalMeasurementCombination } from "@/lib/vital-signs";
 import {
   createCarePulseAuditEvent,
   createCarePulseNotification,
@@ -48,6 +49,29 @@ const prescriptionSchema = z.object({
   instructions: z.string().trim().max(5000).optional(),
 }).strict();
 
+const vitalSignsSchema = z.object({
+  appointmentId: z.string().trim().min(1).max(36),
+  systolicMmHg: z.number().int().min(40).max(300).optional(),
+  diastolicMmHg: z.number().int().min(20).max(200).optional(),
+  heartRateBpm: z.number().int().min(20).max(250).optional(),
+  respiratoryRatePerMinute: z.number().int().min(4).max(80).optional(),
+  oxygenSaturationPercent: z.number().int().min(0).max(100).optional(),
+  temperatureTenthsC: z.number().int().min(200).max(500).optional(),
+  weightGrams: z.number().int().min(100).max(500000).optional(),
+  heightMillimetres: z.number().int().min(100).max(2500).optional(),
+  notes: z.string().trim().max(2000).optional(),
+}).strict().superRefine((values, context) => {
+  const validation = validateVitalMeasurementCombination(values);
+
+  if (!validation.valid) {
+    context.addIssue({
+      code: "custom",
+      path: ["systolicMmHg"],
+      message: validation.reason,
+    });
+  }
+});
+
 const recordMetadataSchema = z.object({
   title: z.string().trim().min(2).max(150),
   description: z.string().trim().max(2000).optional(),
@@ -61,6 +85,8 @@ const recordMetadataSchema = z.object({
   appointmentId: z.string().trim().max(36).optional(),
   shareWithPrimaryDoctor: z.boolean().optional(),
 }).strict();
+
+const VITALS_TABLE = "patient_vitals";
 
 type DoctorContext = {
   userId: string;
@@ -685,6 +711,147 @@ export async function createClinicalNote(input: unknown) {
     return {
       success: false as const,
       error: "The clinical note could not be saved.",
+    };
+  }
+}
+
+export async function recordPatientVitalSigns(input: unknown) {
+  try {
+    const parsed = vitalSignsSchema.safeParse(input);
+
+    if (!parsed.success) {
+      return {
+        success: false as const,
+        error: "Check the vital sign values. Enter both blood pressure values together and at least one measurement.",
+      };
+    }
+
+    const values = parsed.data;
+    const context = await getAppointmentContextForDoctor(values.appointmentId);
+
+    try {
+      const table = await tablesDB.getTable({
+        databaseId: DATABASE_ID!,
+        tableId: VITALS_TABLE,
+      });
+      const permissions = table.$permissions || table.permissions || [];
+
+      if (table.rowSecurity !== true ||
+          (Array.isArray(permissions) && permissions.length > 0)) {
+        throw new Error("VITALS_SCHEMA_NOT_READY");
+      }
+
+      const requiredColumns = [
+        ["patientId", "varchar"],
+        ["doctorId", "varchar"],
+        ["recordedByUserId", "varchar"],
+        ["appointmentId", "varchar"],
+        ["recordedAt", "datetime"],
+        ["systolicMmHg", "integer"],
+        ["diastolicMmHg", "integer"],
+        ["heartRateBpm", "integer"],
+        ["respiratoryRatePerMinute", "integer"],
+        ["oxygenSaturationPercent", "integer"],
+        ["temperatureTenthsC", "integer"],
+        ["weightGrams", "integer"],
+        ["heightMillimetres", "integer"],
+        ["notes", "text"],
+      ] as const;
+
+      const columns = await Promise.all(requiredColumns.map(([key]) =>
+        tablesDB.getColumn({
+          databaseId: DATABASE_ID!,
+          tableId: VITALS_TABLE,
+          key,
+        })
+      ));
+
+      if (columns.some((column, index) =>
+        column.type !== requiredColumns[index][1] || column.status !== "available"
+      )) {
+        throw new Error("VITALS_SCHEMA_NOT_READY");
+      }
+    } catch {
+      throw new Error("VITALS_SCHEMA_NOT_READY");
+    }
+
+    const { appointmentId, ...measurements } = values;
+    const data = Object.fromEntries(
+      Object.entries(measurements).filter(([, value]) => value !== undefined)
+    );
+
+    const row = await tablesDB.createRow({
+      databaseId: DATABASE_ID!,
+      tableId: VITALS_TABLE,
+      rowId: ID.unique(),
+      data: {
+        patientId: String(context.patient.$id),
+        doctorId: context.doctor.doctorId,
+        recordedByUserId: context.doctor.userId,
+        appointmentId: String(context.appointment.$id),
+        recordedAt: new Date().toISOString(),
+        ...data,
+      },
+    });
+
+    await createCarePulseAuditEvent({
+      actorUserId: context.doctor.userId,
+      actorRole: "doctor",
+      action: "patient.vitals_recorded",
+      resourceType: "patient_vital",
+      resourceId: String(row.$id),
+      patientId: String(context.patient.$id),
+      summary: "Doctor recorded structured patient observations for an assigned encounter.",
+    });
+
+    revalidatePath("/doctor");
+    revalidatePath(
+      "/patients/" + String(context.appointment.userId) + "/dashboard"
+    );
+
+    return {
+      success: true as const,
+      message: "Vital signs saved to the patient's clinical record.",
+      vitalRecord: parseStringify(row),
+    };
+  } catch (error: unknown) {
+    const code = getErrorCode(error);
+
+    if (error instanceof Error && error.message === "VITALS_SCHEMA_NOT_READY") {
+      return {
+        success: false as const,
+        error: "Structured vital signs are not provisioned yet. Ask the clinic administrator to complete the reviewed clinical workflow migration.",
+      };
+    }
+
+    if (
+      error instanceof Error &&
+      [
+        "UNAUTHORIZED",
+        "FORBIDDEN",
+        "DOCTOR_PROFILE_INACTIVE",
+        "APPOINTMENT_NOT_ASSIGNED",
+        "APPOINTMENT_NOT_CLINICAL",
+        "APPOINTMENT_NOT_STARTED",
+        "PATIENT_PROFILE_MISSING",
+      ].includes(error.message)
+    ) {
+      return {
+        success: false as const,
+        error: "Vital signs can only be recorded by the active doctor assigned to a started appointment.",
+      };
+    }
+
+    console.error("Patient vital signs recording failed:", {
+      code,
+      type: error && typeof error === "object"
+        ? (error as { type?: string }).type
+        : undefined,
+    });
+
+    return {
+      success: false as const,
+      error: "Vital signs could not be saved. Please try again.",
     };
   }
 }
