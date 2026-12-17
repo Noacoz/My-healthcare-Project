@@ -2496,6 +2496,7 @@ function verifyFileSignature(bytes: Uint8Array, mimeType: string) {
 
 export async function uploadMedicalRecord(formData: FormData) {
   let uploadedFileId: string | undefined;
+  let medicalRecordId: string | undefined;
   let recordCreationAttempted = false;
 
   try {
@@ -2678,11 +2679,12 @@ export async function uploadMedicalRecord(formData: FormData) {
     // Once row creation is attempted, a transport failure can leave its outcome
     // uncertain. Retain the private storage object rather than risk deleting a
     // file that an Appwrite row may already reference.
+    medicalRecordId = ID.unique();
     recordCreationAttempted = true;
     const row = await tablesDB.createRow({
       databaseId: DATABASE_ID!,
       tableId: MEDICAL_RECORD_COLLECTION_ID!,
-      rowId: ID.unique(),
+      rowId: medicalRecordId,
       data: {
         patientId,
         uploadedByUserId,
@@ -2763,11 +2765,35 @@ export async function uploadMedicalRecord(formData: FormData) {
       record: parseStringify(row),
     };
   } catch (error: unknown) {
-    if (uploadedFileId && BUCKET_ID && !recordCreationAttempted) {
-      await storage.deleteFile({
-        bucketId: BUCKET_ID,
-        fileId: uploadedFileId,
-      }).catch(() => undefined);
+    if (uploadedFileId && BUCKET_ID) {
+      let safeToDelete = !recordCreationAttempted;
+
+      if (recordCreationAttempted && medicalRecordId) {
+        try {
+          await tablesDB.getRow({
+            databaseId: DATABASE_ID!,
+            tableId: MEDICAL_RECORD_COLLECTION_ID!,
+            rowId: medicalRecordId,
+          });
+          // The row exists; never delete a file that may be referenced by it.
+          safeToDelete = false;
+        } catch (verificationError) {
+          // A confirmed missing row makes cleanup safe. Any other read failure
+          // leaves the object in place because the write outcome is uncertain.
+          safeToDelete = getErrorCode(verificationError) === 404;
+        }
+      }
+
+      if (safeToDelete) {
+        await storage.deleteFile({
+          bucketId: BUCKET_ID,
+          fileId: uploadedFileId,
+        }).catch(() => undefined);
+      } else {
+        console.warn("Medical document storage object retained pending row verification.", {
+          recordId: medicalRecordId,
+        });
+      }
     }
 
     const code = getErrorCode(error);
