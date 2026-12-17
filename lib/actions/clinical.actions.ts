@@ -1408,6 +1408,21 @@ export async function updateLabOrderProgress(input: unknown) {
     });
     transactionOpen = false;
 
+    let patientUserId = "";
+    if (transition.status === "cancelled") {
+      try {
+        const patientRow = await tablesDB.getRow({
+          databaseId: DATABASE_ID!,
+          tableId: PATIENT_COLLECTION_ID!,
+          rowId: String(order.patientId),
+        });
+        patientUserId = String(patientRow.userId || "");
+      } catch {
+        // The committed cancellation remains valid; missing notification recipient
+        // is surfaced in the side-effect warning below.
+      }
+    }
+
     const postCommitEffects = await Promise.allSettled([
       createCarePulseAuditEvent({
         actorUserId: admin.$id,
@@ -1441,8 +1456,34 @@ export async function updateLabOrderProgress(input: unknown) {
             resourceId: String(updated.$id),
           })]
         : []),
+      ...(transition.status === "cancelled"
+        ? [
+            createCarePulseNotification({
+              recipientUserId: String(order.orderedByUserId),
+              recipientRole: "doctor",
+              type: "lab_order_cancelled",
+              title: "Laboratory order cancelled",
+              message: "A laboratory order for your patient was cancelled before processing. Review the reason in the encounter.",
+              resourceType: "lab_order",
+              resourceId: String(updated.$id),
+            }),
+            ...(patientUserId
+              ? [createCarePulseNotification({
+                  recipientUserId: patientUserId,
+                  recipientRole: "patient",
+                  type: "lab_order_cancelled",
+                  title: "A laboratory test was cancelled",
+                  message: "A test in your care plan was cancelled. Sign in to CarePulse or contact your clinic if you need clarification.",
+                  resourceType: "lab_order",
+                  resourceId: String(updated.$id),
+                })]
+              : []),
+          ]
+        : []),
     ]);
-    const auditWarning = postCommitEffects.some((result) => result.status === "rejected");
+    const auditWarning =
+      postCommitEffects.some((result) => result.status === "rejected") ||
+      (transition.status === "cancelled" && !patientUserId);
     if (auditWarning) {
       console.error("Laboratory order updated but one or more follow-up events failed:", {
         labOrderId: String(updated.$id),
@@ -1453,6 +1494,9 @@ export async function updateLabOrderProgress(input: unknown) {
 
     revalidatePath("/admin/laboratory");
     revalidatePath("/doctor");
+    if (patientUserId) {
+      revalidatePath("/patients/" + patientUserId + "/dashboard");
+    }
 
     return {
       success: true as const,
@@ -1465,7 +1509,7 @@ export async function updateLabOrderProgress(input: unknown) {
             ? "Sample collection recorded."
             : "Laboratory order moved to processing.",
       warning: auditWarning
-        ? "The status was saved, but its audit event could not be recorded. Administrator review is required."
+        ? "The status was saved, but one or more audit/notification events could not be recorded. Administrator review is required."
         : undefined,
     };
   } catch (error: unknown) {
