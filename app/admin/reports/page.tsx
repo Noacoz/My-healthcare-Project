@@ -46,7 +46,7 @@ export default async function AdminReportsPage() {
   const statusChart = statusDataByRange[6];
   const appointmentTrend = monthlyRecordChartData(analyticsRows, "schedule", 24);
   const patientTrend = monthlyRecordChartData(patientAnalytics.rows as Array<{ $createdAt: string }>, "$createdAt", 24);
-  const departmentServiceChart = catalog ? departmentServiceChartData(catalog.departments as Array<{ $id: string; name: string; isActive?: boolean }>, catalog.services as Array<{ departmentId: string; isActive?: boolean }>) : [];
+  const departmentServiceChart = catalog ? departmentServiceChartData(catalog.departments as unknown as Array<{ $id: string; name: string; isActive?: boolean }>, catalog.services as unknown as Array<{ departmentId: string; isActive?: boolean }>) : [];
 
   const upcomingInSample = rows.filter((row) => {
     return new Date(String(row.schedule)).getTime() > Date.now() &&
