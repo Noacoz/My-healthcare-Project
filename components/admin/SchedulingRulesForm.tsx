@@ -5,6 +5,9 @@ import { useState } from "react";
 
 import { saveClinicSchedulingRules } from "@/lib/actions/scheduling-rules.actions";
 import type { ClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
+import { getSupportedTimeZones } from "@/lib/timezone";
+
+const timeZoneOptions = getSupportedTimeZones();
 
 const numberFields = [
   ["minNoticeMinutes", "Minimum booking notice (minutes)", "Prevent last-minute bookings."],
@@ -53,7 +56,7 @@ export function SchedulingRulesForm({ initialRules, ready, reason }: {
       <section className="space-y-3">
         <h2 className="text-lg font-semibold">Clinic time and booking window</h2>
         <label className="grid gap-2 text-sm text-dark-700">Clinic timezone
-          <input value={rules.timezone} onChange={event => setRules(current => ({ ...current, timezone: event.target.value }))} maxLength={80} required className="shad-input rounded-lg border p-3" placeholder="Africa/Nairobi" />
+          <select value={rules.timezone} onChange={event => setRules(current => ({ ...current, timezone: event.target.value }))} required className="shad-input rounded-lg border p-3">{timeZoneOptions.map((timeZone) => <option key={timeZone} value={timeZone}>{timeZone.replaceAll("_", " ").replaceAll("/", " / ")}</option>)}</select><span className="text-xs text-dark-600">Choose from the IANA time-zone database supported by this runtime ({timeZoneOptions.length} zones, including UTC).</span>
         </label>
         <div className="grid gap-4 sm:grid-cols-2">
           {numberFields.map(([key, label, description]) => <label key={key} className="grid gap-1 text-sm text-dark-700"><span>{label}</span><input type="number" min={key === "maxAdvanceDays" ? 1 : key === "slotIntervalMinutes" ? 5 : key === "waitlistOfferMinutes" ? 15 : 0} max={key === "maxAdvanceDays" ? 730 : key === "slotIntervalMinutes" || key === "bufferMinutes" ? 120 : key === "maxDailyAppointments" ? 100 : key === "cancellationNoticeHours" ? 720 : key === "waitlistOfferMinutes" ? 1440 : 10080} step={1} value={rules[key]} onChange={event => setRules(current => ({ ...current, [key]: Number(event.target.value) }))} className="shad-input rounded-lg border p-3" /><span className="text-xs text-dark-600">{description}</span></label>)}
