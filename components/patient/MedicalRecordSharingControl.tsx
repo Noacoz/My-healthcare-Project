@@ -1,0 +1,113 @@
+"use client";
+
+import { useState } from "react";
+
+import { updateMedicalRecordSharing } from "@/lib/actions/clinical.actions";
+
+type SharingStatus = "private" | "shared" | "revoked";
+
+export function MedicalRecordSharingControl({
+  recordId,
+  sharingStatus,
+  sharedWithDoctorId,
+  primaryDoctorId,
+  primaryDoctorName,
+}: {
+  recordId: string;
+  sharingStatus?: string | null;
+  sharedWithDoctorId?: string | null;
+  primaryDoctorId?: string | null;
+  primaryDoctorName?: string | null;
+}) {
+  const initialStatus: SharingStatus =
+    sharingStatus === "shared" || sharingStatus === "revoked"
+      ? sharingStatus
+      : "private";
+  const [status, setStatus] = useState<SharingStatus>(initialStatus);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+
+  const sharedWithCurrentDoctor =
+    status === "shared" &&
+    Boolean(primaryDoctorId) &&
+    sharedWithDoctorId === primaryDoctorId;
+
+  const updateSharing = async () => {
+    const share = status !== "shared";
+    setBusy(true);
+    setError("");
+    setMessage("");
+
+    try {
+      const result = await updateMedicalRecordSharing(recordId, share);
+
+      if (!result.success) {
+        setError(result.error);
+        return;
+      }
+
+      setStatus(result.sharingStatus as SharingStatus);
+      setMessage(result.message);
+    } catch {
+      setError("Document access could not be changed. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="mt-3 rounded-lg border border-dark-500 bg-dark-300 p-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-xs font-semibold uppercase tracking-wide text-dark-600">
+            Document access
+          </p>
+          <p className="mt-1 text-sm text-white">
+            {status === "shared"
+              ? sharedWithCurrentDoctor
+                ? "Shared with your primary physician."
+                : "Shared with a previously selected physician."
+              : status === "revoked"
+                ? "Previously shared; access has been revoked."
+                : "Private by default. Your primary physician cannot access this file unless you share it."}
+          </p>
+          {status === "shared" && primaryDoctorName && (
+            <p className="mt-1 text-xs text-dark-600">
+              Current primary physician: {primaryDoctorName}
+              {!sharedWithCurrentDoctor && " · Existing access is not transferred when your physician changes."}
+            </p>
+          )}
+          {status === "private" && !primaryDoctorId && (
+            <p className="mt-1 text-xs text-amber-300">
+              Choose an active primary physician in your profile before sharing.
+            </p>
+          )}
+        </div>
+
+        {status === "shared" ? (
+          <button
+            type="button"
+            onClick={updateSharing}
+            disabled={busy}
+            className="shrink-0 rounded-lg border border-red-800 px-3 py-2 text-xs font-semibold text-red-200 hover:border-red-600 disabled:opacity-50"
+          >
+            {busy ? "Updating..." : "Revoke access"}
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={updateSharing}
+            disabled={busy || !primaryDoctorId}
+            className="shrink-0 rounded-lg border border-green-700 px-3 py-2 text-xs font-semibold text-green-300 hover:border-green-500 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {busy ? "Updating..." : "Share with primary physician"}
+          </button>
+        )}
+      </div>
+
+      {error && <p role="alert" className="mt-2 text-xs text-red-400">{error}</p>}
+      {message && <p role="status" className="mt-2 text-xs text-green-400">{message}</p>}
+    </div>
+  );
+}
