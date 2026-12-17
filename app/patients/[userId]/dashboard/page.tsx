@@ -75,6 +75,22 @@ export default async function PatientDashboard({
     heightMillimetres?: number;
     notes?: string;
   }>;
+  const labOrders = (clinicalData.labOrders || []) as Array<{
+    $id: string;
+    testName: string;
+    testCode: string;
+    priority: string;
+    status: string;
+    orderedAt: string;
+    collectedAt: string;
+    resultEnteredAt: string;
+    reviewedAt: string;
+    resultReleased: boolean;
+    resultSummary?: string;
+    resultDetails?: string;
+    resultUrgency?: string;
+    cancellationReason: string;
+  }>;
   const prescriptions = clinicalData.prescriptions as Array<{
     $id: string;
     medicationName: string;
@@ -390,6 +406,101 @@ export default async function PatientDashboard({
 
           <p className="mt-4 text-xs leading-5 text-dark-600">
             Measurements are recorded observations. They are not a diagnosis and should be discussed with your clinician, who can explain them in the context of your health and care plan.
+          </p>
+        </section>
+
+        <section className="rounded-2xl border border-dark-400 bg-dark-200 p-5 md:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="text-xl font-semibold">Laboratory tests and results</h2>
+              <p className="mt-1 text-sm text-dark-700">
+                Track tests ordered by your care team. Full report details appear only after your ordering doctor has reviewed them.
+              </p>
+            </div>
+            <span className="text-sm text-dark-600">
+              {clinicalData.labOrdersReady ? labOrders.length + " tests" : "Not configured"}
+            </span>
+          </div>
+
+          {!clinicalData.ready ? (
+            <p role="status" className="mt-4 rounded-xl border border-amber-900/70 bg-amber-950/20 p-4 text-sm text-amber-100/80">
+              {clinicalData.reason}
+            </p>
+          ) : !clinicalData.labOrdersReady ? (
+            <p role="status" className="mt-4 rounded-xl border border-amber-900/70 bg-amber-950/20 p-4 text-sm text-amber-100/80">
+              Laboratory tracking has not been enabled by this clinic yet. Your existing clinical records remain available.
+            </p>
+          ) : labOrders.length === 0 ? (
+            <p className="mt-4 rounded-xl border border-dashed border-dark-500 p-5 text-center text-sm text-dark-700">
+              No laboratory tests have been ordered yet.
+            </p>
+          ) : (
+            <div className="mt-4 space-y-3">
+              {labOrders.map((order) => (
+                <article key={order.$id} className="rounded-xl border border-dark-400 bg-dark-300 p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <h3 className="font-semibold">{order.testName}</h3>
+                      {order.testCode && (
+                        <p className="mt-1 text-xs text-dark-600">Code: {order.testCode}</p>
+                      )}
+                      <p className="mt-1 text-xs text-dark-600">
+                        Ordered {new Date(order.orderedAt).toLocaleDateString()}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <span className="rounded-full border border-dark-500 px-3 py-1 text-xs capitalize text-dark-600">
+                        {order.status.replaceAll("_", " ")}
+                      </span>
+                      <span className={
+                        "rounded-full border px-3 py-1 text-xs capitalize " +
+                        (order.priority === "urgent"
+                          ? "border-amber-700 bg-amber-950/20 text-amber-200"
+                          : "border-dark-500 text-dark-600")
+                      }>
+                        {order.priority}
+                      </span>
+                    </div>
+                  </div>
+
+                  {order.status === "cancelled" ? (
+                    <p className="mt-3 text-sm text-dark-700">
+                      This test was cancelled. {order.cancellationReason}
+                    </p>
+                  ) : order.resultReleased ? (
+                    <div className="mt-4 space-y-3 border-t border-dark-400 pt-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h4 className="text-sm font-semibold">Reviewed laboratory report</h4>
+                        {order.resultUrgency === "urgent" && (
+                          <span className="rounded-full border border-amber-700 bg-amber-950/20 px-3 py-1 text-xs font-semibold text-amber-200">
+                            Laboratory marked urgent
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-sm font-semibold">{order.resultSummary}</p>
+                      <p className="whitespace-pre-wrap text-sm leading-6 text-white">{order.resultDetails}</p>
+                      <p className="text-xs text-dark-600">
+                        Reviewed {order.reviewedAt ? new Date(order.reviewedAt).toLocaleString() : "by your ordering doctor"}
+                      </p>
+                    </div>
+                  ) : (
+                    <p className="mt-3 rounded-lg border border-dark-400 bg-dark-200 p-3 text-sm leading-5 text-dark-700">
+                      {order.status === "requested"
+                        ? "Your test has been ordered and is awaiting sample collection."
+                        : order.status === "collected"
+                          ? "Your sample has been collected and is awaiting processing."
+                          : order.status === "processing"
+                            ? "Your sample is being processed by the laboratory."
+                            : "The report has been entered and is awaiting review by your ordering doctor. It is not available to view yet."}
+                    </p>
+                  )}
+                </article>
+              ))}
+            </div>
+          )}
+
+          <p className="mt-4 text-xs leading-5 text-dark-600">
+            An “urgent” label reflects the laboratory workflow flag and is not a diagnosis or an interpretation. Contact your care team to understand a report or any next steps.
           </p>
         </section>
 
