@@ -355,6 +355,7 @@ export async function getAssignedPatientClinicalContext(appointmentId: string) {
         patient: null,
         consultations: [],
         activePrescriptions: [],
+        sharedDocuments: [],
       };
     }
 
@@ -373,6 +374,7 @@ export async function getAssignedPatientClinicalContext(appointmentId: string) {
         patient: null,
         consultations: [],
         activePrescriptions: [],
+        sharedDocuments: [],
       };
     }
 
@@ -383,6 +385,7 @@ export async function getAssignedPatientClinicalContext(appointmentId: string) {
         patient: null,
         consultations: [],
         activePrescriptions: [],
+        sharedDocuments: [],
       };
     }
 
@@ -395,10 +398,11 @@ export async function getAssignedPatientClinicalContext(appointmentId: string) {
         patient: null,
         consultations: [],
         activePrescriptions: [],
+        sharedDocuments: [],
       };
     }
 
-    const [consultationResult, prescriptionResult] = await Promise.all([
+    const [consultationResult, prescriptionResult, medicalRecordResult] = await Promise.all([
       tablesDB.listRows({
         databaseId: DATABASE_ID!,
         tableId: CONSULTATION_COLLECTION_ID!,
@@ -414,6 +418,14 @@ export async function getAssignedPatientClinicalContext(appointmentId: string) {
         queries: [
           Query.equal("patientId", [String(patient.$id)]),
           Query.limit(50),
+        ],
+      }),
+      tablesDB.listRows({
+        databaseId: DATABASE_ID!,
+        tableId: MEDICAL_RECORD_COLLECTION_ID!,
+        queries: [
+          Query.equal("patientId", [String(patient.$id)]),
+          Query.limit(100),
         ],
       }),
     ]);
@@ -450,6 +462,24 @@ export async function getAssignedPatientClinicalContext(appointmentId: string) {
         duration: String(prescription.duration || ""),
         instructions: String(prescription.instructions || ""),
         prescribedAt: String(prescription.prescribedAt || prescription.$createdAt || ""),
+      }));
+
+    // Only explicit, current shares for this doctor are returned. Legacy documents
+    // without sharingStatus and all private/revoked/other-doctor shares stay hidden.
+    const sharedDocuments = newestFirst(
+      medicalRecordResult.rows as Array<Record<string, unknown>>
+    )
+      .filter((record) =>
+        record.sharingStatus === "shared" &&
+        record.sharedWithDoctorId === doctor.doctorId
+      )
+      .slice(0, 20)
+      .map((record) => ({
+        $id: String(record.$id),
+        title: String(record.title || "Medical document"),
+        description: String(record.description || ""),
+        category: String(record.category || "other"),
+        createdAt: String(record.$createdAt || ""),
       }));
 
     const ageFromBirthDate = (() => {
@@ -492,6 +522,7 @@ export async function getAssignedPatientClinicalContext(appointmentId: string) {
       },
       consultations,
       activePrescriptions,
+      sharedDocuments,
     });
   } catch (error: unknown) {
     const code = getErrorCode(error);
@@ -510,6 +541,7 @@ export async function getAssignedPatientClinicalContext(appointmentId: string) {
         patient: null,
         consultations: [],
         activePrescriptions: [],
+        sharedDocuments: [],
       };
     }
 
@@ -528,6 +560,7 @@ export async function getAssignedPatientClinicalContext(appointmentId: string) {
       patient: null,
       consultations: [],
       activePrescriptions: [],
+        sharedDocuments: [],
     };
   }
 }
@@ -1323,7 +1356,6 @@ export async function updateMedicalRecordSharing(
         sharingStatus: "shared",
         sharedWithDoctorId: primaryDoctorId,
         sharedAt: new Date().toISOString(),
-        revokedAt: null,
       };
     } else {
       updateData = {
@@ -1451,10 +1483,7 @@ export async function getMedicalRecordForDownload(recordId: string) {
   if (!allowed) {
     try {
       const doctor = await getDoctorContext();
-      const patient = await getPatientProfile(
-        String(record.userId || "")
-      ).catch(() => null);
-      const patientRow = patient || await tablesDB.getRow({
+      const patientRow = await tablesDB.getRow({
         databaseId: DATABASE_ID!,
         tableId: PATIENT_COLLECTION_ID!,
         rowId: String(record.patientId),
