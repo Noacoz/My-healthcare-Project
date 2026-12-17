@@ -19,12 +19,12 @@ import {
 } from "@/lib/appwrite.config";
 import { requireAdmin, requireDoctor, requirePatient } from "@/lib/auth";
 import { canDoctorAccessMedicalRecord } from "@/lib/clinical-record-access";
-import { validateVitalMeasurementCombination } from "@/lib/vital-signs";
 import {
   createCarePulseAuditEvent,
   createCarePulseNotification,
 } from "@/lib/server/operations";
 import { parseStringify } from "@/lib/utils";
+import { validateVitalMeasurementCombination } from "@/lib/vital-signs";
 
 const clinicalNoteSchema = z.object({
   appointmentId: z.string().min(1).max(36),
@@ -819,9 +819,18 @@ export async function recordPatientVitalSigns(input: unknown) {
 
     await requireVitalSignsSchema();
 
-    const { appointmentId, ...measurements } = values;
     const data = Object.fromEntries(
-      Object.entries(measurements).filter(([, value]) => value !== undefined)
+      Object.entries({
+        systolicMmHg: values.systolicMmHg,
+        diastolicMmHg: values.diastolicMmHg,
+        heartRateBpm: values.heartRateBpm,
+        respiratoryRatePerMinute: values.respiratoryRatePerMinute,
+        oxygenSaturationPercent: values.oxygenSaturationPercent,
+        temperatureTenthsC: values.temperatureTenthsC,
+        weightGrams: values.weightGrams,
+        heightMillimetres: values.heightMillimetres,
+        notes: values.notes,
+      }).filter(([, value]) => value !== undefined)
     );
 
     const row = await tablesDB.createRow({
