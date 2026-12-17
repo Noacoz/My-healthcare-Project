@@ -6,11 +6,12 @@ import { NotificationCenter } from "@/components/notifications/NotificationCente
 import { PasskeyModal } from "@/components/PasskeyModal";
 import { StatCard } from "@/components/StatCard";
 import { getRecentAppointmentList } from "@/lib/actions/appointment.actions";
+import { getAdminAppointmentAnalytics, getAdminPatientRegistrationAnalytics } from "@/lib/actions/analytics.actions";
 import { getAdminServiceCatalog } from "@/lib/actions/catalog.actions";
 import { getMyNotifications } from "@/lib/actions/notification.actions";
 import { requireAdminWorkspace } from "@/lib/auth";
 import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
-import { appointmentStatusChartData, monthlyRecordChartData } from "@/lib/dashboard-analytics";
+import { appointmentStatusDataByRange, monthlyRecordChartData } from "@/lib/dashboard-analytics";
 import { getActiveDoctorDirectory } from "@/lib/doctor-directory";
 import { getCarePulseRolePermissions } from "@/lib/iam";
 import type { Appointment } from "@/types/appwrite.types";
@@ -24,22 +25,22 @@ const AdminPage = async () => {
     cancelledCount: 0, completedCount: 0, noShowCount: 0, countsAreRecentSample: false,
   };
 
-  const [appointments, doctorDirectory, notifications, serviceCatalog, schedulingRules] = await Promise.all([
+  const emptyAnalytics = { ready: false as const, rows: [], total: 0, truncated: false };
+  const [appointments, doctorDirectory, notifications, serviceCatalog, schedulingRules, appointmentAnalytics, patientAnalytics] = await Promise.all([
     permissions.has("appointments:read") ? getRecentAppointmentList() : Promise.resolve(emptyAppointments),
     permissions.has("doctors:read") ? getActiveDoctorDirectory() : Promise.resolve({ ready: true, registryAvailable: true, doctors: [], total: 0 }),
     getMyNotifications(),
     permissions.has("departments:read") ? getAdminServiceCatalog().catch(() => null) : Promise.resolve(null),
     getClinicSchedulingRules(),
+    permissions.has("appointments:read") ? getAdminAppointmentAnalytics(24) : Promise.resolve(emptyAnalytics),
+    permissions.has("patients:read") ? getAdminPatientRegistrationAnalytics(24) : Promise.resolve(emptyAnalytics),
   ]);
   const appointmentRows = appointments.documents as unknown as Array<{ status: string; schedule: string | Date }>;
-  const statusChart = appointmentStatusChartData({
-    pending: appointments.pendingCount,
-    scheduled: appointments.scheduledCount,
-    cancelled: appointments.cancelledCount,
-    completed: appointments.completedCount,
-    no_show: appointments.noShowCount,
-  });
-  const appointmentTrend = monthlyRecordChartData(appointmentRows, "schedule");
+  const analyticsRows = appointmentAnalytics.rows as Array<{ status: string; schedule: string | Date }>;
+  const statusDataByRange = appointmentStatusDataByRange(analyticsRows);
+  const statusChart = statusDataByRange[6];
+  const appointmentTrend = monthlyRecordChartData(analyticsRows, "schedule", 24);
+  const patientTrend = monthlyRecordChartData(patientAnalytics.rows as Array<{ $createdAt: string }>, "$createdAt", 24);
 
   return (
     <div className="mx-auto flex max-w-7xl flex-col space-y-14">
@@ -115,6 +116,7 @@ const AdminPage = async () => {
           title="Clinic activity"
           description="Appointment outcomes and recent monthly activity across the clinic."
           statusData={statusChart}
+          statusDataByRange={statusDataByRange}
           trendTitle="Appointments by month"
           trendData={appointmentTrend}
           statusNote={appointments.countsAreRecentSample ? "Status totals reflect the latest 100 appointments because full counts are unavailable." : "Status totals use Appwrite counts across the appointment table."}
