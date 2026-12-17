@@ -1074,17 +1074,14 @@ const logSensitiveActionSources = [
 ];
 for (const path of logSensitiveActionSources) {
   const source = await readFile(new URL("../" + path, import.meta.url), "utf8");
-  assert.ok(!/console\\.(?:error|warn|log)\\([^;]*error\\.message/s.test(source), path + " must not log raw exception messages");
-}
-for (const [path, forbidden] of [
-  ["lib/actions/analytics.actions.ts", ["actorUserId: account.$id"]],
-  ["lib/actions/clinical.actions.ts", ["patientId: String(patient.$id)", "labOrderId:", "prescriptionId:", "recordId:"]],
-  ["lib/actions/doctor-appointment.actions.ts", ["error instanceof Error ? error.message"]],
-  ["lib/actions/patient-appointment.actions.ts", ["reason: error instanceof Error ? error.message"]],
-]) {
-  const source = await readFile(new URL("../" + path, import.meta.url), "utf8");
-  for (const value of forbidden) assert.ok(!source.includes(value), path + " must not log " + value);
+  const consoleCalls = source.match(/console\\.(?:error|warn|log)\\([\\s\\S]*?\\);/g) || [];
+  for (const call of consoleCalls) {
+    assert.ok(!/error\\.message/.test(call), path + " must not log raw exception messages");
+    assert.ok(!/(?:actorUserId|patientId|appointmentId|labOrderId|prescriptionId|recordId|userId)\\s*:/.test(call),
+      path + " must not log identity/resource identifiers");
+  }
 }
 console.log("PASS: server action logs exclude exception text and patient/actor/resource identifiers.");
+
 
 console.log("PASS: scheduling, timezone, UTF-8 cron-auth, reminder-claim and medical-record access assertions.");
