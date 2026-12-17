@@ -29,6 +29,7 @@ export function PatientClinicalHistoryEditor({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [warning, setWarning] = useState("");
 
   const updateField = (field: keyof ClinicalHistory, value: string) => {
     setValues((current) => ({ ...current, [field]: value }));
@@ -39,6 +40,7 @@ export function PatientClinicalHistoryEditor({
     setEditing(false);
     setError("");
     setMessage("");
+    setWarning("");
   };
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -46,6 +48,7 @@ export function PatientClinicalHistoryEditor({
     setPending(true);
     setError("");
     setMessage("");
+    setWarning("");
 
     try {
       const result = await updatePatientClinicalHistory(values);
@@ -56,6 +59,7 @@ export function PatientClinicalHistoryEditor({
       }
 
       setMessage(result.message);
+      setWarning(result.warning || "");
       setEditing(false);
       router.refresh();
     } catch {
@@ -189,6 +193,7 @@ export function PatientClinicalHistoryEditor({
 
           {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
           {message && <p role="status" className="text-sm text-green-400">{message}</p>}
+          {warning && <p role="status" className="text-sm text-amber-300">{warning}</p>}
 
           <div className="flex flex-wrap gap-2">
             <button
@@ -211,6 +216,9 @@ export function PatientClinicalHistoryEditor({
       )}
       {!editing && message && (
         <p role="status" className="mt-4 text-sm text-green-400">{message}</p>
+      )}
+      {!editing && warning && (
+        <p role="status" className="mt-2 text-sm text-amber-300">{warning}</p>
       )}
     </section>
   );
