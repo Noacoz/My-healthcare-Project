@@ -1,5 +1,53 @@
 # CarePulse clinical-records access and patient sharing
 
+## Prescription reconciliation and medication history
+
+The doctor encounter view presents up to 20 recent prescriptions for the patient,
+including active, completed and discontinued records. Clinicians are reminded to
+confirm what the patient is actually taking; a prescription record alone does not
+prove that a medicine was dispensed, started, taken as directed or completed.
+
+Only the active original prescribing doctor can move a prescription from
+`active` to either `completed` or `discontinued`. The server resolves the
+prescription's source appointment and patient from Appwrite, checks that:
+- the signed-in doctor profile is active;
+- the prescription's doctor ID matches that doctor profile;
+- the prescription patient ID matches the patient tied to the source appointment;
+- the appointment is assigned to that doctor and its scheduled time has started.
+
+The appointment may subsequently have been marked completed, cancelled or no-show;
+the original prescriber can still reconcile a prescription that was validly issued
+for the started encounter. The server does not permit a different doctor, another
+patient, a future encounter or a prescription without a verifiable source encounter.
+
+A non-empty reason between 3 and 500 characters is required. The only allowed
+final statuses are `completed` and `discontinued`. Final records cannot be
+reactivated or changed from one final status to another through this action.
+The status change time, actor user ID and reason are stored separately from the
+original prescription instructions. This preserves the original prescription and
+makes the later reconciliation visible in the patient's portal.
+
+The change uses an Appwrite TablesDB transaction. A competing update that changes
+the prescription row before commit must fail with a conflict; the clinician is
+asked to refresh rather than silently overwrite another action. Audit logging is
+performed after commit. If the status saves but the audit event fails, the action
+reports that the status has changed and administrator review is required; it does
+not falsely report that the prescription remained active.
+
+The patient portal displays the current prescription status and, when present,
+the status-change date and reason. No medication is automatically renewed,
+re-prescribed, or adjusted by reconciliation. The feature does not confirm
+dispensing or adherence.
+
+The optional reconciliation columns are:
+- `statusChangedAt` — nullable datetime;
+- `statusChangedByUserId` — nullable varchar;
+- `statusChangeReason` — nullable text.
+
+If these columns are not provisioned, the doctor sees an unavailable-state message
+and the server fails closed without changing the prescription.
+
+
 ## Structured vital signs and observations
 
 The clinical workflow migration provisions a protected `patient_vitals` table.
@@ -166,6 +214,8 @@ migration has been applied and all columns are available.
 - `patient.clinical_history_updated`
 - `clinical.patient_context_viewed`
 - `patient.vitals_recorded`
+- `prescription.completed`
+- `prescription.discontinued`
 - `medical_record.uploaded`
 - `medical_record.shared_with_primary_doctor`
 - `medical_record.sharing_revoked`
@@ -211,6 +261,19 @@ Use synthetic patient and doctor accounts in a non-production environment:
     generated from the readings.
 18. If the optional vital table/columns are unavailable, clinical notes and
     medical records remain readable and vital panels fail gracefully.
+19. Only the original active prescribing doctor can reconcile a started encounter's
+    prescription for its original patient; another doctor, another patient,
+    future appointment, missing source encounter or inactive doctor is denied.
+20. The prescription can transition only from active to completed or discontinued.
+    A reason between 3 and 500 characters is mandatory; final states cannot be
+    reactivated or switched by this action.
+21. Competing reconciliation attempts use an Appwrite transaction; one successful
+    commit wins and a conflicting attempt receives a refresh/retry message.
+22. The patient sees the final status, change date and reason. A reconciliation
+    never changes the original dose/instructions, renews the medicine or asserts
+    that it was dispensed or taken.
+23. If reconciliation columns are unavailable, the UI explains the setup state
+    and the server does not modify the prescription.
 
 Do not use real patient data as a substitute for staging acceptance. Do not run
 this schema provisioning script against production without a separately reviewed
