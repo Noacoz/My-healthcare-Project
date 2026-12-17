@@ -106,8 +106,8 @@ export function departmentServiceChartData(
 }
 
 export function monthlyRecordChartData(
-  rows: Array<{ schedule?: string | Date; $createdAt?: string }>,
-  field: "schedule" | "$createdAt",
+  rows: Array<{ schedule?: string | Date; $createdAt?: string; recordedAt?: string }>,
+  field: "schedule" | "$createdAt" | "recordedAt",
   months = 6,
   referenceDate = new Date()
 ): DashboardChartDatum[] {
