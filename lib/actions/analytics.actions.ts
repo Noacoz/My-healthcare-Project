@@ -17,7 +17,9 @@ const MAX_ANALYTICS_ROWS = 5000;
 function cutoffDate(months: number) {
   const safeMonths = Math.max(3, Math.min(24, Math.trunc(Number.isFinite(months) ? months : 24)));
   const date = new Date();
-  date.setUTCMonth(date.getUTCMonth() - safeMonths);
+  date.setUTCDate(1);
+  date.setUTCHours(0, 0, 0, 0);
+  date.setUTCMonth(date.getUTCMonth() - safeMonths + 1);
   return date.toISOString();
 }
 
