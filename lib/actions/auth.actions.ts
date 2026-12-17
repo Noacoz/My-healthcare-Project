@@ -14,6 +14,7 @@ import {
   SESSION_COOKIE,
   isCrossRoleAccount,
 } from "@/lib/auth";
+import { hasCarePulsePermission } from "@/lib/iam";
 
 type LoginResult = { ok: true } | { ok: false };
 
@@ -150,7 +151,7 @@ export async function staffLogin(
       .createEmailPasswordSession(email.trim().toLowerCase(), password);
     sessionSecret = session.secret;
     const account = await new Account(createSessionClient(session.secret)).get();
-    const allowed = hasCarePulsePermission(account.labels, "dashboard:admin:read") &&
+    const allowed = account.status && hasCarePulsePermission(account.labels, "dashboard:admin:read") &&
       !account.labels.includes("doctor") &&
       !account.labels.includes("patient");
     if (!allowed) {
