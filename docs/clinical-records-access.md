@@ -229,8 +229,11 @@ linked to their own patient profile. The server:
 The patient can revoke a share. Revocation changes the sharing state to
 `revoked` and records `revokedAt`. A later share is an explicit new operation;
 `sharedAt` records the later grant and `revokedAt` retains the last revocation
-timestamp. Revocation blocks future CarePulse views/downloads, but cannot recall
-copies already downloaded, printed or saved outside the portal.
+timestamp. Sharing and revocation read the current patient/doctor/record state and
+write the access change in one Appwrite transaction. A competing update must
+conflict and be retried from a refreshed record rather than silently overwrite
+another share decision. Revocation blocks future CarePulse views/downloads, but
+cannot recall copies already downloaded, printed or saved outside the portal.
 
 When a patient's primary physician changes, an old share is not automatically
 transferred. The patient can see the clinician currently holding the share, revoke
@@ -239,6 +242,13 @@ new physician receives a notification when access is granted.
 
 Legacy records without sharing metadata are treated as private for explicit-share
 listing and download authorization.
+
+Patient upload compensation verifies whether the database row exists
+before deleting a storage object after a failed write. If Appwrite cannot confirm
+the row outcome, the private storage object is retained rather than risk leaving
+a committed medical-record row pointing to a missing file. Audit and notification
+failures after a successful upload or share do not reverse the committed clinical
+change; the action reports an administrator-review warning.
 
 Doctor-authored encounter documents remain downloadable by the authoring doctor
 only when the document is linked to an appointment assigned to that doctor and the
