@@ -20,12 +20,19 @@ export function PrescriptionReconciliationControl({
   const [status, setStatus] = useState(initialStatus);
   const [reason, setReason] = useState("");
   const [pending, setPending] = useState<FinalStatus | null>(null);
+  const [confirmation, setConfirmation] = useState<FinalStatus | null>(null);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
   const reconcile = async (nextStatus: FinalStatus) => {
     if (reason.trim().length < 3) {
       setError("Enter a short reason before changing the prescription status.");
+      return;
+    }
+
+    if (confirmation !== nextStatus) {
+      setConfirmation(nextStatus);
+      setError("");
       return;
     }
 
@@ -48,6 +55,7 @@ export function PrescriptionReconciliationControl({
       setStatus(result.status);
       setMessage(result.message);
       setReason("");
+      setConfirmation(null);
       if (result.warning) setError(result.warning);
       router.refresh();
     } catch {
@@ -87,6 +95,20 @@ export function PrescriptionReconciliationControl({
           disabled={pending !== null}
         />
       </label>
+
+      {confirmation && (
+        <div role="alert" className="rounded-lg border border-amber-800 bg-amber-950/20 p-3 text-xs leading-5 text-amber-100/90">
+          Confirm that this prescription should be marked {confirmation}. This does not change the original dose or instructions.
+          <button
+            type="button"
+            onClick={() => setConfirmation(null)}
+            disabled={pending !== null}
+            className="ml-2 underline underline-offset-2 disabled:opacity-50"
+          >
+            Cancel
+          </button>
+        </div>
+      )}
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
@@ -94,7 +116,7 @@ export function PrescriptionReconciliationControl({
           disabled={pending !== null || reason.trim().length < 3}
           className="rounded-lg border border-green-800 px-3 py-2 text-xs font-semibold text-green-300 disabled:opacity-50"
         >
-          {pending === "completed" ? "Saving..." : "Mark completed"}
+          {pending === "completed" ? "Saving..." : confirmation === "completed" ? "Confirm completion" : "Mark completed"}
         </button>
         <button
           type="button"
@@ -102,7 +124,7 @@ export function PrescriptionReconciliationControl({
           disabled={pending !== null || reason.trim().length < 3}
           className="rounded-lg border border-red-800 px-3 py-2 text-xs font-semibold text-red-200 disabled:opacity-50"
         >
-          {pending === "discontinued" ? "Saving..." : "Discontinue"}
+          {pending === "discontinued" ? "Saving..." : confirmation === "discontinued" ? "Confirm discontinuation" : "Discontinue"}
         </button>
       </div>
       {error && <p role="alert" className="text-xs text-red-400">{error}</p>}
