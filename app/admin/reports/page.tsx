@@ -20,7 +20,7 @@ export default async function AdminReportsPage() {
     documents: [], totalCount: 0, scheduledCount: 0, pendingCount: 0,
     cancelledCount: 0, completedCount: 0, noShowCount: 0, countsAreRecentSample: false,
   };
-  const emptyAnalytics = { ready: false as const, rows: [], total: 0, truncated: false };
+  const emptyAnalytics = { ready: false as const, rows: [], total: 0, truncated: false, reason: "Analytics access is not included in this role." };
   const [patients, appointments, auditTrail, catalog, appointmentAnalytics, patientAnalytics] = await Promise.all([
     permissions.has("patients:read") ? getAdminPatientDirectory() : Promise.resolve({ total: 0, patients: [] }),
     permissions.has("appointments:read") ? getRecentAppointmentList() : Promise.resolve(emptyAppointments),
