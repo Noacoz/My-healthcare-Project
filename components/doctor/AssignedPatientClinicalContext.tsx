@@ -294,8 +294,8 @@ export function AssignedPatientClinicalContext({
                 )}
               </section>
 
-              <p className="text-xs leading-5 text-dark-600">
-                This summary is loaded from the assigned patient record. Missing information is shown as not recorded; it should not be treated as a negative clinical finding.
+              <p className="rounded-lg border border-amber-900/70 bg-amber-950/20 p-3 text-xs leading-5 text-amber-100/80">
+                Patient-entered history and medication details may be incomplete or out of date. Confirm them with the patient before relying on them for clinical decisions. Missing information means not recorded, not a negative clinical finding.
               </p>
             </>
           ) : (
