@@ -1101,18 +1101,18 @@ export async function createLabOrder(input: unknown) {
     const context = await getAppointmentContextForDoctor(values.appointmentId);
 
     const rowData = {
-        patientId: String(context.patient.$id),
-        doctorId: context.doctor.doctorId,
-        appointmentId: String(context.appointment.$id),
-        orderedByUserId: context.doctor.userId,
-        testName: values.testName,
-        testCode: values.testCode || "",
-        priority: values.priority,
-        status: "requested",
-        clinicalQuestion: values.clinicalQuestion || "",
-        instructions: values.instructions || "",
-        orderedAt: new Date().toISOString(),
-      };
+      patientId: String(context.patient.$id),
+      doctorId: context.doctor.doctorId,
+      appointmentId: String(context.appointment.$id),
+      orderedByUserId: context.doctor.userId,
+      testName: values.testName,
+      testCode: values.testCode || "",
+      priority: values.priority,
+      status: "requested",
+      clinicalQuestion: values.clinicalQuestion || "",
+      instructions: values.instructions || "",
+      orderedAt: new Date().toISOString(),
+    };
 
     let row;
     try {
@@ -1160,8 +1160,6 @@ export async function createLabOrder(input: unknown) {
       };
     }
 
-    
-        /*__OLD_CREATE_BLOCK_REMOVED__*/
 
     const sideEffects = await Promise.allSettled([
       createCarePulseAuditEvent({
