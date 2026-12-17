@@ -964,35 +964,6 @@ for (const [index, source] of availabilityMutationBlocks.entries()) {
     "provider availability changes must use a doctor-only mutex, not a synthetic patient lock (" + index + ")",
   );
 }
-const availabilityMutationSource = await readFile(
-  new URL("../lib/actions/availability.actions.ts", import.meta.url),
-  "utf8",
-);
-const availabilityMutationBlocks = [
-  availabilityMutationSource.slice(
-    availabilityMutationSource.indexOf("export async function createDoctorAvailability"),
-    availabilityMutationSource.indexOf("export async function cancelDoctorAvailability"),
-  ),
-  availabilityMutationSource.slice(
-    availabilityMutationSource.indexOf("export async function cancelDoctorAvailability"),
-    availabilityMutationSource.indexOf("export async function blockDoctorAvailability"),
-  ),
-  availabilityMutationSource.slice(
-    availabilityMutationSource.indexOf("export async function blockDoctorAvailability"),
-    availabilityMutationSource.indexOf("export async function getDoctorBookableAvailability"),
-  ),
-];
-for (const [index, source] of availabilityMutationBlocks.entries()) {
-  assert.ok(
-    source.includes("withAppointmentScheduleLocks") && source.includes("transactionId"),
-    "availability create, cancel and block paths must stage writes under the provider-day mutex (" + index + ")",
-  );
-  assert.ok(
-    !source.includes("patientUserId:"),
-    "availability changes use provider-only locks rather than synthetic patient IDs (" + index + ")",
-  );
-}
-
 const scheduleMutationSources = await Promise.all([
   readFile(new URL("../lib/actions/doctor-appointment.actions.ts", import.meta.url), "utf8"),
   readFile(new URL("../lib/actions/appointment.actions.ts", import.meta.url), "utf8"),
