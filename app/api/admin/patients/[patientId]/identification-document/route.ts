@@ -68,7 +68,7 @@ export async function GET(
     });
     const mimeType = String(file.mimeType || "");
     const extension = allowedMimeTypes[mimeType];
-    const fileSize = Number(file.size);
+    const fileSize = Number(file.sizeOriginal);
 
     if (!extension || !Number.isFinite(fileSize) || fileSize <= 0 || fileSize > 10 * 1024 * 1024) {
       return unavailable();
