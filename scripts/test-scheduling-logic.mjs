@@ -937,11 +937,12 @@ for (const [name, migration] of [
     !migration.includes(".setKey(process.env.API_KEY)"),
     name + " migration must not use the normal runtime API key",
   );
-  assert.ok(
-    !migration.includes("xdefault") &&
-      /updateEnumColumn\(\{[\s\S]*?required:[\s\S]*?default:/.test(migration),
-    name + " migration must send the correct required/default enum update parameters",
-  );
+  const enumUpdate = /updateEnumColumn\(\{([\s\S]*?)\}\)/.exec(migration);
+  assert.ok(enumUpdate, name + " migration must update enum columns through TablesDB");
+  assert.match(enumUpdate[1], /\brequired\s*:/);
+  assert.match(enumUpdate[1], /\bxdefault\s*:/);
+  assert.doesNotMatch(enumUpdate[1], /(?:^|,)\s*default\s*:/,
+    name + " migration must use the Node SDK xdefault parameter, not the HTTP default property");
 }
 assert.ok(
   clinicalMigration.includes('"patient_appt_recorded_idx"') &&
