@@ -15,13 +15,15 @@ async function loadTypeScriptModule(relativePath) {
 }
 
 const { generateBookableSlots } = await loadTypeScriptModule("lib/availability-slots.ts");
-const { parseDateTimeLocalInTimeZone, formatInTimeZone } = await loadTypeScriptModule("lib/timezone.ts");
+const { parseDateTimeLocalInTimeZone, formatInTimeZone, getSupportedTimeZones, getTimeZoneOffsetLabel } = await loadTypeScriptModule("lib/timezone.ts");
 const { isAuthorizedCronRequest } = await loadTypeScriptModule("lib/cron-auth.ts");
 const { getReminderAppointmentWindow, decideReminderClaim, getReminderRunHealth } = await loadTypeScriptModule("lib/reminder-scheduler-logic.ts");
 const { canDoctorAccessMedicalRecord, decideMedicalRecordSharingTransition } = await loadTypeScriptModule("lib/clinical-record-access.ts");
 const { validateVitalMeasurementCombination } = await loadTypeScriptModule("lib/vital-signs.ts");
 const { decidePrescriptionStatusTransition } = await loadTypeScriptModule("lib/prescription-reconciliation.ts");
 const { decideLabOrderProgress, canPatientViewLabResult, canDoctorReviewLabResult } = await loadTypeScriptModule("lib/lab-workflow.ts");
+const { appointmentStatusChartData, appointmentStatusFromRows, monthlyRecordChartData } = await loadTypeScriptModule("lib/dashboard-analytics.ts");
+const { CAREPULSE_ROLES, getCarePulseRolePermissions, hasCarePulsePermission } = await loadTypeScriptModule("lib/iam.ts");
 
 const now = Date.parse("2026-12-16T08:00:00.000Z");
 const rules = {
@@ -962,5 +964,54 @@ for (const tableId of ["consultations", "prescriptions", "medical_records", "pat
 }
 
 console.log("PASS: Appwrite migration key, enum, index-name and TablesDB configuration safeguards.");
+
+const timeZones = getSupportedTimeZones();
+assert.ok(timeZones.length >= 100, "the runtime IANA database must expose a broad world timezone catalogue");
+assert.ok(timeZones.includes("UTC") && timeZones.includes("Africa/Nairobi") && timeZones.includes("America/New_York"));
+assert.equal(new Set(timeZones).size, timeZones.length, "timezone options must be unique");
+assert.match(getTimeZoneOffsetLabel(new Date("2026-01-01T00:00:00.000Z"), "Africa/Nairobi"), /UTC/);
+assert.equal(getTimeZoneOffsetLabel(new Date(), "Invalid/Timezone"), "UTC offset unavailable");
+
+const chartStatuses = appointmentStatusChartData({
+  pending: -4,
+  scheduled: 3.8,
+  completed: Number.NaN,
+  no_show: 1,
+  cancelled: 0,
+});
+assert.deepEqual(chartStatuses.map((item) => item.value), [0, 3, 0, 1, 0]);
+assert.deepEqual(
+  appointmentStatusFromRows([{ status: "pending" }, { status: "scheduled" }, { status: "scheduled" }, { status: "unknown" }]).map((item) => item.value),
+  [1, 2, 0, 0, 0],
+);
+const monthSeries = monthlyRecordChartData([
+  { schedule: "2026-01-15T10:00:00.000Z" },
+  { schedule: "2026-03-15T10:00:00.000Z" },
+  { schedule: "not-a-date" },
+  { schedule: "2025-12-15T10:00:00.000Z" },
+], "schedule", 6, new Date("2026-06-15T12:00:00.000Z"));
+assert.deepEqual(monthSeries.map((item) => item.label), ["Jan", "Feb", "Mar", "Apr", "May", "Jun"]);
+assert.deepEqual(monthSeries.map((item) => item.value), [1, 0, 1, 0, 0, 0]);
+assert.equal(monthlyRecordChartData([], "schedule", 100, new Date("2026-06-15T12:00:00.000Z")).length, 24);
+
+assert.equal(new Set(CAREPULSE_ROLES.map((role) => role.id)).size, CAREPULSE_ROLES.length);
+assert.ok(CAREPULSE_ROLES.length >= 12, "CarePulse must define operational, clinical and specialist roles");
+assert.equal(hasCarePulsePermission(["receptionist"], "appointments:manage"), true);
+assert.equal(hasCarePulsePermission(["receptionist"], "clinical:read"), false);
+assert.equal(hasCarePulsePermission(["nurse"], "clinical:manage"), true);
+assert.equal(hasCarePulsePermission(["auditor"], "audit:read"), true);
+assert.equal(hasCarePulsePermission(["auditor"], "appointments:manage"), false);
+assert.equal(hasCarePulsePermission(["admin"], "iam:manage"), true);
+assert.equal(getCarePulseRolePermissions(["doctor"]).size, 0, "doctor role must remain isolated from admin IAM permissions");
+
+const departmentMatch = /const departmentNames = (\\[[\\s\\S]*?\\]);/.exec(operationsMigration);
+assert.ok(departmentMatch, "operations migration must contain the curated healthcare department catalogue");
+const departmentNames = JSON.parse(departmentMatch[1]);
+const departmentSlugs = departmentNames.map((name) => name.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""));
+assert.ok(departmentNames.length >= 60, "the catalogue must include comprehensive healthcare departments");
+assert.equal(new Set(departmentSlugs).size, departmentSlugs.length, "department slugs must be unique");
+assert.ok(operationsMigration.includes("await seedHealthDepartments();"), "operations migration must seed departments idempotently");
+assert.ok(operationsMigration.includes('"DEPARTMENT_COLLECTION_ID"'), "department migration must require the configured department table");
+
 
 console.log("PASS: scheduling, timezone, UTF-8 cron-auth, reminder-claim and medical-record access assertions.");
