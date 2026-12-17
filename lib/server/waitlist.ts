@@ -182,12 +182,16 @@ export async function offerWaitlistForCancelledAppointment(appointmentId: string
   if (!DATABASE_ID || !APPOINTMENT_COLLECTION_ID || !DOCTOR_COLLECTION_ID) {
     return { offered: false as const, reason: "SCHEMA_NOT_READY" };
   }
+
+  const databaseId = DATABASE_ID;
+  const appointmentTableId = APPOINTMENT_COLLECTION_ID;
+  const doctorTableId = DOCTOR_COLLECTION_ID;
   const rules = await getClinicSchedulingRules();
   if (!rules.waitlistEnabled) return { offered: false as const, reason: "WAITLIST_DISABLED" };
 
   const cancelled = await tablesDB.getRow({
-    databaseId: DATABASE_ID,
-    tableId: APPOINTMENT_COLLECTION_ID,
+    databaseId,
+    tableId: appointmentTableId,
     rowId: appointmentId,
   });
   if (cancelled.status !== "cancelled" || typeof cancelled.doctorId !== "string") {
@@ -195,8 +199,8 @@ export async function offerWaitlistForCancelledAppointment(appointmentId: string
   }
 
   const doctor = await tablesDB.getRow({
-    databaseId: DATABASE_ID,
-    tableId: DOCTOR_COLLECTION_ID,
+    databaseId,
+    tableId: doctorTableId,
     rowId: cancelled.doctorId,
   });
   if (doctor.isActive !== true) return { offered: false as const, reason: "DOCTOR_INACTIVE" };
@@ -219,7 +223,7 @@ export async function offerWaitlistForCancelledAppointment(appointmentId: string
   }
 
   const candidates = await tablesDB.listRows({
-    databaseId: DATABASE_ID,
+    databaseId,
     tableId: WAITLIST_TABLE,
     queries: [
       Query.equal("doctorId", [cancelled.doctorId]),
@@ -250,8 +254,8 @@ export async function offerWaitlistForCancelledAppointment(appointmentId: string
         doctorBufferMinutes: rules.bufferMinutes,
       }, async transactionId => {
         const currentCancelled = await tablesDB.getRow({
-          databaseId: DATABASE_ID!,
-          tableId: APPOINTMENT_COLLECTION_ID!,
+          databaseId,
+          tableId: appointmentTableId,
           rowId: appointmentId,
           transactionId,
         });
@@ -264,7 +268,7 @@ export async function offerWaitlistForCancelledAppointment(appointmentId: string
         // mutex. Rechecking after acquiring it ensures only one active offer
         // exists for this released appointment.
         const currentOffers = await tablesDB.listRows({
-          databaseId: DATABASE_ID!,
+          databaseId,
           tableId: WAITLIST_TABLE,
           queries: [
             Query.equal("offeredAppointmentId", [appointmentId]),
@@ -311,7 +315,7 @@ export async function offerWaitlistForCancelledAppointment(appointmentId: string
 
   if (!selected) {
     const activeOffer = await tablesDB.listRows({
-      databaseId: DATABASE_ID,
+      databaseId,
       tableId: WAITLIST_TABLE,
       queries: [
         Query.equal("offeredAppointmentId", [appointmentId]),

@@ -160,12 +160,17 @@ export async function respondToWaitlistOffer(entryId: string, response: "accept"
   if (!DATABASE_ID || !APPOINTMENT_COLLECTION_ID || !DOCTOR_COLLECTION_ID || !PATIENT_COLLECTION_ID) {
     return { success: false as const, error: "Waitlist storage is not configured." };
   }
+
+  const databaseId = DATABASE_ID;
+  const appointmentTableId = APPOINTMENT_COLLECTION_ID;
+  const doctorTableId = DOCTOR_COLLECTION_ID;
+  const patientTableId = PATIENT_COLLECTION_ID;
   if (typeof entryId !== "string" || !entryId.trim() || entryId.length > 36 || !["accept", "decline"].includes(response)) {
     return { success: false as const, error: "Invalid waitlist response." };
   }
 
   try {
-    const entry = await tablesDB.getRow({ databaseId: DATABASE_ID, tableId: WAITLIST_TABLE, rowId: entryId });
+    const entry = await tablesDB.getRow({ databaseId, tableId: WAITLIST_TABLE, rowId: entryId });
     if (entry.userId !== account.$id) return { success: false as const, error: "This waitlist offer does not belong to your account." };
 
     const appointmentId = String(entry.$id);
@@ -173,9 +178,9 @@ export async function respondToWaitlistOffer(entryId: string, response: "accept"
     const doctorNotificationId = entryId.slice(0, 30) + "_d";
 
     if (entry.status === "accepted" && typeof entry.acceptedAppointmentId === "string" && entry.acceptedAppointmentId) {
-      const existingAppointment = await tablesDB.getRow({ databaseId: DATABASE_ID, tableId: APPOINTMENT_COLLECTION_ID, rowId: entry.acceptedAppointmentId });
+      const existingAppointment = await tablesDB.getRow({ databaseId, tableId: appointmentTableId, rowId: entry.acceptedAppointmentId });
       if (existingAppointment.userId !== account.$id) return { success: false as const, error: "The linked booking could not be verified." };
-      const doctor = await tablesDB.getRow({ databaseId: DATABASE_ID, tableId: DOCTOR_COLLECTION_ID, rowId: String(entry.doctorId) });
+      const doctor = await tablesDB.getRow({ databaseId, tableId: doctorTableId, rowId: String(entry.doctorId) });
       await Promise.all([
         createCarePulseNotification({
           notificationId: patientNotificationId, recipientUserId: account.$id, recipientRole: "patient",
@@ -198,7 +203,7 @@ export async function respondToWaitlistOffer(entryId: string, response: "accept"
     }
     if (!entry.offerExpiresAt || new Date(String(entry.offerExpiresAt)).getTime() <= Date.now()) {
       await updateRowIfSnapshotCurrent(tablesDB, {
-        databaseId: DATABASE_ID!,
+        databaseId,
         tableId: WAITLIST_TABLE,
         rowId: entryId,
         expectedUpdatedAt: String(entry.$updatedAt || ""),
@@ -210,7 +215,7 @@ export async function respondToWaitlistOffer(entryId: string, response: "accept"
 
     if (response === "decline") {
       await updateRowIfSnapshotCurrent(tablesDB, {
-        databaseId: DATABASE_ID,
+        databaseId,
         tableId: WAITLIST_TABLE,
         rowId: entryId,
         expectedUpdatedAt: String(entry.$updatedAt || ""),
@@ -222,14 +227,14 @@ export async function respondToWaitlistOffer(entryId: string, response: "accept"
       return { success: true as const, message: "Offer declined. The next matching patient can now be contacted." };
     }
 
-    const slotAppointment = await tablesDB.getRow({ databaseId: DATABASE_ID, tableId: APPOINTMENT_COLLECTION_ID, rowId: String(entry.offeredAppointmentId) });
+    const slotAppointment = await tablesDB.getRow({ databaseId, tableId: appointmentTableId, rowId: String(entry.offeredAppointmentId) });
     const offeredSchedule = new Date(String(entry.offeredSchedule));
     const slotSchedule = new Date(String(slotAppointment.schedule));
     if (slotAppointment.status !== "cancelled" || slotAppointment.doctorId !== entry.doctorId ||
         !Number.isFinite(offeredSchedule.getTime()) || !Number.isFinite(slotSchedule.getTime()) ||
         offeredSchedule.getTime() !== slotSchedule.getTime()) {
       await updateRowIfSnapshotCurrent(tablesDB, {
-        databaseId: DATABASE_ID,
+        databaseId,
         tableId: WAITLIST_TABLE,
         rowId: entryId,
         expectedUpdatedAt: String(entry.$updatedAt || ""),
@@ -241,10 +246,10 @@ export async function respondToWaitlistOffer(entryId: string, response: "accept"
       return { success: false as const, error: "That appointment slot is no longer available." };
     }
 
-    const doctor = await tablesDB.getRow({ databaseId: DATABASE_ID, tableId: DOCTOR_COLLECTION_ID, rowId: String(entry.doctorId) });
+    const doctor = await tablesDB.getRow({ databaseId, tableId: doctorTableId, rowId: String(entry.doctorId) });
     if (doctor.isActive !== true || typeof doctor.userId !== "string") {
       await updateRowIfSnapshotCurrent(tablesDB, {
-        databaseId: DATABASE_ID,
+        databaseId,
         tableId: WAITLIST_TABLE,
         rowId: entryId,
         expectedUpdatedAt: String(entry.$updatedAt || ""),
@@ -254,7 +259,7 @@ export async function respondToWaitlistOffer(entryId: string, response: "accept"
     }
 
     const patientRows = await tablesDB.listRows({
-      databaseId: DATABASE_ID, tableId: PATIENT_COLLECTION_ID,
+      databaseId, tableId: patientTableId,
       queries: [Query.equal("userId", [account.$id]), Query.limit(1)],
     });
     const patient = patientRows.rows[0];
@@ -285,15 +290,15 @@ export async function respondToWaitlistOffer(entryId: string, response: "accept"
         account.$id,
         schedule,
         durationMinutes,
-        undefined,
+        appointmentId,
         entryId,
       );
 
       let existingAppointment: Record<string, unknown> | null = null;
       try {
         existingAppointment = await tablesDB.getRow({
-          databaseId: DATABASE_ID!,
-          tableId: APPOINTMENT_COLLECTION_ID!,
+          databaseId,
+          tableId: appointmentTableId,
           rowId: appointmentId,
           transactionId,
         }) as unknown as Record<string, unknown>;
@@ -311,8 +316,8 @@ export async function respondToWaitlistOffer(entryId: string, response: "accept"
         booking = existingAppointment;
       } else {
         booking = await tablesDB.createRow({
-          databaseId: DATABASE_ID!,
-          tableId: APPOINTMENT_COLLECTION_ID!,
+          databaseId,
+          tableId: appointmentTableId,
           rowId: appointmentId,
           transactionId,
           data: {
@@ -330,7 +335,7 @@ export async function respondToWaitlistOffer(entryId: string, response: "accept"
       }
 
       await updateRowIfSnapshotCurrentInTransaction(tablesDB, {
-        databaseId: DATABASE_ID!,
+        databaseId,
         tableId: WAITLIST_TABLE,
         rowId: entryId,
         expectedUpdatedAt: String(entry.$updatedAt || ""),
@@ -374,13 +379,13 @@ export async function respondToWaitlistOffer(entryId: string, response: "accept"
     }
     if (message === "PATIENT_TIME_CONFLICT") {
       const failedEntry = await tablesDB.getRow({
-        databaseId: DATABASE_ID!,
+        databaseId,
         tableId: WAITLIST_TABLE,
         rowId: entryId,
       }).catch(() => null);
       if (failedEntry) {
         await updateRowIfSnapshotCurrent(tablesDB, {
-          databaseId: DATABASE_ID!,
+          databaseId,
           tableId: WAITLIST_TABLE,
           rowId: entryId,
           expectedUpdatedAt: String(failedEntry.$updatedAt || ""),
@@ -399,13 +404,13 @@ export async function respondToWaitlistOffer(entryId: string, response: "accept"
       "CLINIC_MAX_ADVANCE", "CLINIC_SLOT_INTERVAL", "CLINIC_DAILY_LIMIT",
     ].includes(message)) {
       const failedEntry = await tablesDB.getRow({
-        databaseId: DATABASE_ID!,
+        databaseId,
         tableId: WAITLIST_TABLE,
         rowId: entryId,
       }).catch(() => null);
       if (failedEntry) {
         await updateRowIfSnapshotCurrent(tablesDB, {
-          databaseId: DATABASE_ID!,
+          databaseId,
           tableId: WAITLIST_TABLE,
           rowId: entryId,
           expectedUpdatedAt: String(failedEntry.$updatedAt || ""),

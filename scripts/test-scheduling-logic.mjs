@@ -923,8 +923,9 @@ assert.ok(
 );
 assert.ok(
   scheduleLockSources[1].includes('Query.equal("status", ["offered"])') &&
-    scheduleLockSources[1].includes("offerExpiresAt"),
-  "unexpired waitlist offers must be treated as availability holds",
+    scheduleLockSources[1].includes("offerExpiresAt") &&
+    scheduleLockSources[1].includes("activeOffersOnClinicDay"),
+  "unexpired waitlist offers must be treated as availability and daily-capacity holds",
 );
 assert.ok(
   scheduleLockSources[2].includes("withAppointmentScheduleLocks") &&
@@ -943,6 +944,10 @@ const scheduleMutationSources = await Promise.all([
 assert.ok(
   scheduleMutationSources.every(source => source.includes("withAppointmentScheduleLocks")),
   "doctor, admin/patient-booking and waitlist-accept scheduling writes must share the same mutex",
+);
+assert.ok(
+  scheduleMutationSources[2].includes("durationMinutes,\n        appointmentId,\n        entryId,"),
+  "waitlist acceptance must exclude its deterministic appointment row and its own offer during final validation",
 );
 for (const [index, source] of appointmentMutationSources.entries()) {
   assert.ok(

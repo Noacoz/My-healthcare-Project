@@ -180,8 +180,18 @@ export async function assertDoctorAvailability(
       requestedStart - bufferMs < offeredEnd;
   });
 
+  const activeOffersOnClinicDay = activeOffers.filter(offer => {
+    if (excludeWaitlistEntryId && offer.$id === excludeWaitlistEntryId) return false;
+    const expiresAt = new Date(String(offer.offerExpiresAt || "")).getTime();
+    const offeredStart = new Date(String(offer.offeredSchedule || "")).getTime();
+    return Number.isFinite(offeredStart) &&
+      (!Number.isFinite(expiresAt) || expiresAt > now) &&
+      clinicDateKey(new Date(offeredStart), rules.timezone) === clinicDateKey(startAt, rules.timezone);
+  });
+
   if (conflict || offeredConflict) throw new Error("DOCTOR_TIME_CONFLICT");
-  if (rules.maxDailyAppointments > 0 && activeOnClinicDay.length >= rules.maxDailyAppointments) {
+  if (rules.maxDailyAppointments > 0 &&
+      activeOnClinicDay.length + activeOffersOnClinicDay.length >= rules.maxDailyAppointments) {
     throw new Error("CLINIC_DAILY_LIMIT");
   }
 
