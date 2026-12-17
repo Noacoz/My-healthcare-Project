@@ -18,7 +18,7 @@ const { generateBookableSlots } = await loadTypeScriptModule("lib/availability-s
 const { parseDateTimeLocalInTimeZone, formatInTimeZone } = await loadTypeScriptModule("lib/timezone.ts");
 const { isAuthorizedCronRequest } = await loadTypeScriptModule("lib/cron-auth.ts");
 const { getReminderAppointmentWindow, decideReminderClaim, getReminderRunHealth } = await loadTypeScriptModule("lib/reminder-scheduler-logic.ts");
-const { canDoctorAccessMedicalRecord } = await loadTypeScriptModule("lib/clinical-record-access.ts");
+const { canDoctorAccessMedicalRecord, decideMedicalRecordSharingTransition } = await loadTypeScriptModule("lib/clinical-record-access.ts");
 const { validateVitalMeasurementCombination } = await loadTypeScriptModule("lib/vital-signs.ts");
 const { decidePrescriptionStatusTransition } = await loadTypeScriptModule("lib/prescription-reconciliation.ts");
 const { decideLabOrderProgress, canPatientViewLabResult, canDoctorReviewLabResult } = await loadTypeScriptModule("lib/lab-workflow.ts");
@@ -416,6 +416,97 @@ assert.equal(
 );
 
 console.log("PASS: medical-record privacy, explicit sharing, revocation and encounter authorization assertions.");
+
+const privateToShare = decideMedicalRecordSharingTransition({
+  currentStatus: "private",
+  targetDoctorId: "doctor-1",
+  share: true,
+});
+assert.deepEqual(
+  privateToShare,
+  { allowed: true, noOp: false, status: "shared" },
+  "a private document can be explicitly shared with the active primary doctor",
+);
+assert.deepEqual(
+  decideMedicalRecordSharingTransition({
+    currentStatus: "shared",
+    currentSharedDoctorId: "doctor-1",
+    targetDoctorId: "doctor-1",
+    share: true,
+  }),
+  { allowed: true, noOp: true, status: "shared" },
+  "repeating the same share is idempotent and must not send duplicate notifications",
+);
+assert.equal(
+  decideMedicalRecordSharingTransition({
+    currentStatus: "shared",
+    currentSharedDoctorId: "doctor-1",
+    targetDoctorId: "doctor-2",
+    share: true,
+  }).allowed,
+  false,
+  "a patient must revoke the previous physician before sharing with a new physician",
+);
+assert.equal(
+  decideMedicalRecordSharingTransition({
+    currentStatus: "shared",
+    currentSharedDoctorId: null,
+    targetDoctorId: "doctor-2",
+    share: true,
+  }).allowed,
+  false,
+  "an incomplete existing share must fail closed",
+);
+assert.deepEqual(
+  decideMedicalRecordSharingTransition({
+    currentStatus: "shared",
+    currentSharedDoctorId: "doctor-1",
+    targetDoctorId: "doctor-1",
+    share: false,
+  }),
+  { allowed: true, noOp: false, status: "revoked" },
+  "an active share can be revoked",
+);
+assert.deepEqual(
+  decideMedicalRecordSharingTransition({
+    currentStatus: "revoked",
+    currentSharedDoctorId: "doctor-1",
+    targetDoctorId: "doctor-2",
+    share: false,
+  }),
+  { allowed: true, noOp: true, status: "revoked" },
+  "repeating a revocation is idempotent",
+);
+assert.deepEqual(
+  decideMedicalRecordSharingTransition({
+    currentStatus: "private",
+    targetDoctorId: "doctor-1",
+    share: false,
+  }),
+  { allowed: true, noOp: true, status: "private" },
+  "revoking an already private document is a harmless no-op",
+);
+assert.equal(
+  decideMedicalRecordSharingTransition({
+    currentStatus: "shared",
+    currentSharedDoctorId: "doctor-1",
+    share: true,
+  }).allowed,
+  false,
+  "sharing without a selected primary physician is denied",
+);
+assert.equal(
+  decideMedicalRecordSharingTransition({
+    currentStatus: "unknown",
+    targetDoctorId: "doctor-1",
+    share: true,
+  }).allowed,
+  false,
+  "unknown persisted sharing states fail closed",
+);
+
+console.log("PASS: medical-record sharing transition, idempotency and physician-change assertions.");
+
 
 
 
