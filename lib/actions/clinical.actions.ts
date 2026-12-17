@@ -445,7 +445,7 @@ export async function setDoctorAppointmentOutcome(
       data: { status: outcome },
     });
 
-    await Promise.all([
+    const sideEffects = await Promise.allSettled([
       createCarePulseNotification({
         recipientUserId: String(appointment.userId),
         recipientRole: "patient",
@@ -477,6 +477,13 @@ export async function setDoctorAppointmentOutcome(
           : "Doctor marked appointment no-show.",
       }),
     ]);
+    const sideEffectWarning = sideEffects.some((result) =>
+      result.status === "rejected" ||
+      (result.status === "fulfilled" && result.value === false)
+    );
+    if (sideEffectWarning) {
+      console.error("Appointment outcome saved but one or more follow-up events failed.");
+    }
 
     revalidatePath("/doctor");
     revalidatePath("/admin");
@@ -487,6 +494,9 @@ export async function setDoctorAppointmentOutcome(
     return {
       success: true as const,
       appointment: parseStringify(updated),
+      warning: sideEffectWarning
+        ? "The appointment outcome was saved, but an audit or notification event needs administrator review."
+        : undefined,
     };
   } catch (error: unknown) {
     const code = getErrorCode(error);
@@ -911,7 +921,7 @@ export async function createClinicalNote(input: unknown) {
       },
     });
 
-    await Promise.all([
+    const sideEffects = await Promise.allSettled([
       createCarePulseNotification({
         recipientUserId: String(context.patient.userId),
         recipientRole: "patient",
@@ -933,6 +943,13 @@ export async function createClinicalNote(input: unknown) {
         summary: "Doctor saved a signed consultation entry.",
       }),
     ]);
+    const sideEffectWarning = sideEffects.some((result) =>
+      result.status === "rejected" ||
+      (result.status === "fulfilled" && result.value === false)
+    );
+    if (sideEffectWarning) {
+      console.error("Clinical note saved but one or more follow-up events failed.");
+    }
 
     revalidatePath("/doctor");
     revalidatePath(
@@ -942,6 +959,9 @@ export async function createClinicalNote(input: unknown) {
     return {
       success: true as const,
       note: parseStringify(row),
+      warning: sideEffectWarning
+        ? "The clinical note was saved, but an audit or notification event needs administrator review."
+        : undefined,
     };
   } catch (error: unknown) {
     const code = getErrorCode(error);
@@ -1187,11 +1207,11 @@ export async function createLabOrder(input: unknown) {
         resourceId: String(row.$id),
       }),
     ]);
-    const auditWarning = sideEffects.some((result) => result.status === "rejected");
+    const auditWarning = sideEffects.some((result) => result.status === "rejected" || (result.status === "fulfilled" && result.value === false));
     if (auditWarning) {
       console.error("Laboratory order saved but one or more follow-up events failed:", {
         labOrderId: String(row.$id),
-        failedEffects: sideEffects.filter((result) => result.status === "rejected").length,
+        failedEffects: sideEffects.filter((result) => result.status === "rejected" || (result.status === "fulfilled" && result.value === false)).length,
       });
     }
 
@@ -1482,13 +1502,13 @@ export async function updateLabOrderProgress(input: unknown) {
         : []),
     ]);
     const auditWarning =
-      postCommitEffects.some((result) => result.status === "rejected") ||
+      postCommitEffects.some((result) => result.status === "rejected" || (result.status === "fulfilled" && result.value === false)) ||
       (transition.status === "cancelled" && !patientUserId);
     if (auditWarning) {
       console.error("Laboratory order updated but one or more follow-up events failed:", {
         labOrderId: String(updated.$id),
         status: transition.status,
-        failedEffects: postCommitEffects.filter((result) => result.status === "rejected").length,
+        failedEffects: postCommitEffects.filter((result) => result.status === "rejected" || (result.status === "fulfilled" && result.value === false)).length,
       });
     }
 
@@ -1649,12 +1669,12 @@ export async function reviewLabOrderResult(labOrderId: string) {
         resourceId: labOrderId,
       }),
     ]);
-    const auditWarning = postReviewEffects.some((result) => result.status === "rejected");
+    const auditWarning = postReviewEffects.some((result) => result.status === "rejected" || (result.status === "fulfilled" && result.value === false));
     if (auditWarning) {
       console.error("Laboratory result released but one or more follow-up events failed:", {
         labOrderId,
         patientId: String(patient.$id),
-        failedEffects: postReviewEffects.filter((result) => result.status === "rejected").length,
+        failedEffects: postReviewEffects.filter((result) => result.status === "rejected" || (result.status === "fulfilled" && result.value === false)).length,
       });
     }
 
@@ -1759,7 +1779,7 @@ export async function createPrescription(input: unknown) {
       },
     });
 
-    await Promise.all([
+    const sideEffects = await Promise.allSettled([
       createCarePulseNotification({
         recipientUserId: String(context.patient.userId),
         recipientRole: "patient",
@@ -1779,6 +1799,13 @@ export async function createPrescription(input: unknown) {
         summary: "Doctor issued a prescription.",
       }),
     ]);
+    const sideEffectWarning = sideEffects.some((result) =>
+      result.status === "rejected" ||
+      (result.status === "fulfilled" && result.value === false)
+    );
+    if (sideEffectWarning) {
+      console.error("Prescription issue saved but one or more follow-up events failed.");
+    }
 
     revalidatePath("/doctor");
     revalidatePath(
@@ -1788,6 +1815,9 @@ export async function createPrescription(input: unknown) {
     return {
       success: true as const,
       prescription: parseStringify(row),
+      warning: sideEffectWarning
+        ? "The prescription was saved, but an audit or notification event needs administrator review."
+        : undefined,
     };
   } catch (error: unknown) {
     const code = getErrorCode(error);
@@ -1947,7 +1977,7 @@ export async function updatePrescriptionStatus(input: unknown) {
       "/patients/" + String(appointment.userId) + "/dashboard"
     );
 
-    const auditWarning = auditResult.some((result) => result.status === "rejected");
+    const auditWarning = auditResult.some((result) => result.status === "rejected" || (result.status === "fulfilled" && result.value === false));
 
     if (auditWarning) {
       console.error("Prescription status changed but audit event failed:", {
@@ -2743,11 +2773,11 @@ export async function uploadMedicalRecord(formData: FormData) {
           : "Patient uploaded a medical document.",
       }),
     ]);
-    const sideEffectWarning = sideEffects.some((result) => result.status === "rejected");
+    const sideEffectWarning = sideEffects.some((result) => result.status === "rejected" || (result.status === "fulfilled" && result.value === false));
     if (sideEffectWarning) {
       console.error("Medical record saved but one or more follow-up events failed:", {
         recordId: String(row.$id),
-        failedEffects: sideEffects.filter((result) => result.status === "rejected").length,
+        failedEffects: sideEffects.filter((result) => result.status === "rejected" || (result.status === "fulfilled" && result.value === false)).length,
       });
     }
 
@@ -2984,12 +3014,12 @@ export async function updateMedicalRecordSharing(
         : []),
     ]);
 
-    const sideEffectWarning = sideEffects.some((result) => result.status === "rejected");
+    const sideEffectWarning = sideEffects.some((result) => result.status === "rejected" || (result.status === "fulfilled" && result.value === false));
     if (sideEffectWarning) {
       console.error("Medical record sharing changed but one or more follow-up events failed:", {
         recordId,
         sharingStatus: shareWithPrimaryDoctor ? "shared" : "revoked",
-        failedEffects: sideEffects.filter((result) => result.status === "rejected").length,
+        failedEffects: sideEffects.filter((result) => result.status === "rejected" || (result.status === "fulfilled" && result.value === false)).length,
       });
     }
 
