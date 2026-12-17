@@ -75,6 +75,7 @@ export function MedicalRecordSharingControl({
         doctorName: result.sharedWithDoctorName || "",
       });
       setMessage(result.message);
+      if (result.warning) setError(result.warning);
     } catch {
       setError("Document access could not be changed. Please try again.");
     } finally {
