@@ -19,6 +19,7 @@ const { parseDateTimeLocalInTimeZone, formatInTimeZone } = await loadTypeScriptM
 const { isAuthorizedCronRequest } = await loadTypeScriptModule("lib/cron-auth.ts");
 const { getReminderAppointmentWindow, decideReminderClaim, getReminderRunHealth } = await loadTypeScriptModule("lib/reminder-scheduler-logic.ts");
 const { canDoctorAccessMedicalRecord } = await loadTypeScriptModule("lib/clinical-record-access.ts");
+const { validateVitalMeasurementCombination } = await loadTypeScriptModule("lib/vital-signs.ts");
 
 const now = Date.parse("2026-12-16T08:00:00.000Z");
 const rules = {
@@ -414,5 +415,55 @@ assert.equal(
 
 console.log("PASS: medical-record privacy, explicit sharing, revocation and encounter authorization assertions.");
 
+
+
+
+assert.equal(
+  validateVitalMeasurementCombination({}).valid,
+  false,
+  "a vital entry must include at least one measurement",
+);
+assert.equal(
+  validateVitalMeasurementCombination({ systolicMmHg: 120 }).valid,
+  false,
+  "blood pressure must include both systolic and diastolic values",
+);
+assert.equal(
+  validateVitalMeasurementCombination({ diastolicMmHg: 80 }).valid,
+  false,
+  "diastolic-only blood pressure is rejected",
+);
+assert.equal(
+  validateVitalMeasurementCombination({
+    systolicMmHg: 120,
+    diastolicMmHg: 120,
+  }).valid,
+  false,
+  "diastolic must be lower than systolic",
+);
+assert.equal(
+  validateVitalMeasurementCombination({
+    systolicMmHg: 120,
+    diastolicMmHg: 80,
+  }).valid,
+  true,
+  "a complete, ordered blood-pressure pair is accepted",
+);
+assert.equal(
+  validateVitalMeasurementCombination({ heartRateBpm: 72 }).valid,
+  true,
+  "an individual non-pressure observation can be recorded",
+);
+assert.equal(
+  validateVitalMeasurementCombination({
+    systolicMmHg: 120,
+    diastolicMmHg: 80,
+    oxygenSaturationPercent: 0,
+  }).valid,
+  true,
+  "zero oxygen saturation is a recorded numeric value, not a missing field",
+);
+
+console.log("PASS: vital measurement completeness and consistency assertions.");
 
 console.log("PASS: scheduling, timezone, UTF-8 cron-auth, reminder-claim and medical-record access assertions.");
