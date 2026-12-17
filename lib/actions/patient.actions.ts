@@ -507,7 +507,7 @@ export async function updatePatientClinicalHistory(input: unknown) {
       },
     });
 
-    await createCarePulseAuditEvent({
+    const auditRecorded = await createCarePulseAuditEvent({
       actorUserId: account.$id,
       actorRole: "patient",
       action: "patient.clinical_history_updated",
@@ -522,7 +522,12 @@ export async function updatePatientClinicalHistory(input: unknown) {
 
     return {
       success: true as const,
-      message: "Your self-reported health information has been updated.",
+      message: auditRecorded
+        ? "Your self-reported health information has been updated."
+        : "Your health information was saved, but the audit event needs administrator review.",
+      warning: auditRecorded
+        ? undefined
+        : "The update succeeded, but the audit event could not be recorded.",
       patient: parseStringify(updated),
     };
   } catch (error: unknown) {
