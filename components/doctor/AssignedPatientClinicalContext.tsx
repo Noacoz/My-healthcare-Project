@@ -78,6 +78,7 @@ type PatientContext = {
     resultUrgency: string;
     resultEnteredAt: string;
     reviewedAt: string;
+    cancellationReason: string;
   }>;
 };
 
@@ -456,7 +457,9 @@ export function AssignedPatientClinicalContext({
                             )}
                           </div>
                         ) : order.status === "cancelled" ? (
-                          <p className="mt-3 text-xs text-dark-600">Cancelled: {order.instructions || "See clinic staff for details."}</p>
+                          <p className="mt-3 text-xs text-dark-600">
+                            Cancelled: {order.cancellationReason || "Contact clinic staff for details."}
+                          </p>
                         ) : (
                           <p className="mt-3 text-xs text-dark-600">
                             {order.status === "requested"
