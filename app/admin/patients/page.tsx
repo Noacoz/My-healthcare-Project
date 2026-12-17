@@ -1,7 +1,7 @@
 
 import { PasskeyModal } from "@/components/PasskeyModal";
 import { getAdminPatientDirectory } from "@/lib/actions/admin.actions";
-import { requireAdmin } from "@/lib/auth";
+import { requireAdminPermission } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +16,7 @@ type AdminPatientRow = {
 
 export default async function AdminPatientsPage() {
   try {
-    await requireAdmin();
+    await requireAdminPermission("patients:read");
   } catch {
     return <PasskeyModal />;
   }
