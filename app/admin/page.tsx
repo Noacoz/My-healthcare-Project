@@ -9,10 +9,10 @@ import { getRecentAppointmentList } from "@/lib/actions/appointment.actions";
 import { getAdminServiceCatalog } from "@/lib/actions/catalog.actions";
 import { getMyNotifications } from "@/lib/actions/notification.actions";
 import { requireAdminWorkspace } from "@/lib/auth";
-import { getCarePulseRolePermissions } from "@/lib/iam";
 import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import { appointmentStatusChartData, monthlyRecordChartData } from "@/lib/dashboard-analytics";
 import { getActiveDoctorDirectory } from "@/lib/doctor-directory";
+import { getCarePulseRolePermissions } from "@/lib/iam";
 import type { Appointment } from "@/types/appwrite.types";
 
 const AdminPage = async () => {
