@@ -5,6 +5,7 @@ import { PasskeyModal } from "@/components/PasskeyModal";
 import { getAdminAppointmentCalendar, getRecentAppointmentList } from "@/lib/actions/appointment.actions";
 import { getAdminServiceCatalog } from "@/lib/actions/catalog.actions";
 import { requireAdminPermission } from "@/lib/auth";
+import { getCarePulseRolePermissions } from "@/lib/iam";
 import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import { getActiveDoctorDirectory } from "@/lib/doctor-directory";
 import { formatInTimeZone } from "@/lib/timezone";
@@ -13,17 +14,15 @@ import type { Appointment } from "@/types/appwrite.types";
 export const dynamic = "force-dynamic";
 
 export default async function AdminAppointmentsPage() {
-  try {
-    await requireAdminPermission("appointments:manage");
-  } catch {
-    return <PasskeyModal />;
-  }
+  const account = await requireAdminPermission("appointments:manage").catch(() => null);
+  if (!account) return <PasskeyModal />;
+  const permissions = getCarePulseRolePermissions(account.labels);
 
   const [appointments, calendar, directory, catalog, rules] = await Promise.all([
     getRecentAppointmentList(),
     getAdminAppointmentCalendar(),
-    getActiveDoctorDirectory(),
-    getAdminServiceCatalog().catch(() => null),
+    permissions.has("doctors:read") ? getActiveDoctorDirectory() : Promise.resolve({ ready: true, registryAvailable: true, doctors: [], total: 0 }),
+    permissions.has("departments:read") ? getAdminServiceCatalog().catch(() => null) : Promise.resolve(null),
     getClinicSchedulingRules(),
   ]);
 
