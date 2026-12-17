@@ -18,6 +18,7 @@ const { generateBookableSlots } = await loadTypeScriptModule("lib/availability-s
 const { parseDateTimeLocalInTimeZone, formatInTimeZone } = await loadTypeScriptModule("lib/timezone.ts");
 const { isAuthorizedCronRequest } = await loadTypeScriptModule("lib/cron-auth.ts");
 const { getReminderAppointmentWindow, decideReminderClaim, getReminderRunHealth } = await loadTypeScriptModule("lib/reminder-scheduler-logic.ts");
+const { canDoctorAccessMedicalRecord } = await loadTypeScriptModule("lib/clinical-record-access.ts");
 
 const now = Date.parse("2026-12-16T08:00:00.000Z");
 const rules = {
@@ -242,4 +243,176 @@ assert.throws(() => getReminderRunHealth({
   waitlistSweepFailed: false,
 }), RangeError);
 
-console.log("PASS: scheduling, timezone, UTF-8 cron-auth and reminder-claim logic assertions.");
+
+const doctorRecordBase = {
+  doctorId: "doctor-1",
+  patientUserId: "patient-user-1",
+  recordPatientMatches: true,
+  uploadedByRole: "patient",
+  recordDoctorId: null,
+  sharingStatus: "private",
+  sharedWithDoctorId: null,
+  appointment: {
+    doctorId: "doctor-1",
+    patientUserId: "patient-user-1",
+    status: "scheduled",
+    started: true,
+  },
+};
+
+assert.equal(
+  canDoctorAccessMedicalRecord(doctorRecordBase),
+  false,
+  "a patient upload stays private even when it is linked to the assigned appointment",
+);
+assert.equal(
+  canDoctorAccessMedicalRecord({
+    ...doctorRecordBase,
+    sharingStatus: "shared",
+    sharedWithDoctorId: "doctor-1",
+    appointment: null,
+  }),
+  true,
+  "an explicit current share grants the named doctor access without an appointment",
+);
+assert.equal(
+  canDoctorAccessMedicalRecord({
+    ...doctorRecordBase,
+    sharingStatus: "shared",
+    sharedWithDoctorId: "doctor-2",
+    appointment: null,
+  }),
+  false,
+  "a share to another doctor never grants access",
+);
+assert.equal(
+  canDoctorAccessMedicalRecord({
+    ...doctorRecordBase,
+    sharingStatus: "revoked",
+    sharedWithDoctorId: "doctor-1",
+    appointment: null,
+  }),
+  false,
+  "revoked shares no longer grant access",
+);
+assert.equal(
+  canDoctorAccessMedicalRecord({
+    ...doctorRecordBase,
+    sharingStatus: "shared",
+    sharedWithDoctorId: "doctor-1",
+    recordPatientMatches: false,
+  }),
+  false,
+  "a document whose patient row does not match is denied even when share metadata matches",
+);
+assert.equal(
+  canDoctorAccessMedicalRecord({
+    ...doctorRecordBase,
+    uploadedByRole: "doctor",
+    recordDoctorId: "doctor-1",
+  }),
+  true,
+  "the authoring doctor can access their own document for the started assigned encounter",
+);
+assert.equal(
+  canDoctorAccessMedicalRecord({
+    ...doctorRecordBase,
+    uploadedByRole: "doctor",
+    recordDoctorId: "doctor-2",
+  }),
+  false,
+  "a different doctor cannot access a clinician-authored encounter document",
+);
+assert.equal(
+  canDoctorAccessMedicalRecord({
+    ...doctorRecordBase,
+    uploadedByRole: "doctor",
+    recordDoctorId: "doctor-1",
+    appointment: {
+      doctorId: "doctor-1",
+      patientUserId: "another-patient",
+      status: "scheduled",
+      started: true,
+    },
+  }),
+  false,
+  "the encounter must belong to the same patient account",
+);
+assert.equal(
+  canDoctorAccessMedicalRecord({
+    ...doctorRecordBase,
+    uploadedByRole: "doctor",
+    recordDoctorId: "doctor-1",
+    appointment: {
+      doctorId: "doctor-1",
+      patientUserId: "patient-user-1",
+      status: "scheduled",
+      started: false,
+    },
+  }),
+  false,
+  "a future appointment does not grant encounter-document access",
+);
+assert.equal(
+  canDoctorAccessMedicalRecord({
+    ...doctorRecordBase,
+    uploadedByRole: "doctor",
+    recordDoctorId: "doctor-1",
+    appointment: {
+      doctorId: "doctor-1",
+      patientUserId: "patient-user-1",
+      status: "pending",
+      started: true,
+    },
+  }),
+  false,
+  "a pending appointment does not grant encounter-document access",
+);
+assert.equal(
+  canDoctorAccessMedicalRecord({
+    ...doctorRecordBase,
+    uploadedByRole: "doctor",
+    recordDoctorId: "doctor-1",
+    appointment: {
+      doctorId: "doctor-1",
+      patientUserId: "patient-user-1",
+      status: "completed",
+      started: true,
+    },
+  }),
+  true,
+  "the authoring doctor retains access for a completed encounter",
+);
+assert.equal(
+  canDoctorAccessMedicalRecord({
+    ...doctorRecordBase,
+    uploadedByRole: null,
+    recordDoctorId: "doctor-1",
+  }),
+  true,
+  "legacy clinician records with a matching doctorId remain accessible",
+);
+assert.equal(
+  canDoctorAccessMedicalRecord({
+    ...doctorRecordBase,
+    uploadedByRole: null,
+    recordDoctorId: null,
+  }),
+  false,
+  "legacy records without a verified author remain private",
+);
+assert.equal(
+  canDoctorAccessMedicalRecord({
+    ...doctorRecordBase,
+    doctorId: "",
+    sharingStatus: "shared",
+    sharedWithDoctorId: "doctor-1",
+  }),
+  false,
+  "an unauthenticated doctor identity never receives access",
+);
+
+console.log("PASS: medical-record privacy, explicit sharing, revocation and encounter authorization assertions.");
+
+
+console.log("PASS: scheduling, timezone, UTF-8 cron-auth, reminder-claim and medical-record access assertions.");
