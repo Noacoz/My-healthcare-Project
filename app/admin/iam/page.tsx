@@ -34,12 +34,8 @@ const permissionLabels: Record<string, string> = {
 };
 
 export default async function AdminIamPage() {
-  let account;
-  try {
-    account = await requireAdminPermission("iam:read");
-  } catch {
-    return <PasskeyModal />;
-  }
+  const account = await requireAdminPermission("iam:read").catch(() => null);
+  if (!account) return <PasskeyModal />;
 
   const groups = ["platform", "operations", "clinical", "specialist"] as const;
   const permissions = Array.from(new Set(CAREPULSE_ROLES.flatMap((role) => role.permissions))).sort();
