@@ -12,8 +12,8 @@ import { DoctorOutcomeControls } from "@/components/doctor/DoctorOutcomeControls
 import { DoctorWorkloadPanel } from "@/components/doctor/DoctorWorkloadPanel";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 import { StatusBadge } from "@/components/StatusBadge";
-import { getDoctorAvailability } from "@/lib/actions/availability.actions";
 import { getDoctorAppointmentAnalytics } from "@/lib/actions/analytics.actions";
+import { getDoctorAvailability } from "@/lib/actions/availability.actions";
 import { getDoctorClinicalData, getDoctorSharedMedicalRecords } from "@/lib/actions/clinical.actions";
 import { getMyNotifications } from "@/lib/actions/notification.actions";
 import { getDoctorPortalData } from "@/lib/actions/portal.actions";
