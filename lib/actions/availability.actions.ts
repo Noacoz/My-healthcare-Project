@@ -532,7 +532,7 @@ export async function getDoctorBookableAvailability(doctorName: string, duration
 }
 
 export async function getAvailabilityDirectory() {
-  await requireAdmin();
+  await requireAdminPermission("scheduling:manage");
   requireAvailabilityConfig();
 
   const result = await tablesDB.listRows({
