@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 
 import { DashboardAnalytics } from "@/components/dashboard/DashboardAnalytics";
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
+import { WorldTimeZonePanel } from "@/components/dashboard/WorldTimeZonePanel";
 import { AssignedPatientClinicalContext } from "@/components/doctor/AssignedPatientClinicalContext";
 import { DoctorAppointmentControls } from "@/components/doctor/DoctorAppointmentControls";
 import { DoctorAvailabilityManager } from "@/components/doctor/DoctorAvailabilityManager";
@@ -92,6 +93,8 @@ export default async function DoctorDashboard() {
             Review the appointments assigned to your verified clinical profile.
           </p>
         </section>
+
+        <WorldTimeZonePanel />
 
         <NotificationCenter
           ready={notifications.ready}
