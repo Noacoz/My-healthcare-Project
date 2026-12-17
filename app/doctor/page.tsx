@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 
 import { DashboardAnalytics } from "@/components/dashboard/DashboardAnalytics";
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
+import { DoctorLabReviewPanel } from "@/components/doctor/DoctorLabReviewPanel";
 import { WorldTimeZonePanel } from "@/components/dashboard/WorldTimeZonePanel";
 import { AssignedPatientClinicalContext } from "@/components/doctor/AssignedPatientClinicalContext";
 import { DoctorAppointmentControls } from "@/components/doctor/DoctorAppointmentControls";
@@ -63,7 +64,9 @@ export default async function DoctorDashboard() {
     getDoctorAppointmentAnalytics(24),
   ]);
   const clinicalNotes = clinicalData.notes as Array<{ $id: string }>;
-  const prescriptions = clinicalData.prescriptions as Array<{ $id: string }>;
+  const prescriptions = clinicalData.prescriptions as Array<{ $id: string; status?: string }>;
+  const labOrders = (clinicalData.labOrders || []) as Array<{ $id: string; patientId?: string; appointmentId?: string; testName?: string; priority?: string; status?: string; resultSummary?: string; resultDetails?: string; resultEnteredAt?: string }>;
+  const labResultsAwaitingReview = labOrders.filter((order) => order.status === "result_ready").length;
 
   const appointments = data.appointments as unknown as Array<{
     $id: string;
@@ -192,7 +195,13 @@ export default async function DoctorDashboard() {
           )}
         </section>
 
-        <section className="grid gap-4 sm:grid-cols-3 xl:grid-cols-5">
+        <DoctorLabReviewPanel
+          orders={labOrders}
+          ready={Boolean(clinicalData.labOrdersReady)}
+          reason={clinicalData.labOrdersReason}
+        />
+
+        <section className="grid gap-4 sm:grid-cols-3 xl:grid-cols-6">
           <article className="rounded-2xl border border-dark-400 bg-dark-200 p-5">
             <p className="text-sm text-dark-700">Assigned appointments</p>
             <p className="mt-3 text-3xl font-bold tabular-nums">{data.totalAppointments}</p>
@@ -212,6 +221,10 @@ export default async function DoctorDashboard() {
           <article className="rounded-2xl border border-dark-400 bg-dark-200 p-5">
             <p className="text-sm text-dark-700">Prescriptions</p>
             <p className="mt-3 text-3xl font-bold tabular-nums">{clinicalData.ready ? prescriptions.length : "—"}</p>
+          </article>
+          <article className="rounded-2xl border border-dark-400 bg-dark-200 p-5">
+            <p className="text-sm text-dark-700">Lab results to review</p>
+            <p className="mt-3 text-3xl font-bold tabular-nums">{clinicalData.labOrdersReady ? labResultsAwaitingReview : "—"}</p>
           </article>
         </section>
 
