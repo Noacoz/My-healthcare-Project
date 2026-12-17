@@ -935,12 +935,14 @@ assert.ok(
   scheduleLockSources[3].includes("CAREPULSE_SCHEDULE_LOCK_SECRET: APPOINTMENT_SCHEDULE_LOCK_SECRET"),
   "the dedicated stable lock secret must be wired from server environment",
 );
+const scheduleMutationSources = await Promise.all([
+  readFile(new URL("../lib/actions/doctor-appointment.actions.ts", import.meta.url), "utf8"),
+  readFile(new URL("../lib/actions/appointment.actions.ts", import.meta.url), "utf8"),
+  readFile(new URL("../lib/actions/waitlist.actions.ts", import.meta.url), "utf8"),
+]);
 assert.ok(
-  appointmentMutationSources[0].includes("withAppointmentScheduleLocks") &&
-    appointmentMutationSources[1].includes("withAppointmentScheduleLocks") &&
-    appointmentMutationSources[2].includes("withAppointmentScheduleLocks") &&
-    appointmentMutationSources[3].includes("withAppointmentScheduleLocks"),
-  "patient, doctor, admin and waitlist-accept scheduling writes must share the same mutex",
+  scheduleMutationSources.every(source => source.includes("withAppointmentScheduleLocks")),
+  "doctor, admin/patient-booking and waitlist-accept scheduling writes must share the same mutex",
 );
 for (const [index, source] of appointmentMutationSources.entries()) {
   assert.ok(
