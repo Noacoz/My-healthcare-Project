@@ -17,7 +17,7 @@ import { getDoctorClinicalData, getDoctorSharedMedicalRecords } from "@/lib/acti
 import { getMyNotifications } from "@/lib/actions/notification.actions";
 import { getDoctorPortalData } from "@/lib/actions/portal.actions";
 import { isCrossRoleAccount, requireDoctor } from "@/lib/auth";
-import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
+import { clinicDateKey, getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import { appointmentStatusFromRows, monthlyRecordChartData } from "@/lib/dashboard-analytics";
 import { formatDateTime } from "@/lib/utils";
 
@@ -77,6 +77,15 @@ export default async function DoctorDashboard() {
 
   const statusChart = appointmentStatusFromRows(appointments);
   const appointmentTrend = monthlyRecordChartData(appointments, "schedule");
+  const clinicToday = clinicDateKey(new Date(), schedulingRules.timezone);
+  const todayAppointments = appointments.filter((appointment) => {
+    const date = new Date(String(appointment.schedule));
+    return Number.isFinite(date.getTime()) && clinicDateKey(date, schedulingRules.timezone) === clinicToday;
+  });
+  const todayPending = todayAppointments.filter((appointment) => appointment.status === "pending").length;
+  const todayUpcoming = todayAppointments.filter((appointment) =>
+    appointment.status === "scheduled" && new Date(String(appointment.schedule)).getTime() >= Date.now()
+  ).length;
 
   return (
     <DashboardShell role="doctor" crossRoleAccess={crossRoleAccess} patientUserId={account.$id}>
@@ -95,6 +104,24 @@ export default async function DoctorDashboard() {
         </section>
 
         <WorldTimeZonePanel />
+
+        <section aria-label="Today's clinical workload" className="grid gap-3 sm:grid-cols-3">
+          <article className="rounded-2xl border border-dark-400 bg-dark-200 p-4">
+            <p className="text-xs text-dark-600">Today's appointments</p>
+            <p className="mt-2 text-2xl font-bold tabular-nums">{todayAppointments.length}</p>
+            <p className="mt-1 text-xs text-dark-700">Using {schedulingRules.timezone}</p>
+          </article>
+          <article className="rounded-2xl border border-dark-400 bg-dark-200 p-4">
+            <p className="text-xs text-dark-600">Awaiting your action</p>
+            <p className="mt-2 text-2xl font-bold tabular-nums">{todayPending}</p>
+            <p className="mt-1 text-xs text-dark-700">Pending appointment requests today</p>
+          </article>
+          <article className="rounded-2xl border border-dark-400 bg-dark-200 p-4">
+            <p className="text-xs text-dark-600">Upcoming confirmed visits</p>
+            <p className="mt-2 text-2xl font-bold tabular-nums">{todayUpcoming}</p>
+            <p className="mt-1 text-xs text-dark-700">Remaining scheduled visits today</p>
+          </article>
+        </section>
 
         <NotificationCenter
           ready={notifications.ready}
