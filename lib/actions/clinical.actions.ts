@@ -659,6 +659,7 @@ export async function getAssignedPatientClinicalContext(appointmentId: string) {
         resultSummary: String(row.resultSummary || ""),
         resultDetails: String(row.resultDetails || ""),
         resultUrgency: String(row.resultUrgency || "routine"),
+        cancellationReason: String(row.cancellationReason || ""),
         resultEnteredAt: String(row.resultEnteredAt || ""),
         reviewedAt: String(row.reviewedAt || ""),
       }));
@@ -1114,7 +1115,7 @@ export async function createLabOrder(input: unknown) {
       },
     });
 
-    const auditResult = await Promise.allSettled([
+    const sideEffects = await Promise.allSettled([
       createCarePulseAuditEvent({
         actorUserId: context.doctor.userId,
         actorRole: "doctor",
@@ -1124,11 +1125,21 @@ export async function createLabOrder(input: unknown) {
         patientId: String(context.patient.$id),
         summary: "Doctor ordered a laboratory test for an assigned encounter.",
       }),
+      createCarePulseNotification({
+        recipientUserId: String(context.appointment.userId),
+        recipientRole: "patient",
+        type: "lab_order_created",
+        title: "A laboratory test was ordered",
+        message: "Your care team has added a laboratory test to your care plan. Results will appear after your ordering doctor reviews them.",
+        resourceType: "lab_order",
+        resourceId: String(row.$id),
+      }),
     ]);
-    const auditWarning = auditResult.some((result) => result.status === "rejected");
+    const auditWarning = sideEffects.some((result) => result.status === "rejected");
     if (auditWarning) {
-      console.error("Laboratory order saved but audit event failed:", {
+      console.error("Laboratory order saved but one or more follow-up events failed:", {
         labOrderId: String(row.$id),
+        failedEffects: sideEffects.filter((result) => result.status === "rejected").length,
       });
     }
 
@@ -1221,7 +1232,6 @@ export async function getAdminLabOrderInbox() {
 
       return {
         $id: String(row.$id),
-        patientId: String(row.patientId),
         patientName: String(patient?.name || "Patient record unavailable"),
         doctorName: String(doctor?.name || "Doctor record unavailable"),
         appointmentId: String(row.appointmentId),
@@ -1344,7 +1354,7 @@ export async function updateLabOrderProgress(input: unknown) {
     });
     transactionOpen = false;
 
-    const auditResult = await Promise.allSettled([
+    const postCommitEffects = await Promise.allSettled([
       createCarePulseAuditEvent({
         actorUserId: admin.$id,
         actorRole: "admin",
@@ -1362,12 +1372,28 @@ export async function updateLabOrderProgress(input: unknown) {
             ? "Authorized clinic staff cancelled a laboratory order before processing."
             : "Authorized clinic staff updated laboratory order progress.",
       }),
+      ...(transition.status === "result_ready"
+        ? [createCarePulseNotification({
+            recipientUserId: String(order.orderedByUserId),
+            recipientRole: "doctor",
+            type: "lab_result_ready",
+            title: transition.resultUrgency === "urgent"
+              ? "Urgent laboratory result awaiting review"
+              : "Laboratory result awaiting review",
+            message: transition.resultUrgency === "urgent"
+              ? "An urgent laboratory report is ready for your review. Please review it promptly."
+              : "A laboratory report for your patient is ready for your review.",
+            resourceType: "lab_order",
+            resourceId: String(updated.$id),
+          })]
+        : []),
     ]);
-    const auditWarning = auditResult.some((result) => result.status === "rejected");
+    const auditWarning = postCommitEffects.some((result) => result.status === "rejected");
     if (auditWarning) {
-      console.error("Laboratory order updated but audit event failed:", {
+      console.error("Laboratory order updated but one or more follow-up events failed:", {
         labOrderId: String(updated.$id),
         status: transition.status,
+        failedEffects: postCommitEffects.filter((result) => result.status === "rejected").length,
       });
     }
 
@@ -1505,7 +1531,7 @@ export async function reviewLabOrderResult(labOrderId: string) {
     });
     transactionOpen = false;
 
-    const auditResult = await Promise.allSettled([
+    const postReviewEffects = await Promise.allSettled([
       createCarePulseAuditEvent({
         actorUserId: doctor.userId,
         actorRole: "doctor",
@@ -1515,12 +1541,22 @@ export async function reviewLabOrderResult(labOrderId: string) {
         patientId: String(patient.$id),
         summary: "The ordering doctor reviewed a laboratory result for the patient.",
       }),
+      createCarePulseNotification({
+        recipientUserId: String(appointment.userId),
+        recipientRole: "patient",
+        type: "lab_result_available",
+        title: "Your laboratory result is available",
+        message: "Your ordering doctor has reviewed your laboratory result. Sign in to your CarePulse portal to view it.",
+        resourceType: "lab_order",
+        resourceId: labOrderId,
+      }),
     ]);
-    const auditWarning = auditResult.some((result) => result.status === "rejected");
+    const auditWarning = postReviewEffects.some((result) => result.status === "rejected");
     if (auditWarning) {
-      console.error("Laboratory result released but audit event failed:", {
+      console.error("Laboratory result released but one or more follow-up events failed:", {
         labOrderId,
         patientId: String(patient.$id),
+        failedEffects: postReviewEffects.filter((result) => result.status === "rejected").length,
       });
     }
 
