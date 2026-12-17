@@ -1,7 +1,7 @@
-import { CAREPULSE_ROLES, getCarePulseRolePermissions } from "@/lib/iam";
 import { IamRoleManager } from "@/components/admin/IamRoleManager";
 import { PasskeyModal } from "@/components/PasskeyModal";
 import { requireAdminPermission } from "@/lib/auth";
+import { CAREPULSE_ROLES, getCarePulseRolePermissions } from "@/lib/iam";
 
 export const dynamic = "force-dynamic";
 
