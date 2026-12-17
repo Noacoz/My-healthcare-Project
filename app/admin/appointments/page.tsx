@@ -4,7 +4,7 @@ import { AppointmentCalendar } from "@/components/appointments/AppointmentCalend
 import { PasskeyModal } from "@/components/PasskeyModal";
 import { getAdminAppointmentCalendar, getRecentAppointmentList } from "@/lib/actions/appointment.actions";
 import { getAdminServiceCatalog } from "@/lib/actions/catalog.actions";
-import { requireAdmin } from "@/lib/auth";
+import { requireAdminPermission } from "@/lib/auth";
 import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import { getActiveDoctorDirectory } from "@/lib/doctor-directory";
 import { formatInTimeZone } from "@/lib/timezone";
@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminAppointmentsPage() {
   try {
-    await requireAdmin();
+    await requireAdminPermission("appointments:manage");
   } catch {
     return <PasskeyModal />;
   }
