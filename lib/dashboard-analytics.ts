@@ -42,11 +42,9 @@ export function appointmentStatusFromRows(
 
 function subtractCalendarMonths(reference: Date, months: number): Date {
   const date = new Date(reference);
-  const originalDay = date.getUTCDate();
   date.setUTCDate(1);
-  date.setUTCMonth(date.getUTCMonth() - months);
-  const lastDay = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate();
-  date.setUTCDate(Math.min(originalDay, lastDay));
+  date.setUTCHours(0, 0, 0, 0);
+  date.setUTCMonth(date.getUTCMonth() - months + 1);
   return date;
 }
 
