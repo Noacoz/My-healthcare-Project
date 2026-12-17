@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { getAssignedPatientClinicalContext } from "@/lib/actions/clinical.actions";
+import { PrescriptionReconciliationControl } from "@/components/doctor/PrescriptionReconciliationControl";
 
 type PatientContext = {
   name: string;
@@ -37,7 +38,7 @@ type PatientContext = {
     status: string;
     signedAt: string;
   }>;
-  activePrescriptions: Array<{
+  recentPrescriptions: Array<{
     $id: string;
     medicationName: string;
     strength: string;
@@ -46,8 +47,12 @@ type PatientContext = {
     frequency: string;
     duration: string;
     instructions: string;
+    status: string;
     prescribedAt: string;
+    statusChangedAt: string;
+    statusChangeReason: string;
   }>;
+  prescriptionReconciliationReady: boolean;
   sharedDocuments: Array<{
     $id: string;
     title: string;
@@ -316,21 +321,21 @@ export function AssignedPatientClinicalContext({
                   )}
                 </section>
 
-                <section className="space-y-3">
-                  <div>
-                    <h4 className="text-sm font-semibold">Active prescriptions</h4>
-                    <p className="mt-1 text-xs text-dark-600">Current active prescription records. Confirm medication use with the patient.</p>
+                <section clas<h4 className="text-sm font-semibold">Medication history</h4>
+                    <p className="mt-1 text-xs text-dark-600">Recent prescriptions across care visits, including active and reconciled medicines. Confirm what the patient is actually taking.</p>
                   </div>
-                  {patient.activePrescriptions.length === 0 ? (
+                  {patient.recentPrescriptions.length === 0 ? (
                     <p className="rounded-lg border border-dashed border-dark-500 p-3 text-sm text-dark-700">
-                      No active prescriptions are recorded.
+                      No prescription records are available.
                     </p>
                   ) : (
-                    patient.activePrescriptions.map((prescription) => (
+                    patient.recentPrescriptions.map((prescription) => (
                       <article key={prescription.$id} className="rounded-lg border border-dark-500 bg-dark-300 p-3">
                         <div className="flex flex-wrap items-start justify-between gap-2">
                           <h5 className="text-sm font-semibold">{prescription.medicationName}</h5>
-                          <span className="text-xs text-dark-600">{dateLabel(prescription.prescribedAt)}</span>
+                          <span className="text-xs capitalize text-dark-600">
+                            {prescription.status} · {dateLabel(prescription.prescribedAt)}
+                          </span>
                         </div>
                         <p className="mt-2 text-sm text-white">
                           {[prescription.strength, prescription.dosage, prescription.route, prescription.frequency, prescription.duration]
@@ -342,10 +347,27 @@ export function AssignedPatientClinicalContext({
                             {prescription.instructions}
                           </p>
                         )}
+                        {prescription.statusChangeReason && (
+                          <p className="mt-2 whitespace-pre-wrap text-xs leading-5 text-dark-600">
+                            Status note: {prescription.statusChangeReason}
+                            {prescription.statusChangedAt
+                              ? " · " + dateLabel(prescription.statusChangedAt)
+                              : ""}
+                          </p>
+                        )}
+                        {prescription.status === "active" && (
+                          <PrescriptionReconciliationControl
+                            prescriptionId={prescription.$id}
+                            initialStatus={prescription.status}
+                            reconciliationReady={patient.prescriptionReconciliationReady}
+                          />
+                        )}
                       </article>
                     ))
                   )}
                 </section>
+              </div>
+
               </div>
 
               <section className="space-y-3">
