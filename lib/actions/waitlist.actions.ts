@@ -11,7 +11,7 @@ import {
   PATIENT_COLLECTION_ID,
   tablesDB,
 } from "@/lib/appwrite.config";
-import { requireAdmin, requireDoctor, requirePatient } from "@/lib/auth";
+import { requireAdminPermission, requireDoctor, requirePatient } from "@/lib/auth";
 import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import { assertDoctorAvailability, assertPatientAvailability } from "@/lib/doctor-availability";
 import { createCarePulseAuditEvent, createCarePulseNotification } from "@/lib/server/operations";
@@ -345,7 +345,7 @@ export async function getDoctorAppointmentWaitlist() {
 }
 
 export async function getAdminAppointmentWaitlist() {
-  await requireAdmin();
+  await requireAdminPermission("appointments:manage");
   if (!DATABASE_ID) return { ready: false as const, entries: [] };
   try {
     const result = await tablesDB.listRows({ databaseId: DATABASE_ID, tableId: WAITLIST_TABLE, queries: [Query.orderDesc("$createdAt"), Query.limit(200)] });
