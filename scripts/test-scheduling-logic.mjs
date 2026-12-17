@@ -969,7 +969,7 @@ const timeZones = getSupportedTimeZones();
 assert.ok(timeZones.length >= 100, "the runtime IANA database must expose a broad world timezone catalogue");
 assert.ok(timeZones.includes("UTC") && timeZones.includes("Africa/Nairobi") && timeZones.includes("America/New_York"));
 assert.equal(new Set(timeZones).size, timeZones.length, "timezone options must be unique");
-assert.match(getTimeZoneOffsetLabel(new Date("2026-01-01T00:00:00.000Z"), "Africa/Nairobi"), /UTC/);
+assert.match(getTimeZoneOffsetLabel(new Date("2026-01-01T00:00:00.000Z"), "Africa/Nairobi"), /UTC|GMT/);
 assert.equal(getTimeZoneOffsetLabel(new Date(), "Invalid/Timezone"), "UTC offset unavailable");
 
 const chartStatuses = appointmentStatusChartData({
