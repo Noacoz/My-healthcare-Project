@@ -16,6 +16,7 @@ async function loadTypeScriptModule(relativePath) {
 
 const { generateBookableSlots } = await loadTypeScriptModule("lib/availability-slots.ts");
 const { parseDateTimeLocalInTimeZone, formatInTimeZone, getSupportedTimeZones, getTimeZoneOffsetLabel } = await loadTypeScriptModule("lib/timezone.ts");
+const { buildOtpRateLimitRowId, evaluateOtpRateLimit } = await loadTypeScriptModule("lib/otp-rate-limit.ts");
 const { isAuthorizedCronRequest } = await loadTypeScriptModule("lib/cron-auth.ts");
 const { getReminderAppointmentWindow, decideReminderClaim, getReminderRunHealth } = await loadTypeScriptModule("lib/reminder-scheduler-logic.ts");
 const { canDoctorAccessMedicalRecord, decideMedicalRecordSharingTransition } = await loadTypeScriptModule("lib/clinical-record-access.ts");
@@ -1062,5 +1063,65 @@ assert.equal(new Set(departmentSlugs).size, departmentSlugs.length, "department 
 assert.ok(operationsMigration.includes("await seedHealthDepartments();"), "operations migration must seed departments idempotently");
 assert.ok(operationsMigration.includes('"DEPARTMENT_COLLECTION_ID"'), "department migration must require the configured department table");
 
+
+const otpRateNow = Date.parse("2026-12-18T09:00:00.000Z");
+const emailRateId = buildOtpRateLimitRowId("email", "patient@example.test", "unit-test-secret");
+const sameEmailRateId = buildOtpRateLimitRowId("email", "patient@example.test", "unit-test-secret");
+const ipRateId = buildOtpRateLimitRowId("ip", "192.0.2.10", "unit-test-secret");
+assert.equal(emailRateId, sameEmailRateId, "email HMAC identifiers must be deterministic");
+assert.equal(emailRateId.length, 36, "Appwrite rate-limit row IDs must fit the 36-character limit");
+assert.ok(emailRateId.startsWith("otp-rate-email-"));
+assert.ok(ipRateId.startsWith("otp-rate-ip-"));
+assert.notEqual(emailRateId, ipRateId, "email and IP scopes must never collide");
+assert.ok(!emailRateId.includes("patient@example.test"), "raw email must not appear in the row ID");
+
+let otpDecision = evaluateOtpRateLimit(null, otpRateNow, 3, 15 * 60 * 1000);
+assert.deepEqual(otpDecision, {
+  allowed: true,
+  failures: 1,
+  lockedUntil: new Date(otpRateNow + 15 * 60 * 1000).toISOString(),
+});
+otpDecision = evaluateOtpRateLimit(otpDecision, otpRateNow + 1000, 3, 15 * 60 * 1000);
+assert.equal(otpDecision.allowed, true);
+assert.equal(otpDecision.failures, 2);
+otpDecision = evaluateOtpRateLimit(otpDecision, otpRateNow + 2000, 3, 15 * 60 * 1000);
+assert.equal(otpDecision.allowed, true);
+assert.equal(otpDecision.failures, 3);
+otpDecision = evaluateOtpRateLimit(otpDecision, otpRateNow + 3000, 3, 15 * 60 * 1000);
+assert.equal(otpDecision.allowed, false, "fourth request inside the 3-request email window must be denied");
+assert.equal(otpDecision.failures, 3);
+otpDecision = evaluateOtpRateLimit({
+  failures: 10,
+  lockedUntil: new Date(otpRateNow + 15 * 60 * 1000).toISOString(),
+}, otpRateNow + 15 * 60 * 1000, 10, 15 * 60 * 1000);
+assert.equal(otpDecision.allowed, true, "expired rate-limit windows reset cleanly");
+assert.equal(otpDecision.failures, 1);
+assert.equal(evaluateOtpRateLimit({ failures: "corrupt", lockedUntil: "bad-date" }, otpRateNow, 3, 900000).allowed, false,
+  "corrupt limiter state must fail closed");
+assert.throws(() => evaluateOtpRateLimit(null, otpRateNow, 0, 900000), RangeError);
+
+const patientAuthSource = await readFile(
+  new URL("../lib/actions/patient-auth.actions.ts", import.meta.url),
+  "utf8",
+);
+assert.ok(patientAuthSource.includes('const OTP_EMAIL_REQUEST_LIMIT = 3'));
+assert.ok(patientAuthSource.includes('const OTP_IP_REQUEST_LIMIT = 10'));
+assert.ok(patientAuthSource.includes('requestHeaders.get("x-real-ip")'));
+assert.ok(patientAuthSource.includes('requestOtpSchema.safeParse(input)'));
+assert.ok(
+  patientAuthSource.indexOf("consumeOtpRequestRateLimit(\"ip\"") <
+    patientAuthSource.indexOf("createEmailToken("),
+  "IP rate limiting must occur before an OTP email token is created",
+);
+assert.ok(
+  patientAuthSource.includes('throw new Error("OTP_ATTEMPT_LOOKUP_FAILED")'),
+  "verification must fail closed when existing per-token lockout state cannot be read",
+);
+
+const otpCleanupScript = await readFile(new URL("../scripts/cleanup-expired-otp-attempts.mjs", import.meta.url), "utf8");
+assert.ok(otpCleanupScript.includes('process.argv.includes("--apply")'), "OTP cleanup must be dry-run unless --apply is supplied");
+assert.ok(otpCleanupScript.includes('process.env.CAREPULSE_ALLOW_OTP_ATTEMPT_CLEANUP !== "true"'), "OTP cleanup deletion must require an explicit process guard");
+assert.ok(otpCleanupScript.includes("MAX_ROWS_PER_RUN = 500"), "OTP cleanup must bound each run");
+console.log("PASS: OTP per-email/IP HMAC rate-limit logic and guarded expiry cleanup assertions.");
 
 console.log("PASS: scheduling, timezone, UTF-8 cron-auth, reminder-claim and medical-record access assertions.");
