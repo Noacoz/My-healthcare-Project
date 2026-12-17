@@ -1,33 +1,3 @@
-import { z } from "zod";
-
-export const patientAppointmentChangeSchema = z.discriminatedUnion("type", [
-  z.object({
-    appointmentId: z.string().trim().min(1).max(36),
-    type: z.literal("reschedule"),
-    schedule: z.coerce.date(),
-    reason: z.string().trim().min(2).max(500),
-  }).strict(),
-  z.object({
-    appointmentId: z.string().trim().min(1).max(36),
-    type: z.literal("cancel"),
-    cancellationReason: z.string().trim().min(2).max(500),
-  }).strict(),
-]);
-
-export const reviewAppointmentChangeSchema = z.object({
-  requestId: z.string().trim().min(1).max(36),
-  decision: z.enum(["approve", "reject"]),
-  reviewReason: z.string().trim().max(500).optional(),
-}).strict().superRefine((value, context) => {
-  if (value.decision === "reject" && (!value.reviewReason || value.reviewReason.length < 2)) {
-    context.addIssue({
-      code: z.ZodIssueCode.custom,
-      path: ["reviewReason"],
-      message: "A reason is required when rejecting a request.",
-    });
-  }
-});
-
 export function canApproveAppointmentChange(input: {
   appointmentUpdatedAt: unknown;
   requestSnapshot: unknown;
@@ -45,4 +15,36 @@ export function canApproveAppointmentChange(input: {
     input.appointmentStatus === input.requestOriginalStatus &&
     typeof input.appointmentSchedule === "string" &&
     input.appointmentSchedule === input.requestOriginalSchedule;
+}
+
+export function isValidPatientAppointmentChange(input: unknown): boolean {
+  if (!input || typeof input !== "object") return false;
+  const value = input as Record<string, unknown>;
+  if (typeof value.appointmentId !== "string" || !value.appointmentId.trim() || value.appointmentId.length > 36) return false;
+  if (value.type === "cancel") {
+    return typeof value.cancellationReason === "string" &&
+      value.cancellationReason.trim().length >= 2 &&
+      value.cancellationReason.trim().length <= 500 &&
+      Object.keys(value).every((key) => ["appointmentId", "type", "cancellationReason"].includes(key));
+  }
+  if (value.type === "reschedule") {
+    const date = new Date(value.schedule as string | Date);
+    return Number.isFinite(date.getTime()) &&
+      typeof value.reason === "string" &&
+      value.reason.trim().length >= 2 &&
+      value.reason.trim().length <= 500 &&
+      Object.keys(value).every((key) => ["appointmentId", "type", "schedule", "reason"].includes(key));
+  }
+  return false;
+}
+
+export function isValidAppointmentChangeReview(input: unknown): boolean {
+  if (!input || typeof input !== "object") return false;
+  const value = input as Record<string, unknown>;
+  if (typeof value.requestId !== "string" || !value.requestId.trim() || value.requestId.length > 36) return false;
+  if (value.decision !== "approve" && value.decision !== "reject") return false;
+  if (value.reviewReason !== undefined &&
+      (typeof value.reviewReason !== "string" || value.reviewReason.length > 500)) return false;
+  return value.decision !== "reject" ||
+    (typeof value.reviewReason === "string" && value.reviewReason.trim().length >= 2);
 }

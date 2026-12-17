@@ -11,12 +11,27 @@ import {
 } from "@/lib/appwrite.config";
 import { requireAdminPermission } from "@/lib/auth";
 import { assertDoctorAvailability, assertPatientAvailability } from "@/lib/doctor-availability";
-import { canApproveAppointmentChange, reviewAppointmentChangeSchema } from "@/lib/appointment-change-request";
+import { canApproveAppointmentChange } from "@/lib/appointment-change-request";
+import { z } from "zod";
 import { createCarePulseAuditEvent, createCarePulseNotification } from "@/lib/server/operations";
 import { offerWaitlistForCancelledAppointment } from "@/lib/server/waitlist";
 import { parseStringify } from "@/lib/utils";
 
 const APPOINTMENT_REQUESTS_ENABLED = process.env.APPOINTMENT_REQUESTS_ENABLED === "true";
+
+const reviewAppointmentChangeSchema = z.object({
+  requestId: z.string().trim().min(1).max(36),
+  decision: z.enum(["approve", "reject"]),
+  reviewReason: z.string().trim().max(500).optional(),
+}).strict().superRefine((value, context) => {
+  if (value.decision === "reject" && (!value.reviewReason || value.reviewReason.length < 2)) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["reviewReason"],
+      message: "A reason is required when rejecting a request.",
+    });
+  }
+});
 
 function requireRequestWorkflow() {
   if (!APPOINTMENT_REQUESTS_ENABLED || !DATABASE_ID || !APPOINTMENT_REQUESTS_TABLE || !APPOINTMENT_COLLECTION_ID) {

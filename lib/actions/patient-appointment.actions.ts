@@ -16,9 +16,23 @@ import { requirePatient } from "@/lib/auth";
 import { findActiveDoctor } from "@/lib/doctor-directory";
 import { createCarePulseAuditEvent, createCarePulseNotification } from "@/lib/server/operations";
 import { parseStringify } from "@/lib/utils";
-import { patientAppointmentChangeSchema } from "@/lib/appointment-change-request";
+
 
 const APPOINTMENT_REQUESTS_ENABLED = process.env.APPOINTMENT_REQUESTS_ENABLED === "true";
+
+const patientAppointmentChangeSchema = z.discriminatedUnion("type", [
+  z.object({
+    appointmentId: z.string().trim().min(1).max(36),
+    type: z.literal("reschedule"),
+    schedule: z.coerce.date(),
+    reason: z.string().trim().min(2).max(500),
+  }).strict(),
+  z.object({
+    appointmentId: z.string().trim().min(1).max(36),
+    type: z.literal("cancel"),
+    cancellationReason: z.string().trim().min(2).max(500),
+  }).strict(),
+]);
 
 export async function updatePatientAppointment(input: unknown) {
   const account = await requirePatient();

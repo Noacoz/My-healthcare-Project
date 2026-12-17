@@ -1064,13 +1064,14 @@ assert.ok(operationsMigration.includes('"DEPARTMENT_COLLECTION_ID"'), "departmen
 
 
 
-const { patientAppointmentChangeSchema, reviewAppointmentChangeSchema, canApproveAppointmentChange } = await loadTypeScriptModule("lib/appointment-change-request.ts");
-assert.equal(patientAppointmentChangeSchema.safeParse({ appointmentId: "appt-1", type: "cancel", cancellationReason: "No longer available" }).success, true);
-assert.equal(patientAppointmentChangeSchema.safeParse({ appointmentId: "appt-1", type: "reschedule", schedule: new Date("2027-01-20T09:00:00.000Z"), reason: "Need a later time" }).success, true);
-assert.equal(patientAppointmentChangeSchema.safeParse({ appointmentId: "appt-1", type: "reschedule", schedule: "bad-date", reason: "Need a later time" }).success, false);
-assert.equal(reviewAppointmentChangeSchema.safeParse({ requestId: "req-1", decision: "reject" }).success, false,
+const { isValidPatientAppointmentChange, isValidAppointmentChangeReview, canApproveAppointmentChange } = await loadTypeScriptModule("lib/appointment-change-request.ts");
+assert.equal(isValidPatientAppointmentChange({ appointmentId: "appt-1", type: "cancel", cancellationReason: "No longer available" }), true);
+assert.equal(isValidPatientAppointmentChange({ appointmentId: "appt-1", type: "reschedule", schedule: new Date("2027-01-20T09:00:00.000Z"), reason: "Need a later time" }), true);
+assert.equal(isValidPatientAppointmentChange({ appointmentId: "appt-1", type: "reschedule", schedule: "bad-date", reason: "Need a later time" }), false);
+assert.equal(isValidPatientAppointmentChange({ appointmentId: "appt-1", type: "cancel", cancellationReason: "OK", patientId: "forged" }), false);
+assert.equal(isValidAppointmentChangeReview({ requestId: "req-1", decision: "reject" }), false,
   "a rejection requires a reason");
-assert.equal(reviewAppointmentChangeSchema.safeParse({ requestId: "req-1", decision: "approve" }).success, true);
+assert.equal(isValidAppointmentChangeReview({ requestId: "req-1", decision: "approve" }), true);
 const requestSnapshot = {
   appointmentUpdatedAt: "2026-12-18T08:00:00.000Z",
   requestSnapshot: "2026-12-18T08:00:00.000Z",
