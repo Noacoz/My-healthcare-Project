@@ -198,6 +198,15 @@ export async function POST(request: Request) {
     return jsonResponse({ error: "This request is not allowed." }, 403);
   }
 
+  // External model processing is disabled by default for this clinical application.
+  // It must be explicitly enabled only after privacy, consent and processor reviews.
+  if (process.env.CAREPULSE_EXTERNAL_AI_ENABLED !== "true") {
+    return jsonResponse(
+      { error: "The CarePulse assistant is temporarily unavailable while privacy safeguards are being reviewed." },
+      503
+    );
+  }
+
   const contentLength = Number(request.headers.get("content-length") || 0);
   if (contentLength > 12000) {
     return jsonResponse({ error: "The message is too large." }, 413);
