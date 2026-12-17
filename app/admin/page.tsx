@@ -118,6 +118,29 @@ const AdminPage = async () => {
           trendNote="Monthly bars are calculated from the latest 25 appointment rows returned to this dashboard."
         />
 
+        <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <a href="/admin/iam" className="rounded-2xl border border-dark-400 bg-dark-200 p-5 transition hover:border-green-700">
+            <p className="text-xs font-semibold uppercase tracking-wide text-green-300">Security</p>
+            <h2 className="mt-2 font-semibold">Identity & access</h2>
+            <p className="mt-1 text-sm text-dark-700">Review staff roles, responsibilities and permission boundaries.</p>
+          </a>
+          <a href="/admin/services" className="rounded-2xl border border-dark-400 bg-dark-200 p-5 transition hover:border-green-700">
+            <p className="text-xs font-semibold uppercase tracking-wide text-green-300">Clinical catalogue</p>
+            <h2 className="mt-2 font-semibold">{serviceCatalog?.totalDepartments ?? "—"} departments</h2>
+            <p className="mt-1 text-sm text-dark-700">{serviceCatalog?.totalServices ?? 0} configured services.</p>
+          </a>
+          <a href="/admin/doctors" className="rounded-2xl border border-dark-400 bg-dark-200 p-5 transition hover:border-green-700">
+            <p className="text-xs font-semibold uppercase tracking-wide text-green-300">Clinical workforce</p>
+            <h2 className="mt-2 font-semibold">{doctorDirectory.total ?? doctorDirectory.doctors.length} doctor profiles</h2>
+            <p className="mt-1 text-sm text-dark-700">Manage verified clinician profiles and availability.</p>
+          </a>
+          <a href="/admin/reports" className="rounded-2xl border border-dark-400 bg-dark-200 p-5 transition hover:border-green-700">
+            <p className="text-xs font-semibold uppercase tracking-wide text-green-300">Reporting</p>
+            <h2 className="mt-2 font-semibold">Operational reports</h2>
+            <p className="mt-1 text-sm text-dark-700">Review clinic trends and recorded audit activity.</p>
+          </a>
+        </section>
+
         <AdminAppointmentsTable
           appointments={appointments.documents as unknown as Appointment[]}
           doctors={doctorDirectory.doctors}
