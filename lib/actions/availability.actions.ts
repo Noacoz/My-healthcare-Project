@@ -15,10 +15,10 @@ import { requireAdminPermission, requireDoctor, requirePatient } from "@/lib/aut
 import { generateBookableSlots } from "@/lib/availability-slots";
 import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import { findActiveDoctor } from "@/lib/doctor-directory";
-import { hasActiveWaitlistOfferOverlap } from "@/lib/waitlist-scheduling-logic";
 import { withAppointmentScheduleLocks } from "@/lib/server/appointment-schedule-locks";
 import { createCarePulseAuditEvent } from "@/lib/server/operations";
 import { parseStringify } from "@/lib/utils";
+import { hasActiveWaitlistOfferOverlap } from "@/lib/waitlist-scheduling-logic";
 
 const WAITLIST_TABLE = "appointment_waitlist";
 
