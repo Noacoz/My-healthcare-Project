@@ -136,17 +136,18 @@ async function main() {
   await provisionTable(notifications, "Notifications", [
     { key: "recipientUserId", type: "varchar", create: columnCreators.varchar(notifications, "recipientUserId", 36, true) },
     { key: "recipientRole", type: "enum", create: columnCreators.enum(notifications, "recipientRole", ["patient", "doctor", "admin"], true) },
-    { key: "type", type: "enum", create: columnCreators.enum(notifications, "type", ["appointment_created", "appointment_scheduled", "appointment_cancelled", "appointment_completed", "appointment_no_show", "appointment_reminder", "consultation_signed", "prescription_issued", "medical_record_uploaded"], true) },
+    { key: "type", type: "enum", create: columnCreators.enum(notifications, "type", ["appointment_created", "appointment_scheduled", "appointment_cancelled", "appointment_completed", "appointment_no_show", "appointment_reminder", "consultation_signed", "prescription_issued", "medical_record_uploaded", "lab_order_created", "lab_result_ready", "lab_order_cancelled", "lab_result_available"], true) },
     { key: "title", type: "varchar", create: columnCreators.varchar(notifications, "title", 150, true) },
     { key: "message", type: "text", create: columnCreators.text(notifications, "message", true) },
-    { key: "resourceType", type: "enum", create: columnCreators.enum(notifications, "resourceType", ["appointment", "consultation", "prescription", "medical_record"], true) },
+    { key: "resourceType", type: "enum", create: columnCreators.enum(notifications, "resourceType", ["appointment", "consultation", "prescription", "medical_record", "lab_order"], true) },
     { key: "resourceId", type: "varchar", create: columnCreators.varchar(notifications, "resourceId", 36, true) },
     { key: "isRead", type: "boolean", create: columnCreators.boolean(notifications, "isRead", true) },
   ], [
     { key: "recipientUserId_idx", columns: ["recipientUserId"] },
     { key: "recipientUserId_isRead_idx", columns: ["recipientUserId", "isRead"] },
   ]);
-  await ensureEnumElements(notifications, "type", ["appointment_reminder"]);
+  await ensureEnumElements(notifications, "type", ["appointment_reminder", "lab_order_created", "lab_result_ready", "lab_order_cancelled", "lab_result_available"]);
+  await ensureEnumElements(notifications, "resourceType", ["lab_order"]);
 
   const availability = "doctor_availability";
   await provisionTable(availability, "Doctor Availability", [
