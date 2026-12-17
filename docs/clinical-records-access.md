@@ -1,5 +1,42 @@
 # CarePulse clinical-records access and patient sharing
 
+## Structured vital signs and observations
+
+The clinical workflow migration provisions a protected `patient_vitals` table.
+Observations are clinician-authored, tied to the patient, active doctor and
+specific appointment, and are readable by the patient through their own portal.
+
+Stored values use canonical integer units to avoid floating-point conversion drift:
+
+- Blood pressure: systolic/diastolic in mmHg; both are required together and
+  diastolic must be lower than systolic.
+- Heart rate: beats per minute.
+- Respiratory rate: breaths per minute.
+- Oxygen saturation: percent (0–100); zero is a valid numeric value and is not
+  treated as an omitted field.
+- Temperature: tenths of a degree Celsius (for example, 36.8 °C is stored as 368).
+- Weight: grams (for example, 68.5 kg is stored as 68,500 g).
+- Height: millimetres (for example, 172.0 cm is stored as 1,720 mm).
+- Optional observation notes: plain text, maximum 2,000 characters.
+
+The server validates ranges, requires at least one measurement, enforces the
+blood-pressure pair, and derives patient/doctor/encounter identifiers from the
+authenticated assigned appointment. A client cannot submit a different patient
+or doctor ID. Only the active doctor assigned to a started scheduled/completed
+appointment may record observations. Pending, cancelled, future or differently
+assigned appointments are rejected.
+
+Patients see their own readings read-only, newest first, with measurement units
+shown. Doctors see readings for the specific encounter they are assigned to.
+Unknown observations are omitted, not rendered as zero. If the optional table or
+columns are not provisioned, the rest of the patient clinical portal continues
+working and the observation panels explain that the feature is unavailable.
+
+CarePulse does not calculate BMI, flag abnormal results, recommend treatment or
+make a diagnosis from these observations. Clinicians must interpret measurements
+in the patient's clinical context and explain them to the patient.
+
+
 ## Scope
 
 This document describes the clinical-records and patient-portal changes in the
@@ -128,6 +165,7 @@ migration has been applied and all columns are available.
 
 - `patient.clinical_history_updated`
 - `clinical.patient_context_viewed`
+- `patient.vitals_recorded`
 - `medical_record.uploaded`
 - `medical_record.shared_with_primary_doctor`
 - `medical_record.sharing_revoked`
@@ -162,6 +200,17 @@ Use synthetic patient and doctor accounts in a non-production environment:
     private.
 14. The doctor inbox filters out revoked shares, inactive doctor profiles and
     records whose patient row can no longer be resolved.
+15. A doctor can record one or multiple vital values only for the assigned,
+    started encounter; a different doctor, pending appointment, future appointment
+    or patient-submitted doctor ID is rejected.
+16. Missing vital fields remain absent, blood pressure requires a valid pair,
+    diastolic must be lower than systolic, out-of-range values are rejected, and
+    zero oxygen saturation is not mistaken for an empty field.
+17. The patient sees only their own readings in read-only form; the doctor sees
+    only readings for the assigned encounter. No clinical score or diagnosis is
+    generated from the readings.
+18. If the optional vital table/columns are unavailable, clinical notes and
+    medical records remain readable and vital panels fail gracefully.
 
 Do not use real patient data as a substitute for staging acceptance. Do not run
 this schema provisioning script against production without a separately reviewed
