@@ -65,7 +65,7 @@ async function ensureEnumElements(tableId, key, additions, options = {}) {
   if (!schemaChanged) return;
   await tablesDB.updateEnumColumn({
     databaseId, tableId, key, elements, required,
-    ...(!required ? { xdefault: defaultValue } : {}),
+    default: required ? null : defaultValue,
   });
   for (let attempt = 0; attempt < 90; attempt += 1) {
     const updated = await tablesDB.getColumn({ databaseId, tableId, key });
