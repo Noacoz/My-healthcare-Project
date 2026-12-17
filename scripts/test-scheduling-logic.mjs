@@ -22,7 +22,7 @@ const { canDoctorAccessMedicalRecord, decideMedicalRecordSharingTransition } = a
 const { validateVitalMeasurementCombination } = await loadTypeScriptModule("lib/vital-signs.ts");
 const { decidePrescriptionStatusTransition } = await loadTypeScriptModule("lib/prescription-reconciliation.ts");
 const { decideLabOrderProgress, canPatientViewLabResult, canDoctorReviewLabResult } = await loadTypeScriptModule("lib/lab-workflow.ts");
-const { appointmentStatusChartData, appointmentStatusFromRows, monthlyRecordChartData } = await loadTypeScriptModule("lib/dashboard-analytics.ts");
+const { appointmentStatusChartData, appointmentStatusFromRows, appointmentStatusDataByRange, weekdayAppointmentDataByRange, departmentServiceChartData, monthlyRecordChartData } = await loadTypeScriptModule("lib/dashboard-analytics.ts");
 const { CAREPULSE_ROLES, getCarePulseRolePermissions, hasCarePulsePermission } = await loadTypeScriptModule("lib/iam.ts");
 
 const now = Date.parse("2026-12-16T08:00:00.000Z");
@@ -993,6 +993,27 @@ const monthSeries = monthlyRecordChartData([
 assert.deepEqual(monthSeries.map((item) => item.label), ["Jan", "Feb", "Mar", "Apr", "May", "Jun"]);
 assert.deepEqual(monthSeries.map((item) => item.value), [1, 0, 1, 0, 0, 0]);
 assert.equal(monthlyRecordChartData([], "schedule", 100, new Date("2026-06-15T12:00:00.000Z")).length, 24);
+
+const analyticsReference = new Date("2026-06-15T12:00:00.000Z");
+const analyticsRows = [
+  { schedule: "2026-04-01T10:00:00.000Z", status: "scheduled" },
+  { schedule: "2026-05-15T10:00:00.000Z", status: "completed" },
+  { schedule: "2026-01-15T10:00:00.000Z", status: "no_show" },
+  { schedule: "2025-06-15T10:00:00.000Z", status: "cancelled" },
+];
+const rangeStatuses = appointmentStatusDataByRange(analyticsRows, analyticsReference);
+assert.equal(rangeStatuses[3].reduce((sum, item) => sum + item.value, 0), 2);
+assert.equal(rangeStatuses[6].reduce((sum, item) => sum + item.value, 0), 3);
+assert.equal(rangeStatuses[12].reduce((sum, item) => sum + item.value, 0), 4);
+const weekdaySeries = weekdayAppointmentDataByRange(analyticsRows, "Africa/Nairobi", analyticsReference);
+assert.equal(weekdaySeries[3].length, 7);
+assert.equal(weekdaySeries[3].reduce((sum, item) => sum + item.value, 0), 2);
+const departmentSeries = departmentServiceChartData(
+  [{ $id: "d1", name: "Cardiology", isActive: true }, { $id: "d2", name: "Dental", isActive: true }, { $id: "d3", name: "Inactive", isActive: false }],
+  [{ departmentId: "d1", isActive: true }, { departmentId: "d1", isActive: true }, { departmentId: "d2", isActive: false }],
+);
+assert.deepEqual(departmentSeries.map((item) => [item.label, item.value]), [["Cardiology", 2], ["Dental", 0]]);
+
 
 assert.equal(new Set(CAREPULSE_ROLES.map((role) => role.id)).size, CAREPULSE_ROLES.length);
 assert.ok(CAREPULSE_ROLES.length >= 12, "CarePulse must define operational, clinical and specialist roles");
