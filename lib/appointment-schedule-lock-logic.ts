@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 
-export type ScheduleLockResourceType = "doctor" | "patient";
+export type ScheduleLockResourceType = "doctor" | "patient" | "waitlist";
 
 export type ScheduleLockDescriptor = {
   resourceType: ScheduleLockResourceType;
@@ -136,4 +136,32 @@ export function buildAppointmentScheduleLocks(input: {
     }
   }
   return Array.from(unique.values()).sort((left, right) => left.rowId.localeCompare(right.rowId));
+}
+
+/**
+ * Stable mutex for one active waitlist entry per patient/doctor. Both the
+ * resource ID and row ID are keyed digests; neither stores raw identities.
+ */
+export function buildWaitlistMembershipLock(
+  patientUserId: string,
+  doctorId: string,
+  secret: string,
+): ScheduleLockDescriptor {
+  if (!patientUserId || patientUserId.length > 36 ||
+      !doctorId || doctorId.length > 36 || secret.length < 32) {
+    throw new Error("INVALID_WAITLIST_MEMBERSHIP_LOCK");
+  }
+
+  const resourceId = "wm-" + createHmac("sha256", secret)
+    .update("waitlist-membership\\0" + patientUserId + "\\0" + doctorId)
+    .digest("hex")
+    .slice(0, 33);
+  const clinicDate = "membership";
+
+  return {
+    resourceType: "waitlist",
+    resourceId,
+    clinicDate,
+    rowId: deriveScheduleLockRowId("waitlist", resourceId, clinicDate, secret),
+  };
 }

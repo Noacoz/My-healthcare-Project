@@ -25,7 +25,7 @@ const { decideLabOrderProgress, canPatientViewLabResult, canDoctorReviewLabResul
 const { appointmentStatusChartData, appointmentStatusFromRows, appointmentStatusDataByRange, weekdayAppointmentDataByRange, departmentServiceChartData, monthlyRecordChartData } = await loadTypeScriptModule("lib/dashboard-analytics.ts");
 const { CAREPULSE_ROLES, getCarePulseRolePermissions, hasCarePulsePermission } = await loadTypeScriptModule("lib/iam.ts");
 const { matchesAppwriteColumnType } = await loadTypeScriptModule("lib/appwrite-schema.ts");
-const { getClinicDatesCovered, deriveScheduleLockRowId, buildAppointmentScheduleLocks } = await loadTypeScriptModule("lib/appointment-schedule-lock-logic.ts");
+const { getClinicDatesCovered, deriveScheduleLockRowId, buildAppointmentScheduleLocks, buildWaitlistMembershipLock } = await loadTypeScriptModule("lib/appointment-schedule-lock-logic.ts");
 const { reserveAppointmentScheduleLocks } = await loadTypeScriptModule("lib/appointment-schedule-lock-transaction.ts");
 const { updateRowIfSnapshotCurrent } = await loadTypeScriptModule("lib/transactional-row.ts");
 
@@ -1078,6 +1078,11 @@ assert.ok(Array.isArray(appwriteConfig.tables), "Appwrite CLI config must declar
 const scheduleLockTable = appwriteConfig.tables.find((table) => table.$id === "appointment_schedule_locks");
 assert.ok(scheduleLockTable, "Appwrite config must declare the appointment schedule-lock table");
 assert.equal(scheduleLockTable.rowSecurity, true, "schedule locks must have row security enabled");
+assert.deepEqual(
+  scheduleLockTable.columns.find(column => column.key === "resourceType")?.elements,
+  ["doctor", "patient", "waitlist"],
+  "the lock resource enum must include the global waitlist membership lock",
+);
 assert.deepEqual(scheduleLockTable.$permissions, [], "schedule locks must have no table-level permissions");
 assert.deepEqual(
   scheduleLockTable.columns.map((column) => column.key),
@@ -1172,7 +1177,8 @@ assert.ok(
   "operations migration must idempotently provision the private schedule-lock table",
 );
 assert.ok(
-  operationsMigration.includes('columnCreators.enum(scheduleLocks, "resourceType", ["doctor", "patient"], true)') &&
+  operationsMigration.includes('columnCreators.enum(scheduleLocks, "resourceType", ["doctor", "patient", "waitlist"], true)') &&
+    operationsMigration.includes('ensureEnumElements(scheduleLocks, "resourceType", ["waitlist"])') &&
     operationsMigration.includes('columnCreators.integer(scheduleLocks, "revision", true, 1, 2147483647)'),
   "schedule-lock migration must enforce resource type and a positive bounded revision",
 );
@@ -1285,6 +1291,19 @@ await assert.rejects(
 );
 assert.equal(commitConflictDouble.row.status, "cancelled");
 assert.equal([...commitConflictDouble.transactions.values()][0].rolledBack, true);
+const membershipLockA = buildWaitlistMembershipLock("patient-user-1", "doctor-profile-1", "unit-test-lock-secret");
+const membershipLockRepeat = buildWaitlistMembershipLock("patient-user-1", "doctor-profile-1", "unit-test-lock-secret");
+const membershipLockOtherDoctor = buildWaitlistMembershipLock("patient-user-1", "doctor-profile-2", "unit-test-lock-secret");
+const membershipLockOtherPatient = buildWaitlistMembershipLock("patient-user-2", "doctor-profile-1", "unit-test-lock-secret");
+assert.deepEqual(membershipLockA, membershipLockRepeat);
+assert.equal(membershipLockA.resourceType, "waitlist");
+assert.equal(membershipLockA.clinicDate, "membership");
+assert.equal(membershipLockA.resourceId.length, 36);
+assert.equal(membershipLockA.rowId.length, 36);
+assert.notEqual(membershipLockA.rowId, membershipLockOtherDoctor.rowId);
+assert.notEqual(membershipLockA.rowId, membershipLockOtherPatient.rowId);
+assert.ok(!membershipLockA.resourceId.includes("patient-user-1") && !membershipLockA.rowId.includes("doctor-profile-1"));
+
 const sameDayLocks = buildAppointmentScheduleLocks({
   doctorId: "doctor-profile-1",
   patientUserId: "patient-user-1",
@@ -1430,6 +1449,32 @@ function createScheduleLockDbDouble() {
   };
   return { api, rows, transactions };
 }
+
+const membershipDbDouble = createScheduleLockDbDouble();
+const firstMembershipTx = await membershipDbDouble.api.createTransaction();
+const secondMembershipTx = await membershipDbDouble.api.createTransaction();
+await reserveAppointmentScheduleLocks(
+  membershipDbDouble.api,
+  "carepulse",
+  "appointment_schedule_locks",
+  [membershipLockA],
+  firstMembershipTx.$id,
+);
+await reserveAppointmentScheduleLocks(
+  membershipDbDouble.api,
+  "carepulse",
+  "appointment_schedule_locks",
+  [membershipLockRepeat],
+  secondMembershipTx.$id,
+);
+await membershipDbDouble.api.updateTransaction({ transactionId: firstMembershipTx.$id, commit: true });
+await assert.rejects(
+  () => membershipDbDouble.api.updateTransaction({ transactionId: secondMembershipTx.$id, commit: true }),
+  error => error && error.code === 409,
+  "simultaneous waitlist joins for one patient/doctor must conflict even when preferred dates differ",
+);
+assert.equal(membershipDbDouble.rows.size, 1);
+assert.equal(membershipDbDouble.transactions.get(secondMembershipTx.$id).committed, false);
 
 const lockDbDouble = createScheduleLockDbDouble();
 const testScheduleLocks = [{

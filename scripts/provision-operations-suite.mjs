@@ -380,11 +380,13 @@ async function main() {
 
   const scheduleLocks = "appointment_schedule_locks";
   await provisionTable(scheduleLocks, "Appointment Schedule Locks", [
-    { key: "resourceType", type: "enum", create: columnCreators.enum(scheduleLocks, "resourceType", ["doctor", "patient"], true) },
+    { key: "resourceType", type: "enum", create: columnCreators.enum(scheduleLocks, "resourceType", ["doctor", "patient", "waitlist"], true) },
     { key: "resourceId", type: "varchar", create: columnCreators.varchar(scheduleLocks, "resourceId", 36, true) },
     { key: "clinicDate", type: "varchar", create: columnCreators.varchar(scheduleLocks, "clinicDate", 10, true) },
     { key: "revision", type: "integer", create: columnCreators.integer(scheduleLocks, "revision", true, 1, 2147483647) },
   ]);
+  await ensureEnumElements(scheduleLocks, "resourceType", ["waitlist"]);
+
 
   const reminders = "appointment_reminders";
   await provisionTable(reminders, "Appointment Reminders", [

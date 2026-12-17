@@ -103,11 +103,15 @@ include representative data volume and query latency.
 
 ### Duplicate active waitlist joins
 
-Joining still checks active requests and then creates a row. Two concurrent
-joins for the same patient and doctor can race because the current indexes
-are not a conditional unique active-membership constraint. This needs a
-separate atomic membership key or a deterministic membership lock.
-
+The waitlist resource type also supports a global membership mutex. Its
+resource key is a keyed HMAC of the patient account ID and doctor profile ID;
+the row ID is another HMAC-derived 36-character key. It uses the same private
+lock table and transaction path as appointment-day locks, with the synthetic
+clinicDate value `membership`. A join rechecks active `waiting`/`offered`
+rows while holding the mutex and creates the new entry in the same
+transaction. A concurrent join for another preferred date uses the same key
+and loses the mutex commit. Unit tests cover deterministic same-pair keys and
+distinct keys for other patient/doctor pairs.
 ### Notification and audit delivery
 
 Notifications and audit events are issued after the booking transaction

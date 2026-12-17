@@ -1,6 +1,9 @@
 import "server-only";
 
-import { buildAppointmentScheduleLocks } from "@/lib/appointment-schedule-lock-logic";
+import {
+  buildAppointmentScheduleLocks,
+  type ScheduleLockDescriptor,
+} from "@/lib/appointment-schedule-lock-logic";
 import { reserveAppointmentScheduleLocks } from "@/lib/appointment-schedule-lock-transaction";
 import { APPOINTMENT_SCHEDULE_LOCK_SECRET, DATABASE_ID, tablesDB } from "@/lib/appwrite.config";
 
@@ -14,6 +17,7 @@ type ScheduleLockInput = {
   durationMinutes: number;
   timeZone: string;
   doctorBufferMinutes: number;
+  additionalLocks?: ScheduleLockDescriptor[];
   previous?: {
     doctorId?: string | null;
     patientUserId?: string | null;
@@ -30,7 +34,12 @@ export async function withAppointmentScheduleLocks<T>(
     throw new Error("APPOINTMENT_SCHEDULE_LOCKS_NOT_CONFIGURED");
   }
 
-  const locks = buildAppointmentScheduleLocks(input, APPOINTMENT_SCHEDULE_LOCK_SECRET);
+  const dayLocks = buildAppointmentScheduleLocks(input, APPOINTMENT_SCHEDULE_LOCK_SECRET);
+  const combinedLocks = new Map<string, ScheduleLockDescriptor>();
+  for (const lock of [...dayLocks, ...(input.additionalLocks || [])]) {
+    combinedLocks.set(lock.rowId, lock);
+  }
+  const locks = Array.from(combinedLocks.values()).sort((left, right) => left.rowId.localeCompare(right.rowId));
   const transaction = await tablesDB.createTransaction({ ttl: TRANSACTION_TTL_SECONDS });
   let transactionOpen = true;
 

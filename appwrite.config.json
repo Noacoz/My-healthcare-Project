@@ -1082,7 +1082,8 @@
           "array": false,
           "elements": [
             "doctor",
-            "patient"
+            "patient",
+            "waitlist"
           ],
           "format": "enum"
         },
