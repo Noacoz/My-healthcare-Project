@@ -449,6 +449,29 @@ async function ensureClinicalColumns() {
       databaseId, tableId: m, key: "fileSize", required: true, min: 1, max: 10485760,
     })
   );
+  // Optional sharing metadata preserves privacy for existing and newly uploaded files.
+  // Missing sharingStatus on legacy rows is treated as private by application code.
+  await ensureColumn(m, "sharedWithDoctorId", "varchar", () =>
+    tablesDB.createVarcharColumn({
+      databaseId, tableId: m, key: "sharedWithDoctorId", size: 36, required: false,
+    })
+  );
+  await ensureColumn(m, "sharingStatus", "enum", () =>
+    tablesDB.createEnumColumn({
+      databaseId, tableId: m, key: "sharingStatus",
+      elements: ["private", "shared", "revoked"], required: false,
+    })
+  );
+  await ensureColumn(m, "sharedAt", "datetime", () =>
+    tablesDB.createDatetimeColumn({
+      databaseId, tableId: m, key: "sharedAt", required: false,
+    })
+  );
+  await ensureColumn(m, "revokedAt", "datetime", () =>
+    tablesDB.createDatetimeColumn({
+      databaseId, tableId: m, key: "revokedAt", required: false,
+    })
+  );
 }
 
 async function ensureAppointmentDuration() {
