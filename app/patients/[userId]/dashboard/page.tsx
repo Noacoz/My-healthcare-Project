@@ -12,12 +12,13 @@ import { PatientClinicalHistoryEditor } from "@/components/PatientClinicalHistor
 import { PatientProfileEditor } from "@/components/PatientProfileEditor";
 import { StatusBadge } from "@/components/StatusBadge";
 import { getPatientClinicalData } from "@/lib/actions/clinical.actions";
+import { getPatientAppointmentAnalytics } from "@/lib/actions/analytics.actions";
 import { getAvailableDoctors } from "@/lib/actions/doctor-directory.actions";
 import { getMyNotifications } from "@/lib/actions/notification.actions";
 import { getPatientPortalData } from "@/lib/actions/portal.actions";
 import { requirePatient } from "@/lib/auth";
 import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
-import { appointmentStatusFromRows, monthlyRecordChartData } from "@/lib/dashboard-analytics";
+import { appointmentStatusDataByRange, monthlyRecordChartData } from "@/lib/dashboard-analytics";
 import { formatDateTime } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -36,11 +37,12 @@ export default async function PatientDashboard({
     redirect("/patients/" + account.$id + "/register");
   }
 
-  const [clinicalData, notifications, doctorDirectory, schedulingRules] = await Promise.all([
+  const [clinicalData, notifications, doctorDirectory, schedulingRules, appointmentAnalytics] = await Promise.all([
     getPatientClinicalData(),
     getMyNotifications(),
     getAvailableDoctors(),
     getClinicSchedulingRules(),
+    getPatientAppointmentAnalytics(24),
   ]);
   const records = clinicalData.records as Array<{
     $id: string;
@@ -128,8 +130,10 @@ export default async function PatientDashboard({
     );
   }).length;
 
-  const statusChart = appointmentStatusFromRows(appointments);
-  const appointmentTrend = monthlyRecordChartData(appointments, "schedule");
+  const analyticsRows = appointmentAnalytics.rows as Array<{ status: string; schedule: string | Date }>;
+  const statusDataByRange = appointmentStatusDataByRange(analyticsRows);
+  const statusChart = statusDataByRange[6];
+  const appointmentTrend = monthlyRecordChartData(analyticsRows, "schedule", 24);
 
   const activeCount = appointments.filter((appointment) => {
     return appointment.status === "pending" || appointment.status === "scheduled";
@@ -234,10 +238,11 @@ export default async function PatientDashboard({
             title="Your care activity"
             description="A private overview of your appointment outcomes and recent visit activity."
             statusData={statusChart}
+            statusDataByRange={statusDataByRange}
             trendTitle="Your appointments by month"
             trendData={appointmentTrend}
             statusNote="Based only on appointments associated with your signed-in patient account."
-            trendNote="Shows up to the latest 50 appointments available in your patient portal."
+            trendNote={appointmentAnalytics.truncated ? "Your 24-month trend is limited to the first 5,000 matching appointments." : "Your 24-month trend uses all matching appointments for your patient account."}
           />
         )}
 
