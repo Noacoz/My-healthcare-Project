@@ -69,7 +69,7 @@ export default async function AdminIamPage() {
                 <article key={role.id} className="rounded-2xl border border-dark-400 bg-dark-200 p-5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h4 className="font-semibold">{role.label}</h4>
-                    <span className={role.assignable ? "rounded-full bg-blue-950 px-2.5 py-1 text-xs text-blue-200" : "rounded-full bg-dark-400 px-2.5 py-1 text-xs text-dark-600"}>{role.assignable ? "Role template" : "Protected role"}</span>
+                    <span className={role.assignable ? "rounded-full bg-blue-950 px-2.5 py-1 text-xs text-blue-200" : "rounded-full bg-dark-400 px-2.5 py-1 text-xs text-dark-600"}>{role.assignable ? "Assignable" : ["admin", "super_admin", "doctor", "patient"].includes(role.id) ? "Protected identity" : "Reserved until module is ready"}</span>
                   </div>
                   <p className="mt-2 text-sm leading-6 text-dark-700">{role.description}</p>
                   <div className="mt-4 flex flex-wrap gap-2">
