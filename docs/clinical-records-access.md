@@ -1,5 +1,82 @@
 # CarePulse clinical-records access and patient sharing
 
+## Laboratory orders, processing and result release
+
+Laboratory orders use a protected `lab_orders` table linked to the patient row,
+the original doctor profile, the source appointment and the ordering doctor user.
+The doctor can create an order only through the existing appointment context
+guard: the active doctor must own the started encounter. The server derives the
+patient and doctor identifiers; browser input cannot select a different patient,
+doctor or appointment owner.
+
+The lifecycle is deliberately linear:
+
+`requested → collected → processing → result_ready → reviewed`
+
+An order may be cancelled only while `requested` or `collected`, with a
+3–500-character reason. Cancellation is not permitted after processing begins.
+The workflow rejects skipped steps, backwards moves, duplicate final transitions,
+blank result summaries and missing report details. Concurrent status updates use
+an Appwrite TablesDB transaction; a conflicting update receives a refresh message
+rather than silently overwriting another action.
+
+### Role responsibilities
+
+- **Ordering doctor:** creates the order for the started encounter and is the
+  only doctor permitted to review the result and release it to the patient.
+- **Clinic administrator/staff:** uses the protected laboratory queue to mark
+  samples collected, move collected samples into processing, enter the verified
+  laboratory report, record routine/urgent workflow priority, and cancel eligible
+  orders with a reason. The existing application has no separate laboratory
+  technician role, so this workflow is currently restricted to authenticated
+  administrators; a dedicated lab-staff role must be designed before assigning
+  these actions to other accounts.
+- **Patient:** sees the test request and progress in their own portal. The patient
+  sees the report summary/details only after the ordering doctor records
+  `status=reviewed`, `reviewedAt` and `reviewedByUserId`.
+
+### Result confidentiality and notifications
+
+Result details remain in the clinic/doctor context while the order is
+`result_ready`. The original doctor receives a review notification, with a
+separate message when the laboratory workflow has flagged urgency. The urgency
+flag is operational metadata and is not a diagnosis or independent clinical
+interpretation.
+
+The doctor sees the report and must explicitly confirm review and release. Only
+after the transaction commits does CarePulse notify the patient that their report
+is available. Patient data retrieval independently enforces the reviewed status
+and reviewer metadata before it returns the result details; hiding a section in
+the UI is not the security boundary.
+
+If the post-commit audit or notification side effect fails, the status change is
+not misreported as rolled back. The action returns success with an administrator
+warning and logs the affected order reference. A retry or manual review is needed
+for the failed side effect.
+
+### Laboratory schema
+
+The reviewed migration adds:
+- `patientId`, `doctorId`, `appointmentId`, `orderedByUserId`;
+- `testName`, optional `testCode`, `priority`, `status`;
+- `clinicalQuestion`, `instructions`;
+- `orderedAt`, `collectedAt`, `processingAt`;
+- `resultSummary`, `resultDetails`, `resultUrgency`;
+- `resultEnteredByUserId`, `resultEnteredAt`;
+- `reviewedByUserId`, `reviewedAt`;
+- `cancellationReason`.
+
+Indexes support patient chronology, doctor/appointment lookup, status queue and
+appointment lookup. The table is provisioned with row-level security enabled and
+no public table-level permissions. The action layer additionally checks the
+table and column readiness before use. If the table is absent or incomplete,
+existing clinical records remain available and the lab panels show a setup state.
+
+No Appwrite migration is automatically run by the application. Apply the
+provisioning script in a non-production environment first, validate the schema
+and permissions, then plan production migration with backup/rollback controls.
+
+
 ## Prescription reconciliation and medication history
 
 The doctor encounter view presents up to 20 recent prescriptions for the patient,
@@ -216,6 +293,11 @@ migration has been applied and all columns are available.
 - `patient.vitals_recorded`
 - `prescription.completed`
 - `prescription.discontinued`
+- `lab.order_created`
+- `lab.order_progress_updated`
+- `lab.order_cancelled`
+- `lab.result_entered`
+- `lab.result_reviewed`
 - `medical_record.uploaded`
 - `medical_record.shared_with_primary_doctor`
 - `medical_record.sharing_revoked`
@@ -274,6 +356,26 @@ Use synthetic patient and doctor accounts in a non-production environment:
     that it was dispensed or taken.
 23. If reconciliation columns are unavailable, the UI explains the setup state
     and the server does not modify the prescription.
+24. Only the active doctor assigned to a started appointment can order a test;
+    forged patient/doctor/appointment references are ignored or rejected.
+25. Only an administrator can access the laboratory queue and change collection,
+    processing, result-entry and eligible cancellation states.
+26. The laboratory lifecycle cannot skip, reverse or repeat transitions; a
+    cancellation reason and complete report are mandatory where applicable.
+27. A doctor other than the original ordering doctor cannot review a result.
+28. The patient cannot retrieve result summary/details while status is
+    `result_ready`, even by bypassing the UI; details become available only when
+    review status, reviewer ID and review timestamp are all present.
+29. The urgency marker is shown as a laboratory workflow flag, not an automated
+    clinical interpretation. The patient receives a notification only after
+    successful doctor review; the ordering doctor is notified when a report is
+    ready.
+30. Concurrent status transitions conflict safely and do not overwrite newer
+    state. Audit/notification failures after a committed update produce a
+    warning without claiming the committed update failed.
+31. With more than 100 active orders, the clinic queue explicitly indicates that
+    the displayed first page is incomplete rather than claiming the entire queue
+    has been shown.
 
 Do not use real patient data as a substitute for staging acceptance. Do not run
 this schema provisioning script against production without a separately reviewed
