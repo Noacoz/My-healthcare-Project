@@ -44,8 +44,10 @@ Do not test with real patient accounts or expose patient data. Role assignment U
 - [ ] Verify consultation signing, prescription reconciliation, vital-sign validation and audit warnings.
 - [ ] Verify private bucket file access, download authorization and storage cleanup behaviour.
 
-## 4. Vercel preview environment
+## 4. Vercel preview environment and provider keys
 
+- [ ] Verify `GROQ_API_KEY` is present only in the environments that need the AI feature; confirm quota, timeout and provider failure behaviour without logging the key or sending identifiable patient data.
+- [ ] Verify `SENTRY_AUTH_TOKEN` if release source-map upload is required. CI previously reported that source-map upload was skipped because no auth token was available.
 - [ ] Complete the Preview environment variables. The prior audit found that several Appwrite variables were Production-only.
 - [ ] Verify Preview points to the intended Appwrite project/database and does not accidentally write production patient data.
 - [ ] Test the PR preview login, Appwrite access, chart queries and all three portals.
