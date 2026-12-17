@@ -15,8 +15,8 @@ import { requireAdminPermission, requireDoctor, requirePatient } from "@/lib/aut
 import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import { assertDoctorAvailability, assertPatientAvailability } from "@/lib/doctor-availability";
 import { createCarePulseAuditEvent, createCarePulseNotification } from "@/lib/server/operations";
-import { updateRowIfSnapshotCurrent } from "@/lib/transactional-row";
 import { offerWaitlistForCancelledAppointment } from "@/lib/server/waitlist";
+import { updateRowIfSnapshotCurrent } from "@/lib/transactional-row";
 import { parseStringify } from "@/lib/utils";
 
 const WAITLIST_TABLE = "appointment_waitlist";
