@@ -6,8 +6,8 @@ import { getRecentAppointmentList } from "@/lib/actions/appointment.actions";
 import { getAdminAuditTrail } from "@/lib/actions/audit.actions";
 import { getAdminServiceCatalog } from "@/lib/actions/catalog.actions";
 import { requireAdminPermission } from "@/lib/auth";
-import { getCarePulseRolePermissions } from "@/lib/iam";
 import { appointmentStatusChartData, monthlyRecordChartData } from "@/lib/dashboard-analytics";
+import { getCarePulseRolePermissions } from "@/lib/iam";
 
 export const dynamic = "force-dynamic";
 
