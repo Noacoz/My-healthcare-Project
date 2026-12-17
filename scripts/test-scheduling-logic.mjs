@@ -1063,4 +1063,42 @@ assert.ok(operationsMigration.includes("await seedHealthDepartments();"), "opera
 assert.ok(operationsMigration.includes('"DEPARTMENT_COLLECTION_ID"'), "department migration must require the configured department table");
 
 
+
+const { patientAppointmentChangeSchema, reviewAppointmentChangeSchema, canApproveAppointmentChange } = await loadTypeScriptModule("lib/appointment-change-request.ts");
+assert.equal(patientAppointmentChangeSchema.safeParse({ appointmentId: "appt-1", type: "cancel", cancellationReason: "No longer available" }).success, true);
+assert.equal(patientAppointmentChangeSchema.safeParse({ appointmentId: "appt-1", type: "reschedule", schedule: new Date("2027-01-20T09:00:00.000Z"), reason: "Need a later time" }).success, true);
+assert.equal(patientAppointmentChangeSchema.safeParse({ appointmentId: "appt-1", type: "reschedule", schedule: "bad-date", reason: "Need a later time" }).success, false);
+assert.equal(reviewAppointmentChangeSchema.safeParse({ requestId: "req-1", decision: "reject" }).success, false,
+  "a rejection requires a reason");
+assert.equal(reviewAppointmentChangeSchema.safeParse({ requestId: "req-1", decision: "approve" }).success, true);
+const requestSnapshot = {
+  appointmentUpdatedAt: "2026-12-18T08:00:00.000Z",
+  requestSnapshot: "2026-12-18T08:00:00.000Z",
+  appointmentUserId: "user-a",
+  requestPatientUserId: "user-a",
+  appointmentStatus: "scheduled",
+  requestOriginalStatus: "scheduled",
+  appointmentSchedule: "2027-01-20T09:00:00.000Z",
+  requestOriginalSchedule: "2027-01-20T09:00:00.000Z",
+};
+assert.equal(canApproveAppointmentChange(requestSnapshot), true);
+assert.equal(canApproveAppointmentChange({ ...requestSnapshot, appointmentUpdatedAt: "2026-12-18T08:01:00.000Z" }), false,
+  "approval must fail when the appointment changed after request submission");
+assert.equal(canApproveAppointmentChange({ ...requestSnapshot, appointmentUserId: "user-b" }), false,
+  "approval must fail if appointment ownership does not match the request");
+
+const patientChangeAction = await readFile(new URL("../lib/actions/patient-appointment.actions.ts", import.meta.url), "utf8");
+assert.ok(patientChangeAction.includes('process.env.APPOINTMENT_REQUESTS_ENABLED === "true"'));
+assert.ok(patientChangeAction.includes("tablesDB.createRow("));
+assert.ok(!patientChangeAction.includes("tablesDB.updateRow("), "patients must never update appointment rows directly");
+const adminChangeAction = await readFile(new URL("../lib/actions/appointment-request.actions.ts", import.meta.url), "utf8");
+assert.ok(adminChangeAction.includes('requireAdminPermission("appointments:manage")'));
+assert.ok(adminChangeAction.includes("tablesDB.createTransaction("));
+assert.ok(adminChangeAction.includes("canApproveAppointmentChange"));
+assert.ok(adminChangeAction.includes('status: values.decision === "approve" ? "approved" : "rejected"'));
+const appointmentRequestMigration = await readFile(new URL("../scripts/provision-appointment-requests.mjs", import.meta.url), "utf8");
+assert.ok(appointmentRequestMigration.includes('process.argv.includes("--apply")'));
+assert.ok(appointmentRequestMigration.includes('CAREPULSE_ALLOW_APPOINTMENT_REQUESTS_SCHEMA_CHANGE !== "true"'));
+assert.ok(appointmentRequestMigration.includes("rowSecurity: true"));
+console.log("PASS: patient appointment change requests, admin approval transactions and guarded schema migration.");
 console.log("PASS: scheduling, timezone, UTF-8 cron-auth, reminder-claim and medical-record access assertions.");

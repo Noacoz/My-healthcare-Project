@@ -1,288 +1,150 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { ID, Query } from "node-appwrite";
 import { z } from "zod";
 
 import {
   APPOINTMENT_COLLECTION_ID,
+  APPOINTMENT_REQUESTS_TABLE,
   DATABASE_ID,
   DOCTOR_COLLECTION_ID,
   PATIENT_COLLECTION_ID,
   tablesDB,
 } from "@/lib/appwrite.config";
 import { requirePatient } from "@/lib/auth";
-import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import { findActiveDoctor } from "@/lib/doctor-directory";
-import {
-  createCarePulseAuditEvent,
-  createCarePulseNotification,
-} from "@/lib/server/operations";
-import { offerWaitlistForCancelledAppointment } from "@/lib/server/waitlist";
+import { createCarePulseAuditEvent, createCarePulseNotification } from "@/lib/server/operations";
 import { parseStringify } from "@/lib/utils";
+import { patientAppointmentChangeSchema } from "@/lib/appointment-change-request";
 
-const updateSchema = z.discriminatedUnion("type", [
-  z.object({
-    appointmentId: z.string().trim().min(1).max(36),
-    type: z.literal("reschedule"),
-    schedule: z.coerce.date(),
-  }).strict(),
-  z.object({
-    appointmentId: z.string().trim().min(1).max(36),
-    type: z.literal("cancel"),
-    cancellationReason: z.string().trim().min(2).max(500),
-  }).strict(),
-]);
+const APPOINTMENT_REQUESTS_ENABLED = process.env.APPOINTMENT_REQUESTS_ENABLED === "true";
 
-export type PatientAppointmentUpdate =
-  | {
-      appointmentId: string;
-      type: "reschedule";
-      schedule: Date;
-    }
-  | {
-      appointmentId: string;
-      type: "cancel";
-      cancellationReason: string;
+export async function updatePatientAppointment(input: unknown) {
+  const account = await requirePatient();
+  const parsed = patientAppointmentChangeSchema.safeParse(input);
+  if (!parsed.success) {
+    return { success: false as const, error: "Enter a valid appointment change request." };
+  }
+
+  // Never fall back to directly editing an appointment. This workflow stays
+  // unavailable until the private request table is provisioned and enabled.
+  if (!APPOINTMENT_REQUESTS_ENABLED || !DATABASE_ID || !APPOINTMENT_COLLECTION_ID ||
+      !PATIENT_COLLECTION_ID || !DOCTOR_COLLECTION_ID || !APPOINTMENT_REQUESTS_TABLE) {
+    return {
+      success: false as const,
+      error: "Appointment change requests are temporarily unavailable. Your current booking has not been changed. Please contact the clinic.",
     };
-
-function getPatientRowId(appointment: unknown): string | undefined {
-  if (!appointment || typeof appointment !== "object") return undefined;
-
-  const relation = (appointment as { patient?: unknown }).patient;
-
-  if (typeof relation === "string") return relation;
-
-  if (
-    relation &&
-    typeof relation === "object" &&
-    "$id" in relation &&
-    typeof (relation as { $id?: unknown }).$id === "string"
-  ) {
-    return (relation as { $id: string }).$id;
-  }
-
-  return undefined;
-}
-
-async function getAssignedDoctorUserId(doctorId: unknown) {
-  if (
-    typeof doctorId !== "string" ||
-    !doctorId ||
-    !DATABASE_ID ||
-    !DOCTOR_COLLECTION_ID
-  ) {
-    return undefined;
   }
 
   try {
-    const doctor = await tablesDB.getRow({
-      databaseId: DATABASE_ID,
-      tableId: DOCTOR_COLLECTION_ID,
-      rowId: doctorId,
-    });
-
-    return doctor.isActive === true && typeof doctor.userId === "string"
-      ? doctor.userId
-      : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-export async function updatePatientAppointment(
-  input: PatientAppointmentUpdate
-) {
-  try {
-    const account = await requirePatient();
-
-    if (!DATABASE_ID || !APPOINTMENT_COLLECTION_ID || !PATIENT_COLLECTION_ID) {
-      throw new Error("STORAGE_NOT_CONFIGURED");
-    }
-
-    const values = updateSchema.parse(input);
-    const config = {
+    const values = parsed.data;
+    const appointment = await tablesDB.getRow({
       databaseId: DATABASE_ID,
       tableId: APPOINTMENT_COLLECTION_ID,
-    };
-
-    const existing = await tablesDB.getRow({
-      ...config,
       rowId: values.appointmentId,
     });
 
-    if (existing.userId !== account.$id) {
-      throw new Error("NOT_FOUND");
+    if (appointment.userId !== account.$id) {
+      return { success: false as const, error: "This appointment is not available." };
+    }
+    if (!["pending", "scheduled"].includes(String(appointment.status))) {
+      return { success: false as const, error: "This appointment can no longer be changed." };
     }
 
-    if (!["pending", "scheduled"].includes(String(existing.status))) {
-      throw new Error("APPOINTMENT_NOT_EDITABLE");
-    }
-    if (values.type === "reschedule" && existing.rescheduleStatus) {
-      throw new Error("RESCHEDULE_DECISION_PENDING");
+    const currentSchedule = new Date(String(appointment.schedule));
+    if (!Number.isFinite(currentSchedule.getTime()) || currentSchedule.getTime() <= Date.now()) {
+      return { success: false as const, error: "An appointment that has started cannot be changed." };
     }
 
-    const existingSchedule = new Date(String(existing.schedule)).getTime();
-    const schedulingRules = await getClinicSchedulingRules();
+    const patientRows = await tablesDB.listRows({
+      databaseId: DATABASE_ID,
+      tableId: PATIENT_COLLECTION_ID,
+      queries: [Query.equal("userId", [account.$id]), Query.limit(1)],
+    });
+    const patientRow = patientRows.rows[0];
+    if (!patientRow) return { success: false as const, error: "Complete your patient profile before requesting a change." };
 
-    if (!Number.isFinite(existingSchedule) || existingSchedule <= Date.now()) {
-      throw new Error("APPOINTMENT_ALREADY_STARTED");
-    }
-
-    let data: Record<string, unknown>;
-    let notificationType: "appointment_scheduled" | "appointment_cancelled";
-    let notificationTitle: string;
-    let notificationMessage: string;
-    let auditAction: string;
-    let auditSummary: string;
-
+    let requestedSchedule: string | null = null;
     if (values.type === "reschedule") {
       if (!Number.isFinite(values.schedule.getTime()) || values.schedule.getTime() <= Date.now()) {
-        throw new Error("INVALID_NEW_SCHEDULE");
+        return { success: false as const, error: "Choose a valid future appointment time." };
       }
-      if (typeof existing.doctorId !== "string" || !existing.doctorId) {
-        throw new Error("APPOINTMENT_DOCTOR_NOT_ASSIGNED");
+      if (typeof appointment.doctorId !== "string" || !appointment.doctorId) {
+        return { success: false as const, error: "Your appointment does not have an assigned doctor. Contact the clinic." };
       }
-      const doctorAssignment = await findActiveDoctor(String(existing.primaryPhysician || ""));
-      if (!doctorAssignment.isValid || doctorAssignment.doctorId !== existing.doctorId || !doctorAssignment.doctorUserId) {
-        throw new Error("DOCTOR_PROFILE_NOT_ACTIVE");
+      const doctor = await findActiveDoctor(String(appointment.primaryPhysician || ""));
+      if (!doctor.isValid || doctor.doctorId !== appointment.doctorId) {
+        return { success: false as const, error: "The assigned doctor is no longer active. Contact the clinic." };
       }
-
-      // A patient change is a request. The existing booking remains untouched until the doctor confirms.
-      data = {
-        proposedSchedule: values.schedule.toISOString(),
-        rescheduleStatus: "patient_requested",
-        rescheduleReason: "Patient requested a different appointment time.",
-      };
-      notificationType = "appointment_scheduled";
-      notificationTitle = "Appointment time change requested";
-      notificationMessage = "Your requested date and time has been sent to your doctor. Your current booking remains unchanged until the doctor confirms a new time.";
-      auditAction = "appointment.alternative_requested";
-      auditSummary = "Patient requested an alternative appointment time.";
-    } else {
-      data = {
-        status: "cancelled",
-        cancellationReason: values.cancellationReason,
-        proposedSchedule: null,
-        rescheduleStatus: null,
-        rescheduleReason: "",
-      };
-      notificationType = "appointment_cancelled";
-      notificationTitle = "Appointment cancelled";
-      notificationMessage =
-        "Your appointment has been cancelled. Contact the clinic if you need help arranging another visit.";
-      const insideNoticeWindow = schedulingRules.cancellationNoticeHours > 0 && existingSchedule - Date.now() < schedulingRules.cancellationNoticeHours * 60 * 60 * 1000;
-      auditAction = insideNoticeWindow ? "appointment.late_cancelled" : "appointment.cancelled";
-      auditSummary = insideNoticeWindow
-        ? "Patient cancelled inside the clinic's preferred cancellation notice window."
-        : "Patient cancelled their appointment.";
+      requestedSchedule = values.schedule.toISOString();
     }
 
-    const updated = await tablesDB.updateRow({
-      ...config,
-      rowId: values.appointmentId,
-      data,
+    const request = await tablesDB.createRow({
+      databaseId: DATABASE_ID,
+      tableId: APPOINTMENT_REQUESTS_TABLE,
+      rowId: ID.unique(),
+      data: {
+        patientUserId: account.$id,
+        patientId: String(patientRow.$id),
+        appointmentId: String(appointment.$id),
+        doctorId: typeof appointment.doctorId === "string" ? appointment.doctorId : "",
+        requestType: values.type,
+        status: "pending",
+        currentSchedule: currentSchedule.toISOString(),
+        requestedSchedule,
+        currentAppointmentStatus: String(appointment.status),
+        reason: values.type === "cancel" ? values.cancellationReason : values.reason,
+        pendingKey: String(appointment.$id),
+        appointmentSnapshotUpdatedAt: String(appointment.$updatedAt || ""),
+        reviewedByUserId: "",
+        reviewedAt: null,
+        reviewReason: "",
+      },
     });
 
-    if (values.type === "cancel") {
-      await offerWaitlistForCancelledAppointment(values.appointmentId).catch((error: unknown) => {
-        console.error("Waitlist matching after cancellation failed:", error instanceof Error ? error.message : "UNKNOWN");
-      });
-    }
+    const auditRecorded = await createCarePulseAuditEvent({
+      actorUserId: account.$id,
+      actorRole: "patient",
+      action: values.type === "cancel" ? "appointment.cancellation_requested" : "appointment.reschedule_requested",
+      resourceType: "appointment_change_request",
+      resourceId: String(request.$id),
+      patientId: String(patientRow.$id),
+      summary: values.type === "cancel"
+        ? "Patient submitted an appointment cancellation request."
+        : "Patient submitted an appointment reschedule request.",
+    });
 
-    const doctorUserId = await getAssignedDoctorUserId(existing.doctorId);
-    const patientRowId = getPatientRowId(existing);
+    await createCarePulseNotification({
+      recipientUserId: account.$id,
+      recipientRole: "patient",
+      type: "appointment_scheduled",
+      title: values.type === "cancel" ? "Cancellation request submitted" : "Time-change request submitted",
+      message: "Your request has been sent to the clinic for review. Your existing appointment remains unchanged until the clinic approves it.",
+      resourceType: "appointment_change_request",
+      resourceId: String(request.$id),
+    });
 
-    await Promise.all([
-      createCarePulseNotification({
-        recipientUserId: account.$id,
-        recipientRole: "patient",
-        type: notificationType,
-        title: notificationTitle,
-        message: notificationMessage,
-        resourceType: "appointment",
-        resourceId: String(updated.$id),
-      }),
-      ...(doctorUserId
-        ? [createCarePulseNotification({
-            recipientUserId: doctorUserId,
-            recipientRole: "doctor",
-            type: notificationType,
-            title: values.type === "reschedule"
-              ? "Patient requested a different appointment time"
-              : "Patient cancelled an appointment",
-            message: values.type === "reschedule"
-              ? "A patient has requested an alternative date and time. Review it and accept or propose another time."
-              : "A patient has cancelled an appointment on your schedule.",
-            resourceType: "appointment",
-            resourceId: String(updated.$id),
-          })]
-        : []),
-      createCarePulseAuditEvent({
-        actorUserId: account.$id,
-        actorRole: "patient",
-        action: auditAction,
-        resourceType: "appointment",
-        resourceId: String(updated.$id),
-        patientId: patientRowId,
-        summary: auditSummary,
-      }),
-    ]);
-
-    revalidatePath("/admin");
-    revalidatePath("/doctor");
-    revalidatePath("/patients/" + account.$id + "/dashboard");
+    revalidatePath("/admin/appointments");
     revalidatePath("/patients/" + account.$id + "/dashboard/appointments");
-    revalidatePath("/patients/" + account.$id + "/new-appointment");
-
     return {
       success: true as const,
-      appointment: parseStringify(updated),
+      request: parseStringify(request),
+      warning: auditRecorded ? undefined : "Your request was submitted, but its audit event needs administrator review.",
+      message: "Your request was submitted. Your existing appointment remains unchanged while the clinic reviews it.",
     };
   } catch (error: unknown) {
     const appwriteError = error as { code?: number; type?: string };
-
-    if (
-      error instanceof Error &&
-      ["UNAUTHORIZED", "FORBIDDEN"].includes(error.message)
-    ) {
-      throw new Error("Your patient session has expired. Please sign in again.");
+    if (appwriteError?.code === 409) {
+      return { success: false as const, error: "A change request is already awaiting clinic review." };
     }
-
-    if (error instanceof Error && error.message === "NOT_FOUND") {
-      throw new Error("That appointment could not be found.");
-    }
-
-    if (
-      error instanceof Error &&
-      [
-        "APPOINTMENT_NOT_EDITABLE",
-        "APPOINTMENT_ALREADY_STARTED",
-        "INVALID_NEW_SCHEDULE",
-        "APPOINTMENT_DOCTOR_NOT_ASSIGNED",
-        "RESCHEDULE_DECISION_PENDING",
-      ].includes(error.message)
-    ) {
-      throw new Error(error instanceof Error && error.message === "RESCHEDULE_DECISION_PENDING" ? "A time-change request is already awaiting a response." : "This appointment can no longer be changed.");
-    }
-
-    if (error instanceof Error && error.message === "DOCTOR_AVAILABILITY_NOT_CONFIGURED") {
-      throw new Error("The clinic has not finished setting up doctor availability. Contact the clinic to change this appointment.");
-    }
-
-    if (error instanceof Error && error.message === "DOCTOR_PROFILE_NOT_ACTIVE") {
-      throw new Error("Your assigned doctor is no longer active. Contact the clinic before changing this appointment.");
-    }
-
-    if (error instanceof z.ZodError) {
-      throw new Error("Enter a valid future appointment date or cancellation reason.");
-    }
-
-    console.error("Patient appointment update failed:", {
+    console.error("Patient appointment change request failed:", {
       code: appwriteError?.code,
       type: appwriteError?.type,
-      reason: error instanceof Error ? error.message : "UNKNOWN",
     });
-
-    throw new Error("The appointment could not be updated. Please try again.");
+    return {
+      success: false as const,
+      error: "The change request could not be submitted. Your existing appointment has not been changed.",
+    };
   }
 }

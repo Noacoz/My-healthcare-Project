@@ -2241,6 +2241,170 @@
                     ]
                 }
             ]
+        },
+        {
+            "$id": "appointment_requests",
+            "$permissions": [],
+            "databaseId": "carepulse",
+            "name": "Appointment Change Requests",
+            "description": "Private patient cancellation and reschedule requests, reviewed by authorized clinic administrators.",
+            "enabled": true,
+            "rowSecurity": true,
+            "columns": [
+                {
+                    "key": "patientUserId",
+                    "type": "varchar",
+                    "required": true,
+                    "array": false,
+                    "size": 36,
+                    "encrypt": false
+                },
+                {
+                    "key": "patientId",
+                    "type": "varchar",
+                    "required": true,
+                    "array": false,
+                    "size": 36,
+                    "encrypt": false
+                },
+                {
+                    "key": "appointmentId",
+                    "type": "varchar",
+                    "required": true,
+                    "array": false,
+                    "size": 36,
+                    "encrypt": false
+                },
+                {
+                    "key": "doctorId",
+                    "type": "varchar",
+                    "required": false,
+                    "array": false,
+                    "size": 36,
+                    "encrypt": false
+                },
+                {
+                    "key": "requestType",
+                    "type": "string",
+                    "format": "enum",
+                    "required": true,
+                    "array": false,
+                    "elements": [
+                        "cancel",
+                        "reschedule"
+                    ]
+                },
+                {
+                    "key": "status",
+                    "type": "string",
+                    "format": "enum",
+                    "required": true,
+                    "array": false,
+                    "elements": [
+                        "pending",
+                        "approved",
+                        "rejected",
+                        "withdrawn"
+                    ]
+                },
+                {
+                    "key": "currentSchedule",
+                    "type": "datetime",
+                    "required": true,
+                    "array": false
+                },
+                {
+                    "key": "requestedSchedule",
+                    "type": "datetime",
+                    "required": false,
+                    "array": false
+                },
+                {
+                    "key": "currentAppointmentStatus",
+                    "type": "string",
+                    "format": "enum",
+                    "required": true,
+                    "array": false,
+                    "elements": [
+                        "pending",
+                        "scheduled"
+                    ]
+                },
+                {
+                    "key": "reason",
+                    "type": "text",
+                    "required": true,
+                    "array": false,
+                    "encrypt": false
+                },
+                {
+                    "key": "pendingKey",
+                    "type": "varchar",
+                    "required": false,
+                    "array": false,
+                    "size": 36,
+                    "encrypt": false
+                },
+                {
+                    "key": "appointmentSnapshotUpdatedAt",
+                    "type": "datetime",
+                    "required": true,
+                    "array": false
+                },
+                {
+                    "key": "reviewedByUserId",
+                    "type": "varchar",
+                    "required": false,
+                    "array": false,
+                    "size": 36,
+                    "encrypt": false
+                },
+                {
+                    "key": "reviewedAt",
+                    "type": "datetime",
+                    "required": false,
+                    "array": false
+                },
+                {
+                    "key": "reviewReason",
+                    "type": "text",
+                    "required": false,
+                    "array": false,
+                    "encrypt": false
+                }
+            ],
+            "indexes": [
+                {
+                    "key": "pendingKey_unique",
+                    "type": "unique",
+                    "attributes": [
+                        "pendingKey"
+                    ]
+                },
+                {
+                    "key": "appointmentId_status_idx",
+                    "type": "key",
+                    "attributes": [
+                        "appointmentId",
+                        "status"
+                    ]
+                },
+                {
+                    "key": "patientUserId_status_idx",
+                    "type": "key",
+                    "attributes": [
+                        "patientUserId",
+                        "status"
+                    ]
+                },
+                {
+                    "key": "status_idx",
+                    "type": "key",
+                    "attributes": [
+                        "status"
+                    ]
+                }
+            ]
         }
     ],
     "buckets": [
