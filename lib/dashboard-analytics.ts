@@ -40,6 +40,25 @@ export function appointmentStatusFromRows(
   });
 }
 
+export function appointmentStatusDataByRange(
+  rows: Array<{ status?: string; schedule?: string | Date }>,
+  referenceDate = new Date()
+): Record<number, DashboardChartDatum[]> {
+  const reference = Number.isFinite(referenceDate.getTime()) ? referenceDate : new Date();
+  const ranges = [3, 6, 12, 24];
+  return Object.fromEntries(ranges.map((months) => {
+    const cutoff = new Date(reference);
+    cutoff.setUTCDate(1);
+    cutoff.setUTCHours(0, 0, 0, 0);
+    cutoff.setUTCMonth(cutoff.getUTCMonth() - months + 1);
+    const filtered = rows.filter((row) => {
+      const date = new Date(String(row.schedule || ""));
+      return Number.isFinite(date.getTime()) && date >= cutoff && date <= reference;
+    });
+    return [months, appointmentStatusFromRows(filtered)];
+  }));
+}
+
 export function monthlyRecordChartData(
   rows: Array<{ schedule?: string | Date; $createdAt?: string }>,
   field: "schedule" | "$createdAt",
