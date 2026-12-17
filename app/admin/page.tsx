@@ -35,7 +35,6 @@ const AdminPage = async () => {
     permissions.has("appointments:read") ? getAdminAppointmentAnalytics(24) : Promise.resolve(emptyAnalytics),
     permissions.has("patients:read") ? getAdminPatientRegistrationAnalytics(24) : Promise.resolve(emptyAnalytics),
   ]);
-  const appointmentRows = appointments.documents as unknown as Array<{ status: string; schedule: string | Date }>;
   const analyticsRows = appointmentAnalytics.rows as Array<{ status: string; schedule: string | Date }>;
   const statusDataByRange = appointmentStatusDataByRange(analyticsRows);
   const statusChart = statusDataByRange[6];
@@ -119,8 +118,11 @@ const AdminPage = async () => {
           statusDataByRange={statusDataByRange}
           trendTitle="Appointments by month"
           trendData={appointmentTrend}
-          statusNote={appointments.countsAreRecentSample ? "Status totals reflect the latest 100 appointments because full counts are unavailable." : "Status totals use Appwrite counts across the appointment table."}
-          trendNote="Monthly bars are calculated from the latest 100 appointment rows returned to this dashboard."
+          statusNote={appointmentAnalytics.truncated ? "Status distribution is limited to the first 5,000 matching appointments in the selected date range." : "Status distribution uses all matching appointments in the selected date range."}
+          trendNote={appointmentAnalytics.truncated ? "Trend is limited to the first 5,000 matching appointments in the 24-month window." : "Trend uses all matching appointments in the 24-month window."}
+          secondaryTrendTitle="Patient registrations by month"
+          secondaryTrendData={patientTrend}
+          secondaryTrendNote={patientAnalytics.truncated ? "Registration history is limited to the first 5,000 matching patients in the 24-month window." : "Registration history uses all matching patients in the 24-month window."}
         />
 
         <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
