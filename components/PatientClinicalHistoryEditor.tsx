@@ -12,13 +12,6 @@ type ClinicalHistory = {
   familyMedicalHistory: string;
 };
 
-const emptyHistory: ClinicalHistory = {
-  allergies: "",
-  currentMedication: "",
-  pastMedicalHistory: "",
-  familyMedicalHistory: "",
-};
-
 export function PatientClinicalHistoryEditor({
   history,
 }: {
