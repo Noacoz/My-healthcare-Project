@@ -845,6 +845,9 @@ async function main() {
   await ensureIndex(tableIds.vitals, "patientId_recordedAt_idx", "key", [
     "patientId", "recordedAt",
   ]);
+  await ensureIndex(tableIds.vitals, "patientId_appointmentId_recordedAt_idx", "key", [
+    "patientId", "appointmentId", "recordedAt",
+  ]);
   await ensureIndex(tableIds.vitals, "appointmentId_idx", "key", [
     "appointmentId",
   ]);
