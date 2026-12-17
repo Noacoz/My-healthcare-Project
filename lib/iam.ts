@@ -98,8 +98,8 @@ export const CAREPULSE_ROLES: CarePulseRoleDefinition[] = [
     id: "billing_officer", label: "Billing officer",
     description: "Reserved for billing and claims workflows; no billing integration is currently enabled.",
     category: "specialist",
-    permissions: ["dashboard:admin:read", "billing:read", "billing:manage"],
-    assignable: true,
+    permissions: ["billing:read", "billing:manage"],
+    assignable: false,
   },
   {
     id: "auditor", label: "Compliance auditor",
