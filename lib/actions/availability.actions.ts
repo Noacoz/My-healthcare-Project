@@ -11,7 +11,7 @@ import {
   DOCTOR_COLLECTION_ID,
   tablesDB,
 } from "@/lib/appwrite.config";
-import { requireAdmin, requireDoctor, requirePatient } from "@/lib/auth";
+import { requireAdminPermission, requireDoctor, requirePatient } from "@/lib/auth";
 import { generateBookableSlots } from "@/lib/availability-slots";
 import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import { findActiveDoctor } from "@/lib/doctor-directory";
