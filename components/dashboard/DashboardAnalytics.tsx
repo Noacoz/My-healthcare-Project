@@ -1,3 +1,7 @@
+"use client";
+
+import { useState } from "react";
+
 import type { CSSProperties, ReactNode } from "react";
 
 export type DashboardChartDatum = {
@@ -17,6 +21,7 @@ type DashboardAnalyticsProps = {
   secondaryTrendTitle?: string;
   secondaryTrendData?: DashboardChartDatum[];
   secondaryTrendNote?: string;
+  statusDataByRange?: Record<number, DashboardChartDatum[]>;
 };
 
 function DonutChart({ data }: { data: DashboardChartDatum[] }) {
@@ -120,24 +125,41 @@ export function DashboardAnalytics({
   secondaryTrendTitle,
   secondaryTrendData = [],
   secondaryTrendNote,
+  statusDataByRange,
 }: DashboardAnalyticsProps) {
+  const [range, setRange] = useState(6);
+  const selectedStatusData = statusDataByRange?.[range] || statusData;
+  const selectedTrendData = trendData.slice(-range);
+  const selectedSecondaryTrendData = secondaryTrendData.slice(-range);
+
   return (
     <section aria-label={title} className="space-y-4">
-      <div>
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-green-400">Analytics</p>
-        <h2 className="mt-1 text-xl font-semibold text-white">{title}</h2>
-        <p className="mt-1 text-sm leading-6 text-dark-700">{description}</p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-green-400">Analytics</p>
+          <h2 className="mt-1 text-xl font-semibold text-white">{title}</h2>
+          <p className="mt-1 text-sm leading-6 text-dark-700">{description}</p>
+        </div>
+        <label className="grid gap-1 text-xs text-dark-600">
+          Date range
+          <select value={range} onChange={(event) => setRange(Number(event.target.value))} className="shad-input rounded-lg border p-2.5 text-sm">
+            <option value={3}>Last 3 months</option>
+            <option value={6}>Last 6 months</option>
+            <option value={12}>Last 12 months</option>
+            <option value={24}>Last 24 months</option>
+          </select>
+        </label>
       </div>
       <div className={secondaryTrendTitle ? "grid min-w-0 gap-4 xl:grid-cols-3" : "grid min-w-0 gap-4 xl:grid-cols-2"}>
         <ChartPanel title="Appointment status distribution" note={statusNote}>
-          <DonutChart data={statusData} />
+          <DonutChart data={selectedStatusData} />
         </ChartPanel>
         <ChartPanel title={trendTitle} note={trendNote}>
-          <TrendBars data={trendData} />
+          <TrendBars data={selectedTrendData} />
         </ChartPanel>
         {secondaryTrendTitle && (
           <ChartPanel title={secondaryTrendTitle} note={secondaryTrendNote}>
-            <TrendBars data={secondaryTrendData} />
+            <TrendBars data={selectedSecondaryTrendData} />
           </ChartPanel>
         )}
       </div>
