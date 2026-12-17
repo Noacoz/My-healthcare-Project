@@ -11,7 +11,7 @@ import {
   tablesDB,
   users,
 } from "@/lib/appwrite.config";
-import { isCrossRoleAccount, requireAdmin, requireAdminPermission } from "@/lib/auth";
+import { isCrossRoleAccount, requireAdminPermission } from "@/lib/auth";
 import { createCarePulseAuditEvent } from "@/lib/server/operations";
 import { parseStringify } from "@/lib/utils";
 
@@ -160,7 +160,7 @@ export async function getAdminDoctorDirectory() {
 }
 
 export async function linkExistingDoctorAccount(input: unknown) {
-  const administrator = await requireAdmin();
+  const administrator = await requireAdminPermission("doctors:manage");
 
   const parsed = doctorInputSchema.safeParse(input);
 
@@ -342,7 +342,7 @@ export async function setDoctorAccountActive(
   doctorId: string,
   isActive: boolean
 ) {
-  const administrator = await requireAdmin();
+  const administrator = await requireAdminPermission("doctors:manage");
 
   if (typeof doctorId !== "string" || !doctorId.trim() || typeof isActive !== "boolean") {
     return {
