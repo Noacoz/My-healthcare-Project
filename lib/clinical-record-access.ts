@@ -58,3 +58,65 @@ export function canDoctorAccessMedicalRecord(
     appointment.started === true
   );
 }
+
+
+export type MedicalRecordSharingDecision =
+  | { allowed: true; noOp: boolean; status: "private" | "shared" | "revoked" }
+  | { allowed: false; reason: string };
+
+export function decideMedicalRecordSharingTransition(input: {
+  currentStatus?: string | null;
+  currentSharedDoctorId?: string | null;
+  targetDoctorId?: string | null;
+  share: boolean;
+}): MedicalRecordSharingDecision {
+  const status = input.currentStatus || "private";
+  const currentDoctorId = input.currentSharedDoctorId || "";
+  const targetDoctorId = input.targetDoctorId || "";
+
+  if (!["private", "shared", "revoked"].includes(status)) {
+    return {
+      allowed: false,
+      reason: "The document sharing state needs administrator review before it can be changed.",
+    };
+  }
+
+  if (!input.share) {
+    if (status !== "shared") {
+      return {
+        allowed: true,
+        noOp: true,
+        status: status === "revoked" ? "revoked" : "private",
+      };
+    }
+
+    return { allowed: true, noOp: false, status: "revoked" };
+  }
+
+  if (!targetDoctorId) {
+    return {
+      allowed: false,
+      reason: "Choose an active primary physician in your profile before sharing this document.",
+    };
+  }
+
+  if (status === "shared") {
+    if (!currentDoctorId) {
+      return {
+        allowed: false,
+        reason: "This document has an incomplete existing share. Revoke access and contact the clinic before sharing again.",
+      };
+    }
+
+    if (currentDoctorId !== targetDoctorId) {
+      return {
+        allowed: false,
+        reason: "Revoke the existing physician's access before sharing this document with a different primary physician.",
+      };
+    }
+
+    return { allowed: true, noOp: true, status: "shared" };
+  }
+
+  return { allowed: true, noOp: false, status: "shared" };
+}
