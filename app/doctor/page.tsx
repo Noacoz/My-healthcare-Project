@@ -13,12 +13,13 @@ import { DoctorWorkloadPanel } from "@/components/doctor/DoctorWorkloadPanel";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 import { StatusBadge } from "@/components/StatusBadge";
 import { getDoctorAvailability } from "@/lib/actions/availability.actions";
+import { getDoctorAppointmentAnalytics } from "@/lib/actions/analytics.actions";
 import { getDoctorClinicalData, getDoctorSharedMedicalRecords } from "@/lib/actions/clinical.actions";
 import { getMyNotifications } from "@/lib/actions/notification.actions";
 import { getDoctorPortalData } from "@/lib/actions/portal.actions";
 import { isCrossRoleAccount, requireDoctor } from "@/lib/auth";
 import { clinicDateKey, getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
-import { appointmentStatusFromRows, monthlyRecordChartData } from "@/lib/dashboard-analytics";
+import { appointmentStatusDataByRange, monthlyRecordChartData } from "@/lib/dashboard-analytics";
 import { formatDateTime } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -53,12 +54,13 @@ export default async function DoctorDashboard() {
     );
   }
 
-  const [clinicalData, notifications, availability, schedulingRules, sharedMedicalRecords] = await Promise.all([
+  const [clinicalData, notifications, availability, schedulingRules, sharedMedicalRecords, appointmentAnalytics] = await Promise.all([
     getDoctorClinicalData(),
     getMyNotifications(),
     getDoctorAvailability(),
     getClinicSchedulingRules(),
     getDoctorSharedMedicalRecords(),
+    getDoctorAppointmentAnalytics(24),
   ]);
   const clinicalNotes = clinicalData.notes as Array<{ $id: string }>;
   const prescriptions = clinicalData.prescriptions as Array<{ $id: string }>;
@@ -75,8 +77,10 @@ export default async function DoctorDashboard() {
     rescheduleReason?: string | null;
   }>;
 
-  const statusChart = appointmentStatusFromRows(appointments);
-  const appointmentTrend = monthlyRecordChartData(appointments, "schedule");
+  const analyticsRows = appointmentAnalytics.rows as Array<{ status: string; schedule: string | Date }>;
+  const statusDataByRange = appointmentStatusDataByRange(analyticsRows);
+  const statusChart = statusDataByRange[6];
+  const appointmentTrend = monthlyRecordChartData(analyticsRows, "schedule", 24);
   const clinicToday = clinicDateKey(new Date(), schedulingRules.timezone);
   const todayAppointments = appointments.filter((appointment) => {
     const date = new Date(String(appointment.schedule));
@@ -215,14 +219,15 @@ export default async function DoctorDashboard() {
           title="Your clinical activity"
           description="Appointment outcomes and the monthly distribution of appointments assigned to your doctor profile."
           statusData={statusChart}
+          statusDataByRange={statusDataByRange}
           trendTitle="Assigned appointments by month"
           trendData={appointmentTrend}
-          statusNote="Based on the latest 500 appointments returned for your verified doctor profile."
-          trendNote="This is a recent-record view, not a full historical series; the doctor query is limited to 500 assigned appointments."
+          statusNote={appointmentAnalytics.truncated ? "Status distribution is limited to the first 5,000 matching appointments in the selected date range." : "Status distribution uses all matching appointments assigned to your doctor profile."}
+          trendNote={appointmentAnalytics.truncated ? "The 24-month trend is limited to the first 5,000 matching appointments." : "The 24-month trend uses all matching appointments assigned to your doctor profile."}
         />
 
 
-        {data.appointmentsTruncated && <p role="status" className="rounded-lg border border-amber-800 bg-amber-950/20 p-3 text-sm text-amber-100">The dashboard is showing the first 500 appointments assigned to your profile. Older records are not included in these charts.</p>}
+        {(data.appointmentsTruncated || appointmentAnalytics.truncated) && <p role="status" className="rounded-lg border border-amber-800 bg-amber-950/20 p-3 text-sm text-amber-100">The appointment list is limited to 500 records and/or the 24-month analytics query reached its 5,000-record cap. Chart notes identify the affected range.</p>}
         <DoctorWorkloadPanel appointments={appointments} timezone={schedulingRules.timezone} dailyCap={schedulingRules.maxDailyAppointments} />
         {!clinicalData.ready && (
           <section role="status" className="rounded-2xl border border-amber-900/70 bg-amber-950/30 p-5">
