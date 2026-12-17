@@ -118,6 +118,9 @@ export function MedicalRecordSharingControl({
         )}
       </div>
 
+      <p className="mt-3 text-xs leading-5 text-dark-600">
+        Revoking access blocks future views and downloads through CarePulse. It cannot recall copies that were already downloaded, printed or saved outside the portal.
+      </p>
       {error && <p role="alert" className="mt-2 text-xs text-red-400">{error}</p>}
       {message && <p role="status" className="mt-2 text-xs text-green-400">{message}</p>}
     </div>
