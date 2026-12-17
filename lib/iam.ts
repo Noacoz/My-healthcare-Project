@@ -42,7 +42,7 @@ export const CAREPULSE_ROLES: CarePulseRoleDefinition[] = [
   {
     id: "admin", label: "Clinic administrator",
     description: "Legacy administrator role retained for existing CarePulse admin accounts.",
-    category: "platform", permissions: [...allOperationalPermissions, "billing:read", "billing:manage", "support:manage"],
+    category: "platform", permissions: [...allOperationalPermissions, "iam:manage", "billing:read", "billing:manage", "support:manage"],
     assignable: false, legacyLabel: "admin",
   },
   {
