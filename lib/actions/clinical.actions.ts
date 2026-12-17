@@ -630,12 +630,12 @@ export async function getAssignedPatientClinicalContext(appointmentId: string) {
         currentMedication: String(patient.currentMedication || ""),
         pastMedicalHistory: String(patient.pastMedicalHistory || ""),
         familyMedicalHistory: String(patient.familyMedicalHistory || ""),
+        vitalReadings,
+        vitalsReady,
       },
       consultations,
       activePrescriptions,
       sharedDocuments,
-      vitalReadings,
-      vitalsReady,
     });
   } catch (error: unknown) {
     const code = getErrorCode(error);
