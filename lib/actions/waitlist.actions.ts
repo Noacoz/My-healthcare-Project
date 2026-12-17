@@ -14,9 +14,13 @@ import {
 import { requireAdminPermission, requireDoctor, requirePatient } from "@/lib/auth";
 import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import { assertDoctorAvailability, assertPatientAvailability } from "@/lib/doctor-availability";
+import { withAppointmentScheduleLocks } from "@/lib/server/appointment-schedule-locks";
 import { createCarePulseAuditEvent, createCarePulseNotification } from "@/lib/server/operations";
 import { offerWaitlistForCancelledAppointment } from "@/lib/server/waitlist";
-import { updateRowIfSnapshotCurrent } from "@/lib/transactional-row";
+import {
+  updateRowIfSnapshotCurrent,
+  updateRowIfSnapshotCurrentInTransaction,
+} from "@/lib/transactional-row";
 import { parseStringify } from "@/lib/utils";
 
 const WAITLIST_TABLE = "appointment_waitlist";
@@ -257,23 +261,60 @@ export async function respondToWaitlistOffer(entryId: string, response: "accept"
     if (!patient) return { success: false as const, error: "Your patient profile could not be verified." };
 
     const schedule = offeredSchedule;
-    let appointment;
-    try {
-      appointment = await tablesDB.getRow({ databaseId: DATABASE_ID, tableId: APPOINTMENT_COLLECTION_ID, rowId: appointmentId });
-      if (appointment.userId !== account.$id || appointment.doctorId !== entry.doctorId ||
-          new Date(String(appointment.schedule)).getTime() !== schedule.getTime()) {
-        return { success: false as const, error: "A conflicting booking reference already exists. Contact the clinic." };
-      }
-    } catch (error) {
-      const appwriteError = error as { code?: number };
-      if (appwriteError?.code !== 404) throw error;
-      await assertDoctorAvailability(String(entry.doctorId), schedule, Number(entry.durationMinutes) || 30);
-      await assertPatientAvailability(account.$id, schedule, Number(entry.durationMinutes) || 30);
+    const durationMinutes = Number(entry.durationMinutes) >= 5 && Number(entry.durationMinutes) <= 480
+      ? Number(entry.durationMinutes)
+      : 30;
+    const schedulingRules = await getClinicSchedulingRules();
+
+    const appointment = await withAppointmentScheduleLocks({
+      doctorId: String(entry.doctorId),
+      patientUserId: account.$id,
+      schedule,
+      durationMinutes,
+      timeZone: schedulingRules.timezone,
+      doctorBufferMinutes: schedulingRules.bufferMinutes,
+    }, async transactionId => {
+      await assertDoctorAvailability(
+        String(entry.doctorId),
+        schedule,
+        durationMinutes,
+        appointmentId,
+        entryId,
+      );
+      await assertPatientAvailability(
+        account.$id,
+        schedule,
+        durationMinutes,
+        undefined,
+        entryId,
+      );
+
+      let existingAppointment: Record<string, unknown> | null = null;
       try {
-        appointment = await tablesDB.createRow({
+        existingAppointment = await tablesDB.getRow({
           databaseId: DATABASE_ID,
           tableId: APPOINTMENT_COLLECTION_ID,
           rowId: appointmentId,
+          transactionId,
+        }) as unknown as Record<string, unknown>;
+      } catch (error: unknown) {
+        if ((error as { code?: number })?.code !== 404) throw error;
+      }
+
+      let booking: Record<string, unknown>;
+      if (existingAppointment) {
+        if (existingAppointment.userId !== account.$id ||
+            existingAppointment.doctorId !== entry.doctorId ||
+            new Date(String(existingAppointment.schedule)).getTime() !== schedule.getTime()) {
+          throw new Error("WAITLIST_APPOINTMENT_IDENTITY_CONFLICT");
+        }
+        booking = existingAppointment;
+      } else {
+        booking = await tablesDB.createRow({
+          databaseId: DATABASE_ID,
+          tableId: APPOINTMENT_COLLECTION_ID,
+          rowId: appointmentId,
+          transactionId,
           data: {
             userId: account.$id,
             patient: patient.$id,
@@ -282,25 +323,21 @@ export async function respondToWaitlistOffer(entryId: string, response: "accept"
             schedule: schedule.toISOString(),
             status: "pending",
             reason: String(slotAppointment.reason || "Appointment requested from cancellation waitlist"),
-            durationMinutes: Number(entry.durationMinutes) || 30,
+            durationMinutes,
             ...(entry.serviceId ? { serviceId: String(entry.serviceId) } : {}),
           },
-        });
-      } catch (createError) {
-        const conflict = createError as { code?: number };
-        if (conflict?.code !== 409) throw createError;
-        appointment = await tablesDB.getRow({ databaseId: DATABASE_ID, tableId: APPOINTMENT_COLLECTION_ID, rowId: appointmentId });
-        if (appointment.userId !== account.$id || appointment.doctorId !== entry.doctorId ||
-            new Date(String(appointment.schedule)).getTime() !== schedule.getTime()) throw createError;
+        }) as unknown as Record<string, unknown>;
       }
-    }
 
-    await updateRowIfSnapshotCurrent(tablesDB, {
-      databaseId: DATABASE_ID,
-      tableId: WAITLIST_TABLE,
-      rowId: entryId,
-      expectedUpdatedAt: String(entry.$updatedAt || ""),
-      data: { status: "accepted", acceptedAppointmentId: String(appointment.$id) },
+      await updateRowIfSnapshotCurrentInTransaction(tablesDB, {
+        databaseId: DATABASE_ID,
+        tableId: WAITLIST_TABLE,
+        rowId: entryId,
+        expectedUpdatedAt: String(entry.$updatedAt || ""),
+        data: { status: "accepted", acceptedAppointmentId: String(booking.$id) },
+      }, transactionId);
+
+      return booking;
     });
 
     await Promise.all([
@@ -331,6 +368,9 @@ export async function respondToWaitlistOffer(entryId: string, response: "accept"
     const message = error instanceof Error ? error.message : "";
     if (message === "APPOINTMENT_STATE_CONFLICT") {
       return { success: false as const, error: "This waitlist offer changed while you were responding. Refresh the page and review its current status." };
+    }
+    if (message === "APPOINTMENT_SCHEDULE_CONFLICT") {
+      return { success: false as const, error: "That time has just been reserved by another booking. Refresh the page and review other available appointments." };
     }
     if (message === "PATIENT_TIME_CONFLICT") {
       const failedEntry = await tablesDB.getRow({

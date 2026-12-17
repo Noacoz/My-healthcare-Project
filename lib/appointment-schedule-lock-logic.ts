@@ -1,0 +1,131 @@
+import { createHmac } from "node:crypto";
+
+export type ScheduleLockResourceType = "doctor" | "patient";
+
+export type ScheduleLockDescriptor = {
+  resourceType: ScheduleLockResourceType;
+  resourceId: string;
+  clinicDate: string;
+  rowId: string;
+};
+
+function clinicDateKeyAt(timestamp: number, timeZone: string): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date(timestamp));
+  const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+  return values.year + "-" + values.month + "-" + values.day;
+}
+
+/** Return every clinic-local date intersected by the half-open interval [startAt, endAt). */
+export function getClinicDatesCovered(startAt: number, endAt: number, timeZone: string): string[] {
+  if (!Number.isFinite(startAt) || !Number.isFinite(endAt) || endAt <= startAt) {
+    throw new RangeError("Invalid schedule-lock interval.");
+  }
+
+  const dates = new Set<string>();
+  const stepMs = 15 * 60 * 1000;
+  const lastInstant = endAt - 1;
+  for (let cursor = startAt; cursor <= lastInstant; cursor += stepMs) {
+    dates.add(clinicDateKeyAt(cursor, timeZone));
+  }
+  dates.add(clinicDateKeyAt(lastInstant, timeZone));
+  return [...dates].sort();
+}
+
+export function deriveScheduleLockRowId(
+  resourceType: ScheduleLockResourceType,
+  resourceId: string,
+  clinicDate: string,
+  secret: string,
+): string {
+  if (!resourceId || resourceId.length > 36 || !clinicDate || !secret) {
+    throw new Error("INVALID_SCHEDULE_LOCK_IDENTITY");
+  }
+  const digest = createHmac("sha256", secret)
+    .update(resourceType + "\0" + resourceId + "\0" + clinicDate)
+    .digest("hex");
+  return "sl-" + digest.slice(0, 33);
+}
+
+export function buildAppointmentScheduleLocks(input: {
+  doctorId?: string | null;
+  patientUserId: string;
+  schedule: string | Date;
+  durationMinutes: number;
+  timeZone: string;
+  doctorBufferMinutes: number;
+  previous?: {
+    doctorId?: string | null;
+    patientUserId?: string | null;
+    schedule: string | Date;
+    durationMinutes: number;
+  } | null;
+}, secret: string): ScheduleLockDescriptor[] {
+  if ((input.doctorId && input.doctorId.length > 36) ||
+      !input.patientUserId || input.patientUserId.length > 36 ||
+      !Number.isInteger(input.durationMinutes) || input.durationMinutes < 5 || input.durationMinutes > 480 ||
+      !Number.isInteger(input.doctorBufferMinutes) || input.doctorBufferMinutes < 0 || input.doctorBufferMinutes > 120) {
+    throw new RangeError("Invalid appointment schedule-lock input.");
+  }
+
+  const resources: Array<{ type: ScheduleLockResourceType; id: string; start: number; end: number }> = [];
+  const scheduleMs = new Date(input.schedule).getTime();
+  if (!Number.isFinite(scheduleMs)) throw new RangeError("Invalid appointment time.");
+
+  const durationMs = input.durationMinutes * 60_000;
+  const bufferMs = input.doctorBufferMinutes * 60_000;
+
+  if (input.doctorId) {
+    resources.push({
+      type: "doctor",
+      id: input.doctorId,
+      start: scheduleMs - bufferMs,
+      end: scheduleMs + durationMs + bufferMs,
+    });
+  }
+  resources.push({
+    type: "patient",
+    id: input.patientUserId,
+    start: scheduleMs,
+    end: scheduleMs + durationMs,
+  });
+
+  if (input.previous) {
+    const previousStart = new Date(input.previous.schedule).getTime();
+    if (!Number.isFinite(previousStart) ||
+        !Number.isInteger(input.previous.durationMinutes) ||
+        input.previous.durationMinutes < 5 ||
+        input.previous.durationMinutes > 480) {
+      throw new RangeError("Invalid previous appointment time.");
+    }
+    if (input.previous.doctorId) {
+      resources.push({
+        type: "doctor",
+        id: input.previous.doctorId,
+        start: previousStart - bufferMs,
+        end: previousStart + input.previous.durationMinutes * 60_000 + bufferMs,
+      });
+    }
+    if (input.previous.patientUserId) {
+      resources.push({
+        type: "patient",
+        id: input.previous.patientUserId,
+        start: previousStart,
+        end: previousStart + input.previous.durationMinutes * 60_000,
+      });
+    }
+  }
+
+  const unique = new Map<string, ScheduleLockDescriptor>();
+  for (const resource of resources) {
+    for (const clinicDate of getClinicDatesCovered(resource.start, resource.end, input.timeZone)) {
+      const rowId = deriveScheduleLockRowId(resource.type, resource.id, clinicDate, secret);
+      unique.set(rowId, { resourceType: resource.type, resourceId: resource.id, clinicDate, rowId });
+    }
+  }
+  return [...unique.values()].sort((left, right) => left.rowId.localeCompare(right.rowId));
+}

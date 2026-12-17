@@ -25,6 +25,51 @@ export const ROW_SNAPSHOT_CONFLICT = "APPOINTMENT_STATE_CONFLICT";
  * transaction and must perform notifications/audit side effects only after
  * this function has committed successfully.
  */
+export async function updateRowIfSnapshotCurrentInTransaction(
+  db: TransactionalTablesDB,
+  input: UpdateRowIfSnapshotCurrentInput,
+  transactionId: string,
+): Promise<Record<string, unknown>> {
+  if (!input.databaseId || !input.tableId || !input.rowId ||
+      !input.expectedUpdatedAt || !Number.isFinite(Date.parse(input.expectedUpdatedAt)) ||
+      !transactionId) {
+    throw new Error("INVALID_ROW_SNAPSHOT");
+  }
+
+  try {
+    const current = await db.getRow({
+      databaseId: input.databaseId,
+      tableId: input.tableId,
+      rowId: input.rowId,
+      transactionId,
+    }) as unknown as Record<string, unknown>;
+
+    if (current.$updatedAt !== input.expectedUpdatedAt) {
+      throw new Error(ROW_SNAPSHOT_CONFLICT);
+    }
+
+    await db.updateRow({
+      databaseId: input.databaseId,
+      tableId: input.tableId,
+      rowId: input.rowId,
+      data: input.data,
+      transactionId,
+    });
+
+    return await db.getRow({
+      databaseId: input.databaseId,
+      tableId: input.tableId,
+      rowId: input.rowId,
+      transactionId,
+    }) as unknown as Record<string, unknown>;
+  } catch (error: unknown) {
+    if ((error as { code?: number })?.code === 409) {
+      throw new Error(ROW_SNAPSHOT_CONFLICT);
+    }
+    throw error;
+  }
+}
+
 export async function updateRowIfSnapshotCurrent(
   db: TransactionalTablesDB,
   input: UpdateRowIfSnapshotCurrentInput,
@@ -40,31 +85,11 @@ export async function updateRowIfSnapshotCurrent(
   let transactionOpen = true;
 
   try {
-    const current = await db.getRow({
-      databaseId: input.databaseId,
-      tableId: input.tableId,
-      rowId: input.rowId,
-      transactionId: transaction.$id,
-    }) as unknown as Record<string, unknown>;
-
-    if (current.$updatedAt !== input.expectedUpdatedAt) {
-      throw new Error(ROW_SNAPSHOT_CONFLICT);
-    }
-
-    await db.updateRow({
-      databaseId: input.databaseId,
-      tableId: input.tableId,
-      rowId: input.rowId,
-      data: input.data,
-      transactionId: transaction.$id,
-    });
-
-    const updated = await db.getRow({
-      databaseId: input.databaseId,
-      tableId: input.tableId,
-      rowId: input.rowId,
-      transactionId: transaction.$id,
-    }) as unknown as Record<string, unknown>;
+    const updated = await updateRowIfSnapshotCurrentInTransaction(
+      db,
+      input,
+      transaction.$id,
+    );
 
     await db.updateTransaction({
       transactionId: transaction.$id,

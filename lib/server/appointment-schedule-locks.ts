@@ -1,0 +1,66 @@
+import "server-only";
+
+import { APPOINTMENT_SCHEDULE_LOCK_SECRET, DATABASE_ID, tablesDB } from "@/lib/appwrite.config";
+import { buildAppointmentScheduleLocks } from "@/lib/appointment-schedule-lock-logic";
+import { reserveAppointmentScheduleLocks } from "@/lib/appointment-schedule-lock-transaction";
+
+const SCHEDULE_LOCK_TABLE = "appointment_schedule_locks";
+const TRANSACTION_TTL_SECONDS = 30;
+
+type ScheduleLockInput = {
+  doctorId?: string | null;
+  patientUserId: string;
+  schedule: string | Date;
+  durationMinutes: number;
+  timeZone: string;
+  doctorBufferMinutes: number;
+  previous?: {
+    doctorId?: string | null;
+    patientUserId?: string | null;
+    schedule: string | Date;
+    durationMinutes: number;
+  } | null;
+};
+
+export async function withAppointmentScheduleLocks<T>(
+  input: ScheduleLockInput,
+  operation: (transactionId: string) => Promise<T>,
+): Promise<T> {
+  if (!DATABASE_ID || !APPOINTMENT_SCHEDULE_LOCK_SECRET || APPOINTMENT_SCHEDULE_LOCK_SECRET.length < 32) {
+    throw new Error("APPOINTMENT_SCHEDULE_LOCKS_NOT_CONFIGURED");
+  }
+
+  const locks = buildAppointmentScheduleLocks(input, APPOINTMENT_SCHEDULE_LOCK_SECRET);
+  const transaction = await tablesDB.createTransaction({ ttl: TRANSACTION_TTL_SECONDS });
+  let transactionOpen = true;
+
+  try {
+    await reserveAppointmentScheduleLocks(
+      tablesDB,
+      DATABASE_ID,
+      SCHEDULE_LOCK_TABLE,
+      locks,
+      transaction.$id,
+    );
+
+    const result = await operation(transaction.$id);
+    await tablesDB.updateTransaction({
+      transactionId: transaction.$id,
+      commit: true,
+    });
+    transactionOpen = false;
+    return result;
+  } catch (error: unknown) {
+    if (transactionOpen) {
+      await tablesDB.updateTransaction({
+        transactionId: transaction.$id,
+        rollback: true,
+      }).catch(() => undefined);
+    }
+
+    if ((error as { code?: number })?.code === 409) {
+      throw new Error("APPOINTMENT_SCHEDULE_CONFLICT");
+    }
+    throw error;
+  }
+}

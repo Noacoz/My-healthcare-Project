@@ -37,7 +37,9 @@ export function PatientAppointmentNegotiation({
       router.refresh();
     } catch (cause) {
       const code = cause instanceof Error ? cause.message : "";
-      setError(code === "APPOINTMENT_STATE_CONFLICT"
+      setError(code === "APPOINTMENT_SCHEDULE_CONFLICT"
+        ? "That time was just reserved by another booking. Refresh your appointments and choose another time."
+        : code === "APPOINTMENT_STATE_CONFLICT"
         ? "This appointment changed while you were responding. Refresh your appointments and review the latest proposal."
         : code === "PATIENT_TIME_CONFLICT"
         ? "You already have another appointment at that time. Request a different date from your doctor."

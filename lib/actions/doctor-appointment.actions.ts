@@ -11,13 +11,18 @@ import {
   tablesDB,
 } from "@/lib/appwrite.config";
 import { requireDoctor, requirePatient } from "@/lib/auth";
+import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import { assertDoctorAvailability, assertPatientAvailability } from "@/lib/doctor-availability";
 import {
   createCarePulseAuditEvent,
   createCarePulseNotification,
 } from "@/lib/server/operations";
+import { withAppointmentScheduleLocks } from "@/lib/server/appointment-schedule-locks";
 import { offerWaitlistForCancelledAppointment } from "@/lib/server/waitlist";
-import { updateRowIfSnapshotCurrent } from "@/lib/transactional-row";
+import {
+  updateRowIfSnapshotCurrent,
+  updateRowIfSnapshotCurrentInTransaction,
+} from "@/lib/transactional-row";
 
 const proposalSchema = z.object({
   appointmentId: z.string().trim().min(1).max(36),
@@ -107,19 +112,38 @@ export async function acceptDoctorAppointment(appointmentId: string) {
     return { success: false as const, error: "The requested appointment time must be in the future." };
   }
 
-  await assertDoctorAvailability(String(doctor.$id), proposed, Number(existing.durationMinutes) || 30, appointmentId);
-  await assertPatientAvailability(String(existing.userId), proposed, Number(existing.durationMinutes) || 30, appointmentId);
-  const updated = await updateRowIfSnapshotCurrent(tablesDB, {
-    ...config(),
-    rowId: appointmentId,
-    expectedUpdatedAt: String(existing.$updatedAt || ""),
-    data: {
-      schedule: proposed.toISOString(),
-      status: "scheduled",
-      proposedSchedule: null,
-      rescheduleStatus: null,
-      rescheduleReason: "",
+  const durationMinutes = Number(existing.durationMinutes) >= 5 && Number(existing.durationMinutes) <= 480
+    ? Number(existing.durationMinutes)
+    : 30;
+  const schedulingRules = await getClinicSchedulingRules();
+  const updated = await withAppointmentScheduleLocks({
+    doctorId: String(doctor.$id),
+    patientUserId: String(existing.userId),
+    schedule: proposed,
+    durationMinutes,
+    timeZone: schedulingRules.timezone,
+    doctorBufferMinutes: schedulingRules.bufferMinutes,
+    previous: {
+      doctorId: String(doctor.$id),
+      patientUserId: String(existing.userId),
+      schedule: String(existing.schedule),
+      durationMinutes,
     },
+  }, async transactionId => {
+    await assertDoctorAvailability(String(doctor.$id), proposed, durationMinutes, appointmentId);
+    await assertPatientAvailability(String(existing.userId), proposed, durationMinutes, appointmentId);
+    return updateRowIfSnapshotCurrentInTransaction(tablesDB, {
+      ...config(),
+      rowId: appointmentId,
+      expectedUpdatedAt: String(existing.$updatedAt || ""),
+      data: {
+        schedule: proposed.toISOString(),
+        status: "scheduled",
+        proposedSchedule: null,
+        rescheduleStatus: null,
+        rescheduleReason: "",
+      },
+    }, transactionId);
   });
 
   await Promise.all([
@@ -233,8 +257,6 @@ export async function respondToDoctorAppointmentProposal(
     if (typeof existing.doctorId !== "string" || !existing.doctorId) {
       return { success: false as const, error: "The assigned doctor could not be verified." };
     }
-    await assertDoctorAvailability(existing.doctorId, schedule, Number(existing.durationMinutes) || 30, appointmentId);
-    await assertPatientAvailability(account.$id, schedule, Number(existing.durationMinutes) || 30, appointmentId);
     data = {
       schedule: schedule.toISOString(),
       status: "scheduled",
@@ -254,12 +276,43 @@ export async function respondToDoctorAppointmentProposal(
     message = "The patient declined your proposed time and may request another date.";
   }
 
-  const updated = await updateRowIfSnapshotCurrent(tablesDB, {
-    ...config(),
-    rowId: appointmentId,
-    expectedUpdatedAt: String(existing.$updatedAt || ""),
-    data,
-  });
+  const updated = response === "accept"
+    ? await (async () => {
+        const schedule = new Date(String(existing.proposedSchedule));
+        const durationMinutes = Number(existing.durationMinutes) >= 5 && Number(existing.durationMinutes) <= 480
+          ? Number(existing.durationMinutes)
+          : 30;
+        const schedulingRules = await getClinicSchedulingRules();
+        return withAppointmentScheduleLocks({
+          doctorId: String(existing.doctorId),
+          patientUserId: account.$id,
+          schedule,
+          durationMinutes,
+          timeZone: schedulingRules.timezone,
+          doctorBufferMinutes: schedulingRules.bufferMinutes,
+          previous: {
+            doctorId: String(existing.doctorId),
+            patientUserId: account.$id,
+            schedule: String(existing.schedule),
+            durationMinutes,
+          },
+        }, async transactionId => {
+          await assertDoctorAvailability(String(existing.doctorId), schedule, durationMinutes, appointmentId);
+          await assertPatientAvailability(account.$id, schedule, durationMinutes, appointmentId);
+          return updateRowIfSnapshotCurrentInTransaction(tablesDB, {
+            ...config(),
+            rowId: appointmentId,
+            expectedUpdatedAt: String(existing.$updatedAt || ""),
+            data,
+          }, transactionId);
+        });
+      })()
+    : await updateRowIfSnapshotCurrent(tablesDB, {
+        ...config(),
+        rowId: appointmentId,
+        expectedUpdatedAt: String(existing.$updatedAt || ""),
+        data,
+      });
   const doctorUserId = await (async () => {
     if (typeof existing.doctorId !== "string") return "";
     const doctor = await tablesDB.getRow({ databaseId: DATABASE_ID!, tableId: DOCTOR_COLLECTION_ID!, rowId: existing.doctorId });
