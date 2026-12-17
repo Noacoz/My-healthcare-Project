@@ -1291,10 +1291,16 @@ await assert.rejects(
 );
 assert.equal(commitConflictDouble.row.status, "cancelled");
 assert.equal([...commitConflictDouble.transactions.values()][0].rolledBack, true);
-const membershipLockA = buildWaitlistMembershipLock("patient-user-1", "doctor-profile-1", "unit-test-lock-secret");
-const membershipLockRepeat = buildWaitlistMembershipLock("patient-user-1", "doctor-profile-1", "unit-test-lock-secret");
-const membershipLockOtherDoctor = buildWaitlistMembershipLock("patient-user-1", "doctor-profile-2", "unit-test-lock-secret");
-const membershipLockOtherPatient = buildWaitlistMembershipLock("patient-user-2", "doctor-profile-1", "unit-test-lock-secret");
+const membershipTestSecret = "unit-test-lock-secret-0123456789abcdef";
+const membershipLockA = buildWaitlistMembershipLock("patient-user-1", "doctor-profile-1", membershipTestSecret);
+const membershipLockRepeat = buildWaitlistMembershipLock("patient-user-1", "doctor-profile-1", membershipTestSecret);
+const membershipLockOtherDoctor = buildWaitlistMembershipLock("patient-user-1", "doctor-profile-2", membershipTestSecret);
+const membershipLockOtherPatient = buildWaitlistMembershipLock("patient-user-2", "doctor-profile-1", membershipTestSecret);
+assert.throws(
+  () => buildWaitlistMembershipLock("patient-user-1", "doctor-profile-1", "short-secret"),
+  /INVALID_WAITLIST_MEMBERSHIP_LOCK/,
+  "waitlist membership mutexes reject weak secrets",
+);
 assert.deepEqual(membershipLockA, membershipLockRepeat);
 assert.equal(membershipLockA.resourceType, "waitlist");
 assert.equal(membershipLockA.clinicDate, "membership");
