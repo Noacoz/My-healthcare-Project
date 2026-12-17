@@ -999,7 +999,7 @@ const analyticsRows = [
   { schedule: "2026-04-01T10:00:00.000Z", status: "scheduled" },
   { schedule: "2026-05-15T10:00:00.000Z", status: "completed" },
   { schedule: "2026-01-15T10:00:00.000Z", status: "no_show" },
-  { schedule: "2025-06-15T10:00:00.000Z", status: "cancelled" },
+  { schedule: "2025-07-15T10:00:00.000Z", status: "cancelled" },
 ];
 const rangeStatuses = appointmentStatusDataByRange(analyticsRows, analyticsReference);
 assert.equal(rangeStatuses[3].reduce((sum, item) => sum + item.value, 0), 2);
