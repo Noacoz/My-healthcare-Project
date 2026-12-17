@@ -1283,7 +1283,7 @@ export async function createLabOrder(input: unknown) {
 
 export async function getAdminLabOrderInbox() {
   try {
-    await requireAdminPermission("lab:read");
+    await requireAdminPermission("lab:manage");
     await requireLabOrderSchema();
 
     const result = await tablesDB.listRows({
