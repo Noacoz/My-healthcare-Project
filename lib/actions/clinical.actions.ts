@@ -58,6 +58,7 @@ const recordMetadataSchema = z.object({
     "other",
   ]),
   appointmentId: z.string().trim().max(36).optional(),
+  shareWithPrimaryDoctor: z.boolean().optional(),
 }).strict();
 
 type DoctorContext = {
@@ -949,6 +950,7 @@ export async function uploadMedicalRecord(formData: FormData) {
       description: formData.get("description") || undefined,
       category: formData.get("category"),
       appointmentId: formData.get("appointmentId") || undefined,
+      shareWithPrimaryDoctor: formData.get("shareWithPrimaryDoctor") === "on",
     });
 
     if (!metadata.success) {
@@ -998,6 +1000,7 @@ export async function uploadMedicalRecord(formData: FormData) {
     let doctorId: string | undefined;
     let appointmentId: string | undefined;
     let patientUserId: string;
+    let sharedWithDoctorId: string | undefined;
 
     let patientAccount: Awaited<ReturnType<typeof requirePatient>> | null = null;
 
@@ -1026,6 +1029,32 @@ export async function uploadMedicalRecord(formData: FormData) {
       patientUserId = patientAccount.$id;
       uploadedByUserId = patientAccount.$id;
       uploadedByRole = "patient";
+
+      if (metadata.data.shareWithPrimaryDoctor) {
+        const primaryDoctorId = String(patient.primaryDoctorId || "");
+
+        if (!primaryDoctorId || !DOCTOR_COLLECTION_ID) {
+          return {
+            success: false as const,
+            error: "Choose an active primary physician in your profile before sharing this document.",
+          };
+        }
+
+        const primaryDoctor = await tablesDB.getRow({
+          databaseId: DATABASE_ID!,
+          tableId: DOCTOR_COLLECTION_ID,
+          rowId: primaryDoctorId,
+        });
+
+        if (primaryDoctor.isActive !== true) {
+          return {
+            success: false as const,
+            error: "Your selected primary physician is no longer active. Update your profile before sharing this document.",
+          };
+        }
+
+        sharedWithDoctorId = primaryDoctorId;
+      }
 
       if (metadata.data.appointmentId) {
         const patientAppointment = await tablesDB.getRow({
@@ -1100,6 +1129,13 @@ export async function uploadMedicalRecord(formData: FormData) {
         originalFileName: fileName,
         mimeType: file.type,
         fileSize: file.size,
+        sharingStatus: sharedWithDoctorId ? "shared" : "private",
+        ...(sharedWithDoctorId
+          ? {
+              sharedWithDoctorId,
+              sharedAt: new Date().toISOString(),
+            }
+          : {}),
       },
     });
 
@@ -1179,6 +1215,154 @@ export async function uploadMedicalRecord(formData: FormData) {
   }
 }
 
+export async function updateMedicalRecordSharing(
+  recordId: string,
+  shareWithPrimaryDoctor: boolean,
+) {
+  try {
+    const account = await requirePatient();
+
+    if (
+      typeof recordId !== "string" ||
+      !recordId.trim() ||
+      recordId.length > 36 ||
+      typeof shareWithPrimaryDoctor !== "boolean"
+    ) {
+      return {
+        success: false as const,
+        error: "Invalid medical document sharing request.",
+      };
+    }
+
+    requireClinicalConfig();
+
+    const patient = await getPatientProfile(account.$id);
+    if (!patient) {
+      return {
+        success: false as const,
+        error: "Complete patient registration before changing document access.",
+      };
+    }
+
+    const record = await tablesDB.getRow({
+      databaseId: DATABASE_ID!,
+      tableId: MEDICAL_RECORD_COLLECTION_ID!,
+      rowId: recordId,
+    });
+
+    if (String(record.patientId) !== String(patient.$id)) {
+      return {
+        success: false as const,
+        error: "This document is unavailable or does not belong to your account.",
+      };
+    }
+
+    let updateData: Record<string, unknown>;
+
+    if (shareWithPrimaryDoctor) {
+      const primaryDoctorId = String(patient.primaryDoctorId || "");
+
+      if (!primaryDoctorId || !DOCTOR_COLLECTION_ID) {
+        return {
+          success: false as const,
+          error: "Choose an active primary physician in your profile before sharing this document.",
+        };
+      }
+
+      const doctor = await tablesDB.getRow({
+        databaseId: DATABASE_ID!,
+        tableId: DOCTOR_COLLECTION_ID,
+        rowId: primaryDoctorId,
+      });
+
+      if (doctor.isActive !== true) {
+        return {
+          success: false as const,
+          error: "Your selected primary physician is no longer active. Update your profile before sharing this document.",
+        };
+      }
+
+      updateData = {
+        sharingStatus: "shared",
+        sharedWithDoctorId: primaryDoctorId,
+        sharedAt: new Date().toISOString(),
+        revokedAt: null,
+      };
+    } else {
+      updateData = {
+        sharingStatus: "revoked",
+        revokedAt: new Date().toISOString(),
+      };
+    }
+
+    const updated = await tablesDB.updateRow({
+      databaseId: DATABASE_ID!,
+      tableId: MEDICAL_RECORD_COLLECTION_ID!,
+      rowId: recordId,
+      data: updateData,
+    });
+
+    await createCarePulseAuditEvent({
+      actorUserId: account.$id,
+      actorRole: "patient",
+      action: shareWithPrimaryDoctor
+        ? "medical_record.shared_with_primary_doctor"
+        : "medical_record.sharing_revoked",
+      resourceType: "medical_record",
+      resourceId: recordId,
+      patientId: String(patient.$id),
+      summary: shareWithPrimaryDoctor
+        ? "Patient explicitly shared a medical document with their selected primary physician."
+        : "Patient revoked a previously granted medical document share.",
+    });
+
+    revalidatePath("/patients/" + account.$id + "/dashboard");
+    revalidatePath("/doctor");
+
+    return {
+      success: true as const,
+      sharingStatus: String(updated.sharingStatus || (shareWithPrimaryDoctor ? "shared" : "revoked")),
+      sharedWithDoctorId: updated.sharedWithDoctorId
+        ? String(updated.sharedWithDoctorId)
+        : undefined,
+      message: shareWithPrimaryDoctor
+        ? "Document shared with your selected primary physician."
+        : "Document sharing has been revoked.",
+    };
+  } catch (error: unknown) {
+    const code = getErrorCode(error);
+
+    if (
+      error instanceof Error &&
+      ["UNAUTHORIZED", "FORBIDDEN"].includes(error.message)
+    ) {
+      return {
+        success: false as const,
+        error: "Your patient session has expired. Sign in again to manage document access.",
+      };
+    }
+
+    if (code === 404) {
+      return {
+        success: false as const,
+        error: "This document or primary doctor profile could not be found.",
+      };
+    }
+
+    console.error("Medical record sharing update failed:", {
+      code,
+      type: error && typeof error === "object"
+        ? (error as { type?: string }).type
+        : undefined,
+    });
+
+    return {
+      success: false as const,
+      error: "Document sharing could not be updated. Please try again.",
+    };
+  }
+}
+
 export async function getMedicalRecordForDownload(recordId: string) {
   requireClinicalConfig();
 
@@ -1193,9 +1377,13 @@ export async function getMedicalRecordForDownload(recordId: string) {
   });
 
   let allowed = false;
+  let actorUserId = "";
+  let actorRole: "admin" | "patient" | "doctor" | undefined;
 
   try {
     const account = await requireAdmin();
+    actorUserId = account.$id;
+    actorRole = "admin";
     allowed = Boolean(account.$id);
   } catch {
     // A non-admin continues to the patient or doctor ownership check.
@@ -1206,14 +1394,34 @@ export async function getMedicalRecordForDownload(recordId: string) {
       const account = await requirePatient();
       const patient = await getPatientProfile(account.$id);
       allowed = Boolean(patient && record.patientId === patient.$id);
+
+      if (allowed) {
+        actorUserId = account.$id;
+        actorRole = "patient";
+      }
     } catch {
-      // A non-patient continues to the doctor assignment check.
+      // A non-patient continues to the doctor access check.
     }
   }
 
   if (!allowed) {
     try {
       const doctor = await getDoctorContext();
+      const patient = await getPatientProfile(
+        String(record.userId || "")
+      ).catch(() => null);
+      const patientRow = patient || await tablesDB.getRow({
+        databaseId: DATABASE_ID!,
+        tableId: PATIENT_COLLECTION_ID!,
+        rowId: String(record.patientId),
+      });
+
+      const explicitlyShared =
+        record.sharingStatus === "shared" &&
+        record.sharedWithDoctorId === doctor.doctorId &&
+        String(patientRow.$id) === String(record.patientId);
+
+      let appointmentAssigned = false;
 
       if (typeof record.appointmentId === "string" && record.appointmentId) {
         const appointment = await tablesDB.getRow({
@@ -1221,23 +1429,25 @@ export async function getMedicalRecordForDownload(recordId: string) {
           tableId: APPOINTMENT_COLLECTION_ID!,
           rowId: record.appointmentId,
         });
-        const patient = await tablesDB.getRow({
-          databaseId: DATABASE_ID!,
-          tableId: PATIENT_COLLECTION_ID!,
-          rowId: String(record.patientId),
-        });
 
         const appointmentStart = new Date(
           String(appointment.schedule)
         ).getTime();
 
-        allowed =
+        appointmentAssigned =
           appointment.doctorId === doctor.doctorId &&
-          appointment.userId === patient.userId &&
+          appointment.userId === patientRow.userId &&
           ["scheduled", "completed"].includes(String(appointment.status)) &&
           Number.isFinite(appointmentStart) &&
           appointmentStart <= Date.now() &&
           (!record.doctorId || record.doctorId === doctor.doctorId);
+      }
+
+      allowed = explicitlyShared || appointmentAssigned;
+
+      if (allowed) {
+        actorUserId = doctor.userId;
+        actorRole = "doctor";
       }
     } catch {
       allowed = false;
@@ -1261,6 +1471,18 @@ export async function getMedicalRecordForDownload(recordId: string) {
     bucketId: BUCKET_ID,
     fileId: record.fileId,
   });
+
+  if (actorUserId && actorRole) {
+    await createCarePulseAuditEvent({
+      actorUserId,
+      actorRole,
+      action: "medical_record.downloaded",
+      resourceType: "medical_record",
+      resourceId: recordId,
+      patientId: String(record.patientId),
+      summary: "An authorised user downloaded a protected medical document.",
+    });
+  }
 
   return {
     content,
