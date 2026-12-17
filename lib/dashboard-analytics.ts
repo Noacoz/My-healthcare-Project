@@ -21,7 +21,7 @@ export function appointmentStatusChartData(
 ): DashboardChartDatum[] {
   return (["pending", "scheduled", "completed", "no_show", "cancelled"] as const).map((status) => ({
     label: STATUS_LABELS[status],
-    value: Math.max(0, counts[status] ?? 0),
+    value: Number.isFinite(Number(counts[status] ?? 0)) ? Math.max(0, Math.floor(Number(counts[status] ?? 0))) : 0,
     color: STATUS_COLORS[status],
   }));
 }
@@ -43,11 +43,13 @@ export function appointmentStatusFromRows(
 export function monthlyRecordChartData(
   rows: Array<{ schedule?: string | Date; $createdAt?: string }>,
   field: "schedule" | "$createdAt",
-  months = 6
+  months = 6,
+  referenceDate = new Date()
 ): DashboardChartDatum[] {
-  const now = new Date();
-  const buckets = Array.from({ length: months }, (_, index) => {
-    const date = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - (months - 1 - index), 1));
+  const safeMonths = Math.max(1, Math.min(24, Math.trunc(Number.isFinite(months) ? months : 6)));
+  const now = Number.isFinite(referenceDate.getTime()) ? referenceDate : new Date();
+  const buckets = Array.from({ length: safeMonths }, (_, index) => {
+    const date = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - (safeMonths - 1 - index), 1));
     return {
       key: `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`,
       label: date.toLocaleString("en", { month: "short", timeZone: "UTC" }),
