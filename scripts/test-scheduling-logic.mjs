@@ -1063,4 +1063,28 @@ assert.ok(operationsMigration.includes("await seedHealthDepartments();"), "opera
 assert.ok(operationsMigration.includes('"DEPARTMENT_COLLECTION_ID"'), "department migration must require the configured department table");
 
 
+const logSensitiveActionSources = [
+  "lib/actions/analytics.actions.ts",
+  "lib/actions/appointment.actions.ts",
+  "lib/actions/clinical.actions.ts",
+  "lib/actions/doctor-appointment.actions.ts",
+  "lib/actions/patient-appointment.actions.ts",
+  "lib/actions/patient-auth.actions.ts",
+  "lib/actions/waitlist.actions.ts",
+];
+for (const path of logSensitiveActionSources) {
+  const source = await readFile(new URL("../" + path, import.meta.url), "utf8");
+  assert.ok(!/console\\.(?:error|warn|log)\\([^;]*error\\.message/s.test(source), path + " must not log raw exception messages");
+}
+for (const [path, forbidden] of [
+  ["lib/actions/analytics.actions.ts", ["actorUserId: account.$id"]],
+  ["lib/actions/clinical.actions.ts", ["patientId: String(patient.$id)", "labOrderId:", "prescriptionId:", "recordId:"]],
+  ["lib/actions/doctor-appointment.actions.ts", ["error instanceof Error ? error.message"]],
+  ["lib/actions/patient-appointment.actions.ts", ["reason: error instanceof Error ? error.message"]],
+]) {
+  const source = await readFile(new URL("../" + path, import.meta.url), "utf8");
+  for (const value of forbidden) assert.ok(!source.includes(value), path + " must not log " + value);
+}
+console.log("PASS: server action logs exclude exception text and patient/actor/resource identifiers.");
+
 console.log("PASS: scheduling, timezone, UTF-8 cron-auth, reminder-claim and medical-record access assertions.");

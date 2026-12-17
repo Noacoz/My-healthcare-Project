@@ -90,7 +90,11 @@ export async function joinAppointmentWaitlist(input: unknown) {
       },
     });
     await offerWaitlistForCancelledAppointment(appointmentId).catch(error => {
-      console.error("Immediate waitlist matching failed:", error instanceof Error ? error.message : "UNKNOWN");
+      const matchingError = error as { code?: number; type?: string };
+      console.error("Immediate waitlist matching failed:", {
+        code: matchingError?.code,
+        type: matchingError?.type,
+      });
     });
     const refreshedEntry = await tablesDB.getRow({ databaseId: DATABASE_ID, tableId: WAITLIST_TABLE, rowId: String(entry.$id) });
     await createCarePulseAuditEvent({

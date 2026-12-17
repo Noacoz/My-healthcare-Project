@@ -320,14 +320,10 @@ export async function verifyPatientOtp({
       type?: string;
     };
 
-    console.error(
-      "Patient OTP verification failed:",
-      error instanceof Error ? error.message : "",
-      {
-        code: appwriteError?.code,
-        type: appwriteError?.type,
-      }
-    );
+    console.error("Patient OTP verification failed:", {
+      code: appwriteError?.code,
+      type: appwriteError?.type,
+    });
 
     return {
       success: false as const,
