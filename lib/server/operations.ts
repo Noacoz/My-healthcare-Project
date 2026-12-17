@@ -20,13 +20,18 @@ export type NotificationType =
   | "appointment_reminder"
   | "consultation_signed"
   | "prescription_issued"
-  | "medical_record_uploaded";
+  | "medical_record_uploaded"
+  | "lab_order_created"
+  | "lab_result_ready"
+  | "lab_order_cancelled"
+  | "lab_result_available";
 
 export type NotificationResourceType =
   | "appointment"
   | "consultation"
   | "prescription"
-  | "medical_record";
+  | "medical_record"
+  | "lab_order";
 
 type NotificationInput = {
   recipientUserId: string;
