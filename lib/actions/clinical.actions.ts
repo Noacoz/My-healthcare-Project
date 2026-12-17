@@ -5,6 +5,7 @@ import { ID, Query } from "node-appwrite";
 import { InputFile } from "node-appwrite/file";
 import { z } from "zod";
 
+import { matchesAppwriteColumnType } from "@/lib/appwrite-schema";
 import {
   APPOINTMENT_COLLECTION_ID,
   BUCKET_ID,
@@ -18,7 +19,6 @@ import {
   tablesDB,
 } from "@/lib/appwrite.config";
 import { requireAdmin, requireAdminPermission, requireDoctor, requirePatient } from "@/lib/auth";
-import { matchesAppwriteColumnType } from "@/lib/appwrite-schema";
 import {
   canDoctorAccessMedicalRecord,
   decideMedicalRecordSharingTransition,
