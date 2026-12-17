@@ -16,7 +16,7 @@ async function loadTypeScriptModule(relativePath) {
 
 const { generateBookableSlots } = await loadTypeScriptModule("lib/availability-slots.ts");
 const { parseDateTimeLocalInTimeZone, formatInTimeZone, getSupportedTimeZones, getTimeZoneOffsetLabel } = await loadTypeScriptModule("lib/timezone.ts");
-const { buildOtpRateLimitRowId, evaluateOtpRateLimit } = await loadTypeScriptModule("lib/otp-rate-limit.ts");
+const { buildOtpRateLimitRowId, evaluateOtpRateLimit, evaluateOtpVerificationAttempt } = await loadTypeScriptModule("lib/otp-rate-limit.ts");
 const { isAuthorizedCronRequest } = await loadTypeScriptModule("lib/cron-auth.ts");
 const { getReminderAppointmentWindow, decideReminderClaim, getReminderRunHealth } = await loadTypeScriptModule("lib/reminder-scheduler-logic.ts");
 const { canDoctorAccessMedicalRecord, decideMedicalRecordSharingTransition } = await loadTypeScriptModule("lib/clinical-record-access.ts");
@@ -1070,10 +1070,13 @@ const sameEmailRateId = buildOtpRateLimitRowId("email", "patient@example.test", 
 const ipRateId = buildOtpRateLimitRowId("ip", "192.0.2.10", "unit-test-secret");
 assert.equal(emailRateId, sameEmailRateId, "email HMAC identifiers must be deterministic");
 assert.equal(emailRateId.length, 36, "Appwrite rate-limit row IDs must fit the 36-character limit");
-assert.ok(emailRateId.startsWith("otp-rate-email-"));
-assert.ok(ipRateId.startsWith("otp-rate-ip-"));
+assert.ok(emailRateId.startsWith("otp-e-"));
+assert.ok(ipRateId.startsWith("otp-i-"));
+assert.equal(emailRateId.slice("otp-e-".length).length, 30, "email row IDs retain 120 bits of HMAC output");
+assert.equal(ipRateId.slice("otp-i-".length).length, 30, "IP row IDs retain 120 bits of HMAC output");
 assert.notEqual(emailRateId, ipRateId, "email and IP scopes must never collide");
 assert.ok(!emailRateId.includes("patient@example.test"), "raw email must not appear in the row ID");
+assert.ok(!ipRateId.includes("192.0.2.10"), "raw client IP must not appear in the row ID");
 
 let otpDecision = evaluateOtpRateLimit(null, otpRateNow, 3, 15 * 60 * 1000);
 assert.deepEqual(otpDecision, {
@@ -1100,6 +1103,58 @@ assert.equal(evaluateOtpRateLimit({ failures: "corrupt", lockedUntil: "bad-date"
   "corrupt limiter state must fail closed");
 assert.throws(() => evaluateOtpRateLimit(null, otpRateNow, 0, 900000), RangeError);
 
+let verificationAttempt = evaluateOtpVerificationAttempt(null, otpRateNow);
+assert.deepEqual(verificationAttempt, {
+  allowed: true,
+  failures: 1,
+  lockedUntil: null,
+}, "a new token receives its first verification attempt");
+for (let attempt = 2; attempt <= 4; attempt += 1) {
+  verificationAttempt = evaluateOtpVerificationAttempt(
+    verificationAttempt,
+    otpRateNow + attempt * 1000,
+  );
+  assert.equal(verificationAttempt.allowed, true);
+  assert.equal(verificationAttempt.failures, attempt);
+  assert.equal(verificationAttempt.lockedUntil, null);
+}
+verificationAttempt = evaluateOtpVerificationAttempt(
+  verificationAttempt,
+  otpRateNow + 5000,
+);
+assert.equal(verificationAttempt.allowed, true, "the fifth attempt itself may still verify a correct code");
+assert.equal(verificationAttempt.failures, 5);
+assert.equal(
+  verificationAttempt.lockedUntil,
+  new Date(otpRateNow + 5000 + 15 * 60 * 1000).toISOString(),
+  "a fifth unsuccessful attempt reserves a 15-minute lockout window",
+);
+const lockedAttempt = evaluateOtpVerificationAttempt(
+  verificationAttempt,
+  otpRateNow + 6000,
+);
+assert.equal(lockedAttempt.allowed, false, "a sixth attempt inside the lockout window is denied");
+assert.equal(lockedAttempt.lockedUntil, verificationAttempt.lockedUntil);
+const resetAttempt = evaluateOtpVerificationAttempt(
+  verificationAttempt,
+  Date.parse(verificationAttempt.lockedUntil) + 1,
+);
+assert.deepEqual(resetAttempt, {
+  allowed: true,
+  failures: 1,
+  lockedUntil: null,
+}, "expired verification locks reset the token attempt counter");
+assert.equal(
+  evaluateOtpVerificationAttempt({ failures: "bad", lockedUntil: null }, otpRateNow).allowed,
+  false,
+  "corrupt verification counters fail closed",
+);
+assert.equal(
+  evaluateOtpVerificationAttempt({ failures: 5, lockedUntil: "not-a-date" }, otpRateNow).allowed,
+  false,
+  "corrupt lockout timestamps fail closed",
+);
+
 const patientAuthSource = await readFile(
   new URL("../lib/actions/patient-auth.actions.ts", import.meta.url),
   "utf8",
@@ -1114,8 +1169,23 @@ assert.ok(
   "IP rate limiting must occur before an OTP email token is created",
 );
 assert.ok(
-  patientAuthSource.includes('throw new Error("OTP_ATTEMPT_LOOKUP_FAILED")'),
-  "verification must fail closed when existing per-token lockout state cannot be read",
+  patientAuthSource.indexOf("reservePatientOtpVerificationAttempt(tokenId)") <
+    patientAuthSource.indexOf("createSession(tokenId"),
+  "the token attempt must be reserved transactionally before Appwrite session creation",
+);
+assert.ok(
+  patientAuthSource.includes("tablesDB.createTransaction({ ttl: 20 })") &&
+    patientAuthSource.includes("transactionId: transaction.$id"),
+  "OTP token reservations must use Appwrite transactions",
+);
+assert.ok(
+  patientAuthSource.includes('if ((error as { code?: number })?.code === 409) return false;'),
+  "concurrent token reservations must fail closed on transaction conflicts",
+);
+assert.ok(
+  patientAuthSource.includes("await tablesDB.deleteRow({") &&
+    !patientAuthSource.includes("OTP attempt record failed"),
+  "successful sign-in must clear the reservation and failure-record writes must not fail open",
 );
 
 const otpCleanupScript = await readFile(new URL("../scripts/cleanup-expired-otp-attempts.mjs", import.meta.url), "utf8");
