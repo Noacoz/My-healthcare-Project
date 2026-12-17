@@ -13,6 +13,20 @@ type PatientContext = {
   currentMedication: string;
   pastMedicalHistory: string;
   familyMedicalHistory: string;
+  vitalsReady: boolean;
+  vitalReadings: Array<{
+    $id: string;
+    recordedAt: string;
+    systolicMmHg?: number;
+    diastolicMmHg?: number;
+    heartRateBpm?: number;
+    respiratoryRatePerMinute?: number;
+    oxygenSaturationPercent?: number;
+    temperatureTenthsC?: number;
+    weightGrams?: number;
+    heightMillimetres?: number;
+    notes: string;
+  }>;
   consultations: Array<{
     $id: string;
     diagnosis: string;
@@ -175,6 +189,82 @@ export function AssignedPatientClinicalContext({
                   </p>
                 </article>
               </div>
+
+              <section className="space-y-3">
+                <div>
+                  <h4 className="text-sm font-semibold">Vital signs and observations</h4>
+                  <p className="mt-1 text-xs text-dark-600">
+                    Structured measurements recorded for this appointment.
+                  </p>
+                </div>
+                {!patient.vitalsReady ? (
+                  <p role="status" className="rounded-lg border border-amber-900/70 bg-amber-950/20 p-3 text-sm text-amber-100/80">
+                    Structured observations are not configured yet. Ask the clinic administrator to complete the reviewed clinical migration.
+                  </p>
+                ) : patient.vitalReadings.length === 0 ? (
+                  <p className="rounded-lg border border-dashed border-dark-500 p-3 text-sm text-dark-700">
+                    No vital signs have been recorded for this appointment.
+                  </p>
+                ) : (
+                  <div className="grid gap-3 md:grid-cols-2">
+                    {patient.vitalReadings.map((reading) => (
+                      <article key={reading.$id} className="rounded-lg border border-dark-500 bg-dark-300 p-3">
+                        <p className="text-xs text-dark-600">{dateLabel(reading.recordedAt)}</p>
+                        <div className="mt-3 grid grid-cols-2 gap-3 text-sm">
+                          {reading.systolicMmHg !== undefined && reading.diastolicMmHg !== undefined && (
+                            <div>
+                              <p className="text-xs text-dark-600">Blood pressure</p>
+                              <p className="font-semibold">{reading.systolicMmHg}/{reading.diastolicMmHg} mmHg</p>
+                            </div>
+                          )}
+                          {reading.heartRateBpm !== undefined && (
+                            <div>
+                              <p className="text-xs text-dark-600">Heart rate</p>
+                              <p className="font-semibold">{reading.heartRateBpm} bpm</p>
+                            </div>
+                          )}
+                          {reading.respiratoryRatePerMinute !== undefined && (
+                            <div>
+                              <p className="text-xs text-dark-600">Respiratory rate</p>
+                              <p className="font-semibold">{reading.respiratoryRatePerMinute}/min</p>
+                            </div>
+                          )}
+                          {reading.oxygenSaturationPercent !== undefined && (
+                            <div>
+                              <p className="text-xs text-dark-600">Oxygen saturation</p>
+                              <p className="font-semibold">{reading.oxygenSaturationPercent}%</p>
+                            </div>
+                          )}
+                          {reading.temperatureTenthsC !== undefined && (
+                            <div>
+                              <p className="text-xs text-dark-600">Temperature</p>
+                              <p className="font-semibold">{(reading.temperatureTenthsC / 10).toFixed(1)} °C</p>
+                            </div>
+                          )}
+                          {reading.weightGrams !== undefined && (
+                            <div>
+                              <p className="text-xs text-dark-600">Weight</p>
+                              <p className="font-semibold">{(reading.weightGrams / 1000).toFixed(1)} kg</p>
+                            </div>
+                          )}
+                          {reading.heightMillimetres !== undefined && (
+                            <div>
+                              <p className="text-xs text-dark-600">Height</p>
+                              <p className="font-semibold">{(reading.heightMillimetres / 10).toFixed(1)} cm</p>
+                            </div>
+                          )}
+                        </div>
+                        {reading.notes && (
+                          <p className="mt-3 whitespace-pre-wrap text-xs leading-5 text-dark-700">{reading.notes}</p>
+                        )}
+                      </article>
+                    ))}
+                  </div>
+                )}
+                <p className="text-xs leading-5 text-dark-600">
+                  Measurements are observations, not automated diagnoses or clinical interpretations. Review them in context and explain results to the patient.
+                </p>
+              </section>
 
               <div className="grid gap-4 xl:grid-cols-2">
                 <section className="space-y-3">
