@@ -847,7 +847,7 @@ export async function getPatientClinicalData() {
     const sharedDoctorIds = Array.from(new Set(
       records.rows
         .filter((record) =>
-          record.sharingStatus === "shared" &&
+          ["shared", "revoked"].includes(String(record.sharingStatus || "")) &&
           typeof record.sharedWithDoctorId === "string" &&
           record.sharedWithDoctorId
         )
@@ -981,7 +981,7 @@ export async function getDoctorSharedMedicalRecords() {
     return parseStringify({
       ready: true as const,
       documents,
-      total: result.total,
+      total: documents.length,
     });
   } catch (error: unknown) {
     const code = getErrorCode(error);
