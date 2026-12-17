@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, type CSSProperties, type ReactNode } from "react";
-
 export type DashboardChartDatum = {
   label: string;
   value: number;
