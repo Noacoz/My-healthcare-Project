@@ -40,7 +40,7 @@ export function WorldTimeZonePanel({ clinicTimeZone }: { clinicTimeZone?: string
     const term = search.trim().toLowerCase();
     return ALL_TIME_ZONES.filter((zone) =>
       !zones.includes(zone) && (!term || zone.toLowerCase().includes(term)),
-    ).slice(0, 80);
+    );
   }, [search, zones]);
 
   function addZone() {
