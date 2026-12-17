@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { ID, Query } from "node-appwrite";
 import { z } from "zod";
 
+import { buildWaitlistMembershipLock } from "@/lib/appointment-schedule-lock-logic";
 import {
   APPOINTMENT_COLLECTION_ID,
   APPOINTMENT_SCHEDULE_LOCK_SECRET,
@@ -14,7 +15,6 @@ import {
 } from "@/lib/appwrite.config";
 import { requireAdminPermission, requireDoctor, requirePatient } from "@/lib/auth";
 import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
-import { buildWaitlistMembershipLock } from "@/lib/appointment-schedule-lock-logic";
 import { assertDoctorAvailability, assertPatientAvailability } from "@/lib/doctor-availability";
 import { withAppointmentScheduleLocks } from "@/lib/server/appointment-schedule-locks";
 import { createCarePulseAuditEvent, createCarePulseNotification } from "@/lib/server/operations";
