@@ -9,23 +9,26 @@ import { getRecentAppointmentList } from "@/lib/actions/appointment.actions";
 import { getAdminServiceCatalog } from "@/lib/actions/catalog.actions";
 import { getMyNotifications } from "@/lib/actions/notification.actions";
 import { requireAdminWorkspace } from "@/lib/auth";
+import { getCarePulseRolePermissions } from "@/lib/iam";
 import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import { appointmentStatusChartData, monthlyRecordChartData } from "@/lib/dashboard-analytics";
 import { getActiveDoctorDirectory } from "@/lib/doctor-directory";
 import type { Appointment } from "@/types/appwrite.types";
 
 const AdminPage = async () => {
-  try {
-    await requireAdminWorkspace();
-  } catch {
-    return <PasskeyModal />;
-  }
+  const account = await requireAdminWorkspace().catch(() => null);
+  if (!account) return <PasskeyModal />;
+  const permissions = getCarePulseRolePermissions(account.labels);
+  const emptyAppointments = {
+    documents: [], totalCount: 0, scheduledCount: 0, pendingCount: 0,
+    cancelledCount: 0, completedCount: 0, noShowCount: 0, countsAreRecentSample: false,
+  };
 
   const [appointments, doctorDirectory, notifications, serviceCatalog, schedulingRules] = await Promise.all([
-    getRecentAppointmentList(),
-    getActiveDoctorDirectory(),
+    permissions.has("appointments:read") ? getRecentAppointmentList() : Promise.resolve(emptyAppointments),
+    permissions.has("doctors:read") ? getActiveDoctorDirectory() : Promise.resolve({ ready: true, registryAvailable: true, doctors: [], total: 0 }),
     getMyNotifications(),
-    getAdminServiceCatalog().catch(() => null),
+    permissions.has("departments:read") ? getAdminServiceCatalog().catch(() => null) : Promise.resolve(null),
     getClinicSchedulingRules(),
   ]);
   const appointmentRows = appointments.documents as unknown as Array<{ status: string; schedule: string | Date }>;
@@ -47,7 +50,7 @@ const AdminPage = async () => {
             Start the day with managing new appointments
           </p>
         </section>
-{(!doctorDirectory.ready || !doctorDirectory.registryAvailable) && (
+{permissions.has("doctors:read") && (!doctorDirectory.ready || !doctorDirectory.registryAvailable) && (
           <section role="status" className="rounded-xl border border-amber-900/70 bg-amber-950/30 p-4 text-sm leading-6 text-amber-100/80">
             <h2 className="font-semibold text-amber-200">Doctor registry setup required</h2>
             <p className="mt-1">
@@ -119,29 +122,29 @@ const AdminPage = async () => {
         />
 
         <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <a href="/admin/iam" className="rounded-2xl border border-dark-400 bg-dark-200 p-5 transition hover:border-green-700">
+          {permissions.has("iam:read") && <a href="/admin/iam" className="rounded-2xl border border-dark-400 bg-dark-200 p-5 transition hover:border-green-700">
             <p className="text-xs font-semibold uppercase tracking-wide text-green-300">Security</p>
             <h2 className="mt-2 font-semibold">Identity & access</h2>
             <p className="mt-1 text-sm text-dark-700">Review staff roles, responsibilities and permission boundaries.</p>
-          </a>
-          <a href="/admin/services" className="rounded-2xl border border-dark-400 bg-dark-200 p-5 transition hover:border-green-700">
+          </a>}
+          {permissions.has("departments:read") && <a href="/admin/services" className="rounded-2xl border border-dark-400 bg-dark-200 p-5 transition hover:border-green-700">
             <p className="text-xs font-semibold uppercase tracking-wide text-green-300">Clinical catalogue</p>
             <h2 className="mt-2 font-semibold">{serviceCatalog?.totalDepartments ?? "—"} departments</h2>
             <p className="mt-1 text-sm text-dark-700">{serviceCatalog?.totalServices ?? 0} configured services.</p>
-          </a>
-          <a href="/admin/doctors" className="rounded-2xl border border-dark-400 bg-dark-200 p-5 transition hover:border-green-700">
+          </a>}
+          {permissions.has("doctors:read") && <a href="/admin/doctors" className="rounded-2xl border border-dark-400 bg-dark-200 p-5 transition hover:border-green-700">
             <p className="text-xs font-semibold uppercase tracking-wide text-green-300">Clinical workforce</p>
             <h2 className="mt-2 font-semibold">{doctorDirectory.total ?? doctorDirectory.doctors.length} doctor profiles</h2>
             <p className="mt-1 text-sm text-dark-700">Manage verified clinician profiles and availability.</p>
-          </a>
-          <a href="/admin/reports" className="rounded-2xl border border-dark-400 bg-dark-200 p-5 transition hover:border-green-700">
+          </a>}
+          {permissions.has("reports:read") && <a href="/admin/reports" className="rounded-2xl border border-dark-400 bg-dark-200 p-5 transition hover:border-green-700">
             <p className="text-xs font-semibold uppercase tracking-wide text-green-300">Reporting</p>
             <h2 className="mt-2 font-semibold">Operational reports</h2>
             <p className="mt-1 text-sm text-dark-700">Review clinic trends and recorded audit activity.</p>
-          </a>
+          </a>}
         </section>
 
-        <AdminAppointmentsTable
+        {permissions.has("appointments:manage") ? <AdminAppointmentsTable
           appointments={appointments.documents as unknown as Appointment[]}
           doctors={doctorDirectory.doctors}
           timezone={schedulingRules.timezone}
@@ -152,7 +155,12 @@ const AdminPage = async () => {
             durationMinutes: number;
             departmentName?: string;
           }>}
-        />
+        /> : permissions.has("appointments:read") ? (
+          <section className="overflow-hidden rounded-2xl border border-dark-400 bg-dark-200">
+            <div className="border-b border-dark-400 p-5"><h2 className="font-semibold">Recent appointments</h2><p className="mt-1 text-xs text-dark-600">Read-only view for your assigned role.</p></div>
+            {appointments.documents.length === 0 ? <p className="p-5 text-sm text-dark-700">No recent appointments are available.</p> : <div className="divide-y divide-dark-400">{appointments.documents.map((item: any) => <article key={item.$id} className="flex flex-wrap justify-between gap-2 p-4 text-sm"><div><p className="font-semibold">{item.primaryPhysician || "Doctor unassigned"}</p><p className="mt-1 text-xs text-dark-600">{new Date(String(item.schedule)).toLocaleString()} · {String(item.status).replaceAll("_", " ")}</p></div><p className="text-xs text-dark-700">{item.reason}</p></article>)}</div>}
+          </section>
+        ) : null}
       </main>
     </div>
   );
