@@ -939,7 +939,7 @@ for (const [name, migration] of [
   );
   const enumUpdate = /updateEnumColumn\(\{([\s\S]*?)\}\)/.exec(migration);
   assert.ok(enumUpdate, name + " migration must update enum columns through TablesDB");
-  assert.match(enumUpdate[1], /\brequired\s*:/);
+  assert.match(enumUpdate[1], /\brequired\s*(?::|,)/, name + " migration must pass required to updateEnumColumn");
   assert.match(enumUpdate[1], /\bxdefault\s*:/);
   assert.doesNotMatch(enumUpdate[1], /(?:^|,)\s*default\s*:/,
     name + " migration must use the Node SDK xdefault parameter, not the HTTP default property");
