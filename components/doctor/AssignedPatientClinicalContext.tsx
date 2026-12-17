@@ -34,6 +34,13 @@ type PatientContext = {
     instructions: string;
     prescribedAt: string;
   }>;
+  sharedDocuments: Array<{
+    $id: string;
+    title: string;
+    description: string;
+    category: string;
+    createdAt: string;
+  }>;
 };
 
 export function AssignedPatientClinicalContext({
@@ -250,6 +257,42 @@ export function AssignedPatientClinicalContext({
                   )}
                 </section>
               </div>
+
+              <section className="space-y-3">
+                <div>
+                  <h4 className="text-sm font-semibold">Documents shared with you</h4>
+                  <p className="mt-1 text-xs text-dark-600">
+                    Only documents this patient has explicitly shared with your doctor profile are listed here.
+                  </p>
+                </div>
+                {patient.sharedDocuments.length === 0 ? (
+                  <p className="rounded-lg border border-dashed border-dark-500 p-3 text-sm text-dark-700">
+                    The patient has not shared any documents with you. Private documents remain unavailable.
+                  </p>
+                ) : (
+                  <div className="grid gap-3 md:grid-cols-2">
+                    {patient.sharedDocuments.map((document) => (
+                      <article key={document.$id} className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-dark-500 bg-dark-300 p-3">
+                        <div className="min-w-0">
+                          <h5 className="text-sm font-semibold">{document.title}</h5>
+                          <p className="mt-1 text-xs capitalize text-dark-600">
+                            {document.category.replaceAll("_", " ")} · {dateLabel(document.createdAt)}
+                          </p>
+                          {document.description && (
+                            <p className="mt-2 text-xs leading-5 text-dark-700">{document.description}</p>
+                          )}
+                        </div>
+                        <a
+                          href={"/api/medical-records/" + encodeURIComponent(document.$id) + "/download"}
+                          className="shrink-0 rounded-lg border border-dark-500 px-3 py-2 text-xs font-semibold text-green-300 hover:border-green-500"
+                        >
+                          Download
+                        </a>
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </section>
 
               <p className="text-xs leading-5 text-dark-600">
                 This summary is loaded from the assigned patient record. Missing information is shown as not recorded; it should not be treated as a negative clinical finding.
