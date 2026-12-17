@@ -1533,12 +1533,29 @@ export async function updateMedicalRecordSharing(
     revalidatePath("/patients/" + account.$id + "/dashboard");
     revalidatePath("/doctor");
 
+    const resolvedSharedDoctorId = String(
+      updated.sharedWithDoctorId || record.sharedWithDoctorId || ""
+    );
+    let sharedWithDoctorName = "";
+
+    if (resolvedSharedDoctorId && DOCTOR_COLLECTION_ID) {
+      try {
+        const sharedDoctor = await tablesDB.getRow({
+          databaseId: DATABASE_ID!,
+          tableId: DOCTOR_COLLECTION_ID,
+          rowId: resolvedSharedDoctorId,
+        });
+        sharedWithDoctorName = String(sharedDoctor.name || "Primary physician");
+      } catch {
+        sharedWithDoctorName = "Unavailable doctor profile";
+      }
+    }
+
     return {
       success: true as const,
       sharingStatus: String(updated.sharingStatus || (shareWithPrimaryDoctor ? "shared" : "revoked")),
-      sharedWithDoctorId: updated.sharedWithDoctorId
-        ? String(updated.sharedWithDoctorId)
-        : undefined,
+      sharedWithDoctorId: resolvedSharedDoctorId || undefined,
+      sharedWithDoctorName,
       message: shareWithPrimaryDoctor
         ? "Document shared with your selected primary physician."
         : "Document sharing has been revoked.",
