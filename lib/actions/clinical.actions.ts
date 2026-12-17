@@ -1043,7 +1043,7 @@ export async function recordPatientVitalSigns(input: unknown) {
       },
     });
 
-    await createCarePulseAuditEvent({
+    const auditRecorded = await createCarePulseAuditEvent({
       actorUserId: context.doctor.userId,
       actorRole: "doctor",
       action: "patient.vitals_recorded",
@@ -1060,7 +1060,12 @@ export async function recordPatientVitalSigns(input: unknown) {
 
     return {
       success: true as const,
-      message: "Vital signs saved to the patient's clinical record.",
+      message: auditRecorded
+        ? "Vital signs saved to the patient's clinical record."
+        : "Vital signs saved, but the audit event needs administrator review.",
+      warning: auditRecorded
+        ? undefined
+        : "The measurements were saved, but the audit event could not be recorded.",
       vitalRecord: parseStringify(row),
     };
   } catch (error: unknown) {
