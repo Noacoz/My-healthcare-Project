@@ -15,6 +15,7 @@ import { requireAdminPermission, requireDoctor, requirePatient } from "@/lib/aut
 import { generateBookableSlots } from "@/lib/availability-slots";
 import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import { findActiveDoctor } from "@/lib/doctor-directory";
+import { withAppointmentScheduleLocks } from "@/lib/server/appointment-schedule-locks";
 import { createCarePulseAuditEvent } from "@/lib/server/operations";
 import { parseStringify } from "@/lib/utils";
 
@@ -137,67 +138,64 @@ export async function createDoctorAvailability(input: unknown) {
     requireAvailabilityConfig();
 
     const parsed = windowSchema.safeParse(input);
-
     if (!parsed.success) {
-      return {
-        success: false as const,
-        error: "Enter a valid availability start and end time.",
-      };
+      return { success: false as const, error: "Enter a valid availability start and end time." };
     }
 
     const values = parsed.data;
-
-    if (
-      !Number.isFinite(values.startAt.getTime()) ||
-      !Number.isFinite(values.endAt.getTime()) ||
-      values.startAt.getTime() <= Date.now() ||
-      values.endAt.getTime() <= values.startAt.getTime() ||
-      values.endAt.getTime() - values.startAt.getTime() > 12 * 60 * 60 * 1000
-    ) {
-      return {
-        success: false as const,
-        error: "Availability must start in the future and last no more than 12 hours.",
-      };
+    const durationMs = values.endAt.getTime() - values.startAt.getTime();
+    if (!Number.isFinite(values.startAt.getTime()) ||
+        !Number.isFinite(values.endAt.getTime()) ||
+        values.startAt.getTime() <= Date.now() ||
+        durationMs <= 0 ||
+        durationMs > 12 * 60 * 60 * 1000) {
+      return { success: false as const, error: "Availability must start in the future and last no more than 12 hours." };
     }
 
     const profile = await getDoctorProfile(account.$id);
+    if (!profile?.$id) throw new Error("DOCTOR_PROFILE_INACTIVE");
 
-    if (!profile) {
-      throw new Error("DOCTOR_PROFILE_INACTIVE");
-    }
+    const databaseId = DATABASE_ID!;
+    const availabilityTableId = AVAILABILITY_COLLECTION_ID!;
+    const schedulingRules = await getClinicSchedulingRules();
+    const durationMinutes = Math.max(5, Math.ceil(durationMs / 60_000));
+    const rowId = ID.unique();
 
-    const existing = { rows: await listValidationRows(AVAILABILITY_COLLECTION_ID!, [Query.equal("doctorId", [String(profile.$id)])]) };
+    const row = await withAppointmentScheduleLocks({
+      doctorId: String(profile.$id),
+      schedule: values.startAt,
+      durationMinutes,
+      timeZone: schedulingRules.timezone,
+      doctorBufferMinutes: schedulingRules.bufferMinutes,
+    }, async transactionId => {
+      const existing = await listValidationRows(availabilityTableId, [
+        Query.equal("doctorId", [String(profile.$id)]),
+      ]);
 
-    const newStart = values.startAt.getTime();
-    const newEnd = values.endAt.getTime();
-    const overlap = existing.rows.some((window) => {
-      if (window.status === "cancelled") return false;
+      const newStart = values.startAt.getTime();
+      const newEnd = values.endAt.getTime();
+      const overlap = existing.some(window => {
+        if (window.status === "cancelled") return false;
+        const start = new Date(String(window.startAt)).getTime();
+        const end = new Date(String(window.endAt)).getTime();
+        return start < newEnd && newStart < end;
+      });
+      if (overlap) throw new Error("AVAILABILITY_WINDOW_OVERLAP");
 
-      const start = new Date(String(window.startAt)).getTime();
-      const end = new Date(String(window.endAt)).getTime();
-
-      return start < newEnd && newStart < end;
-    });
-
-    if (overlap) {
-      return {
-        success: false as const,
-        error: "This availability window overlaps an existing availability or block.",
-      };
-    }
-
-    const row = await tablesDB.createRow({
-      databaseId: DATABASE_ID!,
-      tableId: AVAILABILITY_COLLECTION_ID!,
-      rowId: ID.unique(),
-      data: {
-        doctorId: String(profile.$id),
-        createdByUserId: account.$id,
-        startAt: values.startAt.toISOString(),
-        endAt: values.endAt.toISOString(),
-        status: "available",
-        note: values.note || "",
-      },
+      return tablesDB.createRow({
+        databaseId,
+        tableId: availabilityTableId,
+        rowId,
+        transactionId,
+        data: {
+          doctorId: String(profile.$id),
+          createdByUserId: account.$id,
+          startAt: values.startAt.toISOString(),
+          endAt: values.endAt.toISOString(),
+          status: "available",
+          note: values.note || "",
+        },
+      });
     });
 
     await createCarePulseAuditEvent({
@@ -211,40 +209,28 @@ export async function createDoctorAvailability(input: unknown) {
 
     revalidatePath("/doctor");
     revalidatePath("/admin/doctors");
-
-    return {
-      success: true as const,
-      window: parseStringify(row),
-    };
+    return { success: true as const, window: parseStringify(row) };
   } catch (error: unknown) {
     const appwriteError = error as { code?: number; type?: string };
-
-    if (appwriteError?.code === 404 || error instanceof z.ZodError) {
-      return {
-        success: false as const,
-        error: "Availability is not ready. Ask an administrator to complete the operations schema migration.",
-      };
+    if (error instanceof Error && error.message === "AVAILABILITY_WINDOW_OVERLAP") {
+      return { success: false as const, error: "This availability window overlaps an existing availability or block." };
     }
-
-    if (
-      error instanceof Error &&
-      ["UNAUTHORIZED", "FORBIDDEN", "DOCTOR_PROFILE_INACTIVE"].includes(error.message)
-    ) {
-      return {
-        success: false as const,
-        error: "Your doctor account is not authorised to manage availability.",
-      };
+    if (error instanceof Error && error.message === "APPOINTMENT_SCHEDULE_CONFLICT") {
+      return { success: false as const, error: "Another booking or availability change happened at the same time. Refresh your calendar and try again." };
+    }
+    if (appwriteError?.code === 404 || error instanceof z.ZodError) {
+      return { success: false as const, error: "Availability is not ready. Ask an administrator to complete the operations schema migration." };
+    }
+    if (error instanceof Error &&
+        ["UNAUTHORIZED", "FORBIDDEN", "DOCTOR_PROFILE_INACTIVE"].includes(error.message)) {
+      return { success: false as const, error: "Your doctor account is not authorised to manage availability." };
     }
 
     console.error("Doctor availability creation failed:", {
       code: appwriteError?.code,
       type: appwriteError?.type,
     });
-
-    return {
-      success: false as const,
-      error: "The availability window could not be saved.",
-    };
+    return { success: false as const, error: "The availability window could not be saved." };
   }
 }
 
@@ -254,67 +240,83 @@ export async function cancelDoctorAvailability(windowId: string) {
     requireAvailabilityConfig();
 
     if (typeof windowId !== "string" || !windowId.trim() || windowId.length > 36) {
-      return {
-        success: false as const,
-        error: "Invalid availability window.",
-      };
+      return { success: false as const, error: "Invalid availability window." };
     }
 
     const profile = await getDoctorProfile(account.$id);
+    if (!profile?.$id) throw new Error("DOCTOR_PROFILE_INACTIVE");
 
-    if (!profile) {
-      throw new Error("DOCTOR_PROFILE_INACTIVE");
-    }
-
-    const row = await tablesDB.getRow({
-      databaseId: DATABASE_ID!,
-      tableId: AVAILABILITY_COLLECTION_ID!,
+    const databaseId = DATABASE_ID!;
+    const availabilityTableId = AVAILABILITY_COLLECTION_ID!;
+    const appointmentTableId = APPOINTMENT_COLLECTION_ID!;
+    const initial = await tablesDB.getRow({
+      databaseId,
+      tableId: availabilityTableId,
       rowId: windowId,
     });
 
-    if (
-      row.doctorId !== profile.$id ||
-      !["available", "unavailable"].includes(String(row.status)) ||
-      new Date(String(row.startAt)).getTime() <= Date.now()
-    ) {
-      return {
-        success: false as const,
-        error: "This availability window can no longer be cancelled.",
-      };
+    if (initial.doctorId !== profile.$id ||
+        !["available", "unavailable"].includes(String(initial.status)) ||
+        new Date(String(initial.startAt)).getTime() <= Date.now()) {
+      return { success: false as const, error: "This availability window can no longer be cancelled." };
     }
 
-    const appointments = { rows: await listValidationRows(APPOINTMENT_COLLECTION_ID!, [
-      Query.equal("doctorId", [String(profile.$id)]),
-      Query.equal("status", ["pending", "scheduled"]),
-    ]) };
+    const startAt = new Date(String(initial.startAt));
+    const endAt = new Date(String(initial.endAt));
+    const durationMs = endAt.getTime() - startAt.getTime();
+    if (!Number.isFinite(durationMs) || durationMs <= 0 || durationMs > 12 * 60 * 60 * 1000) {
+      return { success: false as const, error: "The stored availability window is invalid. Contact the clinic administrator." };
+    }
+    const rules = await getClinicSchedulingRules();
+    const durationMinutes = Math.max(5, Math.ceil(durationMs / 60_000));
 
-    const windowStart = new Date(String(row.startAt)).getTime();
-    const windowEnd = new Date(String(row.endAt)).getTime();
-    const hasAppointment = appointments.rows.some((appointment) => {
-      const appointmentStart = new Date(String(appointment.schedule)).getTime();
-      const storedDuration = Number(appointment.durationMinutes);
-      const duration =
-        Number.isInteger(storedDuration) &&
-        storedDuration >= 5 &&
-        storedDuration <= 480
+    const updated = await withAppointmentScheduleLocks({
+      doctorId: String(profile.$id),
+      schedule: startAt,
+      durationMinutes,
+      timeZone: rules.timezone,
+      doctorBufferMinutes: rules.bufferMinutes,
+    }, async transactionId => {
+      const row = await tablesDB.getRow({
+        databaseId,
+        tableId: availabilityTableId,
+        rowId: windowId,
+        transactionId,
+      });
+
+      if (row.doctorId !== profile.$id ||
+          !["available", "unavailable"].includes(String(row.status)) ||
+          new Date(String(row.startAt)).getTime() <= Date.now() ||
+          new Date(String(row.startAt)).getTime() !== startAt.getTime() ||
+          new Date(String(row.endAt)).getTime() !== endAt.getTime()) {
+        throw new Error("AVAILABILITY_WINDOW_NOT_CANCELLABLE");
+      }
+
+      const appointments = await listValidationRows(appointmentTableId, [
+        Query.equal("doctorId", [String(profile.$id)]),
+        Query.equal("status", ["pending", "scheduled"]),
+      ]);
+      const windowStart = startAt.getTime();
+      const windowEnd = endAt.getTime();
+      const hasAppointment = appointments.some(appointment => {
+        const appointmentStart = new Date(String(appointment.schedule)).getTime();
+        const storedDuration = Number(appointment.durationMinutes);
+        const appointmentDuration = Number.isInteger(storedDuration) && storedDuration >= 5 && storedDuration <= 480
           ? storedDuration
           : 30;
-      const appointmentEnd = appointmentStart + duration * 60 * 1000;
-      return appointmentStart < windowEnd && windowStart < appointmentEnd;
-    });
+        const appointmentEnd = appointmentStart + appointmentDuration * 60 * 1000;
+        return appointmentStart < windowEnd && windowStart < appointmentEnd;
+      });
 
-    if (hasAppointment) {
-      return {
-        success: false as const,
-        error: "This window contains an active appointment. Reschedule the appointment before cancelling availability.",
-      };
-    }
+      if (hasAppointment) throw new Error("AVAILABILITY_WINDOW_HAS_BOOKING");
 
-    const updated = await tablesDB.updateRow({
-      databaseId: DATABASE_ID!,
-      tableId: AVAILABILITY_COLLECTION_ID!,
-      rowId: windowId,
-      data: { status: "cancelled" },
+      return tablesDB.updateRow({
+        databaseId,
+        tableId: availabilityTableId,
+        rowId: windowId,
+        transactionId,
+        data: { status: "cancelled" },
+      });
     });
 
     await createCarePulseAuditEvent({
@@ -328,19 +330,24 @@ export async function cancelDoctorAvailability(windowId: string) {
 
     revalidatePath("/doctor");
     revalidatePath("/admin/doctors");
-
     return { success: true as const };
   } catch (error: unknown) {
     const appwriteError = error as { code?: number; type?: string };
+    if (error instanceof Error && error.message === "AVAILABILITY_WINDOW_NOT_CANCELLABLE") {
+      return { success: false as const, error: "This availability window changed and can no longer be cancelled. Refresh your calendar." };
+    }
+    if (error instanceof Error && error.message === "AVAILABILITY_WINDOW_HAS_BOOKING") {
+      return { success: false as const, error: "This window contains an active appointment. Reschedule the appointment before cancelling availability." };
+    }
+    if (error instanceof Error && error.message === "APPOINTMENT_SCHEDULE_CONFLICT") {
+      return { success: false as const, error: "A booking or availability change happened at the same time. Refresh your calendar and try again." };
+    }
+
     console.error("Doctor availability cancellation failed:", {
       code: appwriteError?.code,
       type: appwriteError?.type,
     });
-
-    return {
-      success: false as const,
-      error: "The availability window could not be cancelled.",
-    };
+    return { success: false as const, error: "The availability window could not be cancelled." };
   }
 }
 
@@ -350,72 +357,69 @@ export async function blockDoctorAvailability(input: unknown) {
     requireAvailabilityConfig();
 
     const parsed = windowSchema.safeParse(input);
-
     if (!parsed.success) {
-      return {
-        success: false as const,
-        error: "Enter a valid block start and end time.",
-      };
+      return { success: false as const, error: "Enter a valid block start and end time." };
     }
 
     const values = parsed.data;
-
-    if (
-      values.startAt.getTime() <= Date.now() ||
-      values.endAt.getTime() <= values.startAt.getTime() ||
-      values.endAt.getTime() - values.startAt.getTime() > 12 * 60 * 60 * 1000
-    ) {
-      return {
-        success: false as const,
-        error: "A time-off block must start in the future and last no more than 12 hours.",
-      };
+    const durationMs = values.endAt.getTime() - values.startAt.getTime();
+    if (!Number.isFinite(values.startAt.getTime()) ||
+        !Number.isFinite(values.endAt.getTime()) ||
+        values.startAt.getTime() <= Date.now() ||
+        durationMs <= 0 ||
+        durationMs > 12 * 60 * 60 * 1000) {
+      return { success: false as const, error: "A time-off block must start in the future and last no more than 12 hours." };
     }
 
     const profile = await getDoctorProfile(account.$id);
+    if (!profile?.$id) throw new Error("DOCTOR_PROFILE_INACTIVE");
 
-    if (!profile) {
-      throw new Error("DOCTOR_PROFILE_INACTIVE");
-    }
+    const databaseId = DATABASE_ID!;
+    const availabilityTableId = AVAILABILITY_COLLECTION_ID!;
+    const appointmentTableId = APPOINTMENT_COLLECTION_ID!;
+    const rules = await getClinicSchedulingRules();
+    const durationMinutes = Math.max(5, Math.ceil(durationMs / 60_000));
+    const rowId = ID.unique();
 
-    const appointments = { rows: await listValidationRows(APPOINTMENT_COLLECTION_ID!, [
-      Query.equal("doctorId", [String(profile.$id)]),
-      Query.equal("status", ["pending", "scheduled"]),
-    ]) };
-
-    const start = values.startAt.getTime();
-    const end = values.endAt.getTime();
-    const conflicts = appointments.rows.some((appointment) => {
-      const appointmentStart = new Date(String(appointment.schedule)).getTime();
-      const storedDuration = Number(appointment.durationMinutes);
-      const duration =
-        Number.isInteger(storedDuration) &&
-        storedDuration >= 5 &&
-        storedDuration <= 480
+    const row = await withAppointmentScheduleLocks({
+      doctorId: String(profile.$id),
+      schedule: values.startAt,
+      durationMinutes,
+      timeZone: rules.timezone,
+      doctorBufferMinutes: rules.bufferMinutes,
+    }, async transactionId => {
+      const appointments = await listValidationRows(appointmentTableId, [
+        Query.equal("doctorId", [String(profile.$id)]),
+        Query.equal("status", ["pending", "scheduled"]),
+      ]);
+      const start = values.startAt.getTime();
+      const end = values.endAt.getTime();
+      const conflicts = appointments.some(appointment => {
+        const appointmentStart = new Date(String(appointment.schedule)).getTime();
+        const storedDuration = Number(appointment.durationMinutes);
+        const appointmentDuration = Number.isInteger(storedDuration) && storedDuration >= 5 && storedDuration <= 480
           ? storedDuration
           : 30;
-      const appointmentEnd = appointmentStart + duration * 60 * 1000;
-      return appointmentStart < end && start < appointmentEnd;
-    });
+        const appointmentEnd = appointmentStart + appointmentDuration * 60 * 1000;
+        return appointmentStart < end && start < appointmentEnd;
+      });
 
-    if (conflicts) {
-      return {
-        success: false as const,
-        error: "This period contains an active appointment. Reschedule it before blocking the time.",
-      };
-    }
+      if (conflicts) throw new Error("AVAILABILITY_BLOCK_HAS_BOOKING");
 
-    const row = await tablesDB.createRow({
-      databaseId: DATABASE_ID!,
-      tableId: AVAILABILITY_COLLECTION_ID!,
-      rowId: ID.unique(),
-      data: {
-        doctorId: String(profile.$id),
-        createdByUserId: account.$id,
-        startAt: values.startAt.toISOString(),
-        endAt: values.endAt.toISOString(),
-        status: "unavailable",
-        note: values.note || "Doctor time off",
-      },
+      return tablesDB.createRow({
+        databaseId,
+        tableId: availabilityTableId,
+        rowId,
+        transactionId,
+        data: {
+          doctorId: String(profile.$id),
+          createdByUserId: account.$id,
+          startAt: values.startAt.toISOString(),
+          endAt: values.endAt.toISOString(),
+          status: "unavailable",
+          note: values.note || "Doctor time off",
+        },
+      });
     });
 
     await createCarePulseAuditEvent({
@@ -429,30 +433,25 @@ export async function blockDoctorAvailability(input: unknown) {
 
     revalidatePath("/doctor");
     revalidatePath("/admin/doctors");
-
     return { success: true as const, window: parseStringify(row) };
   } catch (error: unknown) {
     const appwriteError = error as { code?: number; type?: string };
-
-    if (
-      error instanceof Error &&
-      ["UNAUTHORIZED", "FORBIDDEN", "DOCTOR_PROFILE_INACTIVE"].includes(error.message)
-    ) {
-      return {
-        success: false as const,
-        error: "Your doctor account is not authorised to block availability.",
-      };
+    if (error instanceof Error && error.message === "AVAILABILITY_BLOCK_HAS_BOOKING") {
+      return { success: false as const, error: "This period contains an active appointment. Reschedule it before blocking the time." };
+    }
+    if (error instanceof Error && error.message === "APPOINTMENT_SCHEDULE_CONFLICT") {
+      return { success: false as const, error: "A booking or availability change happened at the same time. Refresh your calendar and try again." };
+    }
+    if (error instanceof Error &&
+        ["UNAUTHORIZED", "FORBIDDEN", "DOCTOR_PROFILE_INACTIVE"].includes(error.message)) {
+      return { success: false as const, error: "Your doctor account is not authorised to block availability." };
     }
 
     console.error("Doctor availability block failed:", {
       code: appwriteError?.code,
       type: appwriteError?.type,
     });
-
-    return {
-      success: false as const,
-      error: "The time-off block could not be saved.",
-    };
+    return { success: false as const, error: "The time-off block could not be saved." };
   }
 }
 

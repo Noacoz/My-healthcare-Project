@@ -9,7 +9,7 @@ const TRANSACTION_TTL_SECONDS = 30;
 
 type ScheduleLockInput = {
   doctorId?: string | null;
-  patientUserId: string;
+  patientUserId?: string | null;
   schedule: string | Date;
   durationMinutes: number;
   timeZone: string;

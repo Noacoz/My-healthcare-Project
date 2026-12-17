@@ -279,6 +279,18 @@ export async function respondToWaitlistOffer(entryId: string, response: "accept"
       timeZone: schedulingRules.timezone,
       doctorBufferMinutes: schedulingRules.bufferMinutes,
     }, async transactionId => {
+      const currentSlotAppointment = await tablesDB.getRow({
+        databaseId,
+        tableId: appointmentTableId,
+        rowId: String(entry.offeredAppointmentId),
+        transactionId,
+      });
+      if (currentSlotAppointment.status !== "cancelled" ||
+          currentSlotAppointment.doctorId !== entry.doctorId ||
+          new Date(String(currentSlotAppointment.schedule)).getTime() !== schedule.getTime()) {
+        throw new Error("WAITLIST_SLOT_NO_LONGER_AVAILABLE");
+      }
+
       await assertDoctorAvailability(
         String(entry.doctorId),
         schedule,
@@ -327,7 +339,7 @@ export async function respondToWaitlistOffer(entryId: string, response: "accept"
             doctorId: String(entry.doctorId),
             schedule: schedule.toISOString(),
             status: "pending",
-            reason: String(slotAppointment.reason || "Appointment requested from cancellation waitlist"),
+            reason: String(currentSlotAppointment.reason || "Appointment requested from cancellation waitlist"),
             durationMinutes,
             ...(entry.serviceId ? { serviceId: String(entry.serviceId) } : {}),
           },
@@ -376,6 +388,9 @@ export async function respondToWaitlistOffer(entryId: string, response: "accept"
     }
     if (message === "APPOINTMENT_SCHEDULE_CONFLICT") {
       return { success: false as const, error: "That time has just been reserved by another booking. Refresh the page and review other available appointments." };
+    }
+    if (message === "WAITLIST_SLOT_NO_LONGER_AVAILABLE") {
+      return { success: false as const, error: "That cancellation slot is no longer available. Refresh your waitlist and appointments." };
     }
     if (message === "PATIENT_TIME_CONFLICT") {
       const failedEntry = await tablesDB.getRow({

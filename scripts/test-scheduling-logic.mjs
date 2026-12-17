@@ -936,6 +936,63 @@ assert.ok(
   scheduleLockSources[3].includes("CAREPULSE_SCHEDULE_LOCK_SECRET: APPOINTMENT_SCHEDULE_LOCK_SECRET"),
   "the dedicated stable lock secret must be wired from server environment",
 );
+const availabilityMutationSource = await readFile(
+  new URL("../lib/actions/availability.actions.ts", import.meta.url),
+  "utf8",
+);
+const availabilityMutationBlocks = [
+  availabilityMutationSource.slice(
+    availabilityMutationSource.indexOf("export async function createDoctorAvailability"),
+    availabilityMutationSource.indexOf("export async function cancelDoctorAvailability"),
+  ),
+  availabilityMutationSource.slice(
+    availabilityMutationSource.indexOf("export async function cancelDoctorAvailability"),
+    availabilityMutationSource.indexOf("export async function blockDoctorAvailability"),
+  ),
+  availabilityMutationSource.slice(
+    availabilityMutationSource.indexOf("export async function blockDoctorAvailability"),
+    availabilityMutationSource.indexOf("export async function getDoctorBookableAvailability"),
+  ),
+];
+for (const [index, source] of availabilityMutationBlocks.entries()) {
+  assert.ok(
+    source.includes("withAppointmentScheduleLocks") && source.includes("transactionId"),
+    "doctor availability create, cancel and block must share the provider mutex transaction (" + index + ")",
+  );
+  assert.ok(
+    !source.includes("patientUserId:"),
+    "provider availability changes must use a doctor-only mutex, not a synthetic patient lock (" + index + ")",
+  );
+}
+const availabilityMutationSource = await readFile(
+  new URL("../lib/actions/availability.actions.ts", import.meta.url),
+  "utf8",
+);
+const availabilityMutationBlocks = [
+  availabilityMutationSource.slice(
+    availabilityMutationSource.indexOf("export async function createDoctorAvailability"),
+    availabilityMutationSource.indexOf("export async function cancelDoctorAvailability"),
+  ),
+  availabilityMutationSource.slice(
+    availabilityMutationSource.indexOf("export async function cancelDoctorAvailability"),
+    availabilityMutationSource.indexOf("export async function blockDoctorAvailability"),
+  ),
+  availabilityMutationSource.slice(
+    availabilityMutationSource.indexOf("export async function blockDoctorAvailability"),
+    availabilityMutationSource.indexOf("export async function getDoctorBookableAvailability"),
+  ),
+];
+for (const [index, source] of availabilityMutationBlocks.entries()) {
+  assert.ok(
+    source.includes("withAppointmentScheduleLocks") && source.includes("transactionId"),
+    "availability create, cancel and block paths must stage writes under the provider-day mutex (" + index + ")",
+  );
+  assert.ok(
+    !source.includes("patientUserId:"),
+    "availability changes use provider-only locks rather than synthetic patient IDs (" + index + ")",
+  );
+}
+
 const scheduleMutationSources = await Promise.all([
   readFile(new URL("../lib/actions/doctor-appointment.actions.ts", import.meta.url), "utf8"),
   readFile(new URL("../lib/actions/appointment.actions.ts", import.meta.url), "utf8"),
@@ -944,6 +1001,11 @@ const scheduleMutationSources = await Promise.all([
 assert.ok(
   scheduleMutationSources.every(source => source.includes("withAppointmentScheduleLocks")),
   "doctor, admin/patient-booking and waitlist-accept scheduling writes must share the same mutex",
+);
+assert.ok(
+  scheduleMutationSources[2].includes("currentSlotAppointment.status !== \"cancelled\"") &&
+    scheduleMutationSources[2].includes("rowId: String(entry.offeredAppointmentId),\n        transactionId,"),
+  "waitlist acceptance must revalidate the released appointment inside the reservation transaction",
 );
 assert.ok(
   scheduleMutationSources[2].includes("durationMinutes,\n        appointmentId,\n        entryId,"),
@@ -1302,6 +1364,66 @@ const unassignedLocks = buildAppointmentScheduleLocks({
 }, "unit-test-lock-secret");
 assert.equal(unassignedLocks.length, 1, "a patient request without a verified doctor still reserves patient availability");
 assert.equal(unassignedLocks[0].resourceType, "patient");
+
+const doctorAvailabilityLocks = buildAppointmentScheduleLocks({
+  doctorId: "doctor-profile-1",
+  patientUserId: null,
+  schedule: "2026-12-17T20:30:00.000Z",
+  durationMinutes: 720,
+  timeZone: "Africa/Nairobi",
+  doctorBufferMinutes: 60,
+}, "unit-test-lock-secret");
+assert.ok(doctorAvailabilityLocks.length >= 2, "a 12-hour provider availability window can reserve the dates crossed by its provider buffer");
+assert.ok(
+  doctorAvailabilityLocks.every(lock => lock.resourceType === "doctor"),
+  "provider availability changes reserve provider-day mutexes without requiring a patient account",
+);
+assert.ok(
+  doctorAvailabilityLocks.some(lock => lock.clinicDate === "2026-12-18"),
+  "provider-only locks include the next clinic-local date when a window and provider buffer cross midnight",
+);
+assert.throws(
+  () => buildAppointmentScheduleLocks({
+    doctorId: null,
+    patientUserId: null,
+    schedule: "2026-12-17T10:00:00.000Z",
+    durationMinutes: 30,
+    timeZone: "Africa/Nairobi",
+    doctorBufferMinutes: 0,
+  }, "unit-test-lock-secret"),
+  /Invalid appointment schedule-lock input/,
+  "a lock request must identify at least one provider or patient resource",
+);
+
+const doctorAvailabilityLocks = buildAppointmentScheduleLocks({
+  doctorId: "doctor-profile-1",
+  patientUserId: null,
+  schedule: "2026-12-17T20:30:00.000Z",
+  durationMinutes: 720,
+  timeZone: "Africa/Nairobi",
+  doctorBufferMinutes: 60,
+}, "unit-test-lock-secret");
+assert.ok(doctorAvailabilityLocks.length >= 2, "a 12-hour provider availability window can reserve clinic dates crossed by its buffer");
+assert.ok(
+  doctorAvailabilityLocks.every(lock => lock.resourceType === "doctor"),
+  "provider availability changes reserve doctor-day mutexes without requiring a patient account",
+);
+assert.ok(
+  doctorAvailabilityLocks.some(lock => lock.clinicDate === "2026-12-18"),
+  "provider-only locks include the next clinic-local date when a window and its buffer cross midnight",
+);
+assert.throws(
+  () => buildAppointmentScheduleLocks({
+    doctorId: null,
+    patientUserId: null,
+    schedule: "2026-12-17T10:00:00.000Z",
+    durationMinutes: 30,
+    timeZone: "Africa/Nairobi",
+    doctorBufferMinutes: 0,
+  }, "unit-test-lock-secret"),
+  /Invalid appointment schedule-lock input/,
+  "a lock request must identify at least one provider or patient resource",
+);
 
 function createScheduleLockDbDouble() {
   const rows = new Map();

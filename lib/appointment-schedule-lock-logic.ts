@@ -20,7 +20,7 @@ function clinicDateKeyAt(timestamp: number, timeZone: string): string {
   return values.year + "-" + values.month + "-" + values.day;
 }
 
-/** Return every clinic-local date intersected by the half-open interval [startAt, endAt). */
+/** Return every clinic-local date intersected by the half-open interval [startAt, endAt). Provider-only locks also serialize availability-window changes. */
 export function getClinicDatesCovered(startAt: number, endAt: number, timeZone: string): string[] {
   if (!Number.isFinite(startAt) || !Number.isFinite(endAt) || endAt <= startAt) {
     throw new RangeError("Invalid schedule-lock interval.");
@@ -53,7 +53,7 @@ export function deriveScheduleLockRowId(
 
 export function buildAppointmentScheduleLocks(input: {
   doctorId?: string | null;
-  patientUserId: string;
+  patientUserId?: string | null;
   schedule: string | Date;
   durationMinutes: number;
   timeZone: string;
@@ -65,9 +65,13 @@ export function buildAppointmentScheduleLocks(input: {
     durationMinutes: number;
   } | null;
 }, secret: string): ScheduleLockDescriptor[] {
-  if ((input.doctorId && input.doctorId.length > 36) ||
-      !input.patientUserId || input.patientUserId.length > 36 ||
-      !Number.isInteger(input.durationMinutes) || input.durationMinutes < 5 || input.durationMinutes > 480 ||
+  const hasDoctor = typeof input.doctorId === "string" && input.doctorId.length > 0;
+  const hasPatient = typeof input.patientUserId === "string" && input.patientUserId.length > 0;
+  const maximumDuration = hasPatient ? 480 : 720;
+  if ((!hasDoctor && !hasPatient) ||
+      (input.doctorId && input.doctorId.length > 36) ||
+      (input.patientUserId && input.patientUserId.length > 36) ||
+      !Number.isInteger(input.durationMinutes) || input.durationMinutes < 5 || input.durationMinutes > maximumDuration ||
       !Number.isInteger(input.doctorBufferMinutes) || input.doctorBufferMinutes < 0 || input.doctorBufferMinutes > 120) {
     throw new RangeError("Invalid appointment schedule-lock input.");
   }
@@ -87,19 +91,23 @@ export function buildAppointmentScheduleLocks(input: {
       end: scheduleMs + durationMs + bufferMs,
     });
   }
-  resources.push({
-    type: "patient",
-    id: input.patientUserId,
-    start: scheduleMs,
-    end: scheduleMs + durationMs,
-  });
+  if (input.patientUserId) {
+    resources.push({
+      type: "patient",
+      id: input.patientUserId,
+      start: scheduleMs,
+      end: scheduleMs + durationMs,
+    });
+  }
 
   if (input.previous) {
     const previousStart = new Date(input.previous.schedule).getTime();
+    const previousHasPatient = typeof input.previous.patientUserId === "string" && input.previous.patientUserId.length > 0;
+    const previousMaximumDuration = previousHasPatient ? 480 : 720;
     if (!Number.isFinite(previousStart) ||
         !Number.isInteger(input.previous.durationMinutes) ||
         input.previous.durationMinutes < 5 ||
-        input.previous.durationMinutes > 480) {
+        input.previous.durationMinutes > previousMaximumDuration) {
       throw new RangeError("Invalid previous appointment time.");
     }
     if (input.previous.doctorId) {
