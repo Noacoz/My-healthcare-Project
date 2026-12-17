@@ -60,7 +60,7 @@
             "name": "Patients",
             "description": "Patient registration and medical information",
             "enabled": true,
-            "rowSecurity": false,
+            "rowSecurity": true,
             "columns": [
                 {
                     "key": "userId",
@@ -283,7 +283,7 @@
             "name": "Appointments",
             "description": "Patient appointment scheduling and management",
             "enabled": true,
-            "rowSecurity": false,
+            "rowSecurity": true,
             "columns": [
                 {
                     "key": "userId",
