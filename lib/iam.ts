@@ -110,7 +110,7 @@ export const CAREPULSE_ROLES: CarePulseRoleDefinition[] = [
   },
   {
     id: "support_agent", label: "Patient support agent",
-    description: "Handles non-clinical support requests with limited patient and appointment visibility.",
+    description: "Provides limited patient and appointment visibility for support triage; case-management actions remain disabled until a dedicated support workflow exists.",
     category: "operations",
     permissions: ["dashboard:admin:read", "patients:read", "appointments:read"],
     assignable: true,
