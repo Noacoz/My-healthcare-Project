@@ -696,4 +696,93 @@ assert.equal(
 
 console.log("PASS: laboratory workflow transitions, review authorization and patient release assertions.");
 
+
+assert.equal(
+  decideLabOrderProgress({
+    currentStatus: "requested",
+    nextStatus: "cancelled",
+    cancellationReason: "  ",
+  }).allowed,
+  false,
+  "cancellation requires a meaningful reason",
+);
+assert.equal(
+  decideLabOrderProgress({
+    currentStatus: "requested",
+    nextStatus: "cancelled",
+    cancellationReason: "x".repeat(501),
+  }).allowed,
+  false,
+  "cancellation reason cannot exceed 500 characters",
+);
+assert.equal(
+  decideLabOrderProgress({
+    currentStatus: "collected",
+    nextStatus: "result_ready",
+    resultSummary: "Result",
+    resultDetails: "Report details",
+  }).allowed,
+  false,
+  "a collected sample cannot skip the processing state",
+);
+assert.equal(
+  decideLabOrderProgress({
+    currentStatus: "processing",
+    nextStatus: "result_ready",
+    resultSummary: "Result summary",
+    resultDetails: "Report details",
+    resultUrgency: "critical",
+  }).allowed,
+  false,
+  "only the defined laboratory urgency values are accepted",
+);
+assert.equal(
+  decideLabOrderProgress({
+    currentStatus: "reviewed",
+    nextStatus: "result_ready",
+    resultSummary: "Updated result",
+    resultDetails: "Replaced report",
+  }).allowed,
+  false,
+  "a reviewed final result cannot be overwritten through the progress action",
+);
+assert.equal(
+  decideLabOrderProgress({
+    currentStatus: "cancelled",
+    nextStatus: "collected",
+  }).allowed,
+  false,
+  "a cancelled order cannot be reopened through the progress action",
+);
+assert.equal(
+  canPatientViewLabResult({
+    status: "reviewed",
+    reviewedAt: null,
+    reviewedByUserId: "doctor-user-1",
+  }),
+  false,
+  "reviewed status without a review timestamp does not release a result",
+);
+assert.equal(
+  canPatientViewLabResult({
+    status: "reviewed",
+    reviewedAt: "2026-12-17T07:00:00.000Z",
+    reviewedByUserId: null,
+  }),
+  false,
+  "reviewed status without an identified reviewer does not release a result",
+);
+assert.equal(
+  canDoctorReviewLabResult({
+    status: "result_ready",
+    orderDoctorId: "doctor-1",
+    authenticatedDoctorId: "",
+  }),
+  false,
+  "missing doctor identity never grants result review access",
+);
+
+console.log("PASS: laboratory cancellation, terminal-state and review-metadata edge cases.");
+
+
 console.log("PASS: scheduling, timezone, UTF-8 cron-auth, reminder-claim and medical-record access assertions.");
