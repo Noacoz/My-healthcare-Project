@@ -15,7 +15,7 @@ async function loadTypeScriptModule(relativePath) {
 }
 
 const { generateBookableSlots } = await loadTypeScriptModule("lib/availability-slots.ts");
-const { parseDateTimeLocalInTimeZone, formatInTimeZone, getSupportedTimeZones, getTimeZoneOffsetLabel } = await loadTypeScriptModule("lib/timezone.ts");
+const { parseDateTimeLocalInTimeZone, formatInTimeZone, getSupportedTimeZones, getTimeZoneOffsetLabel, getTimeZoneDisplayLabel } = await loadTypeScriptModule("lib/timezone.ts");
 const { isAuthorizedCronRequest } = await loadTypeScriptModule("lib/cron-auth.ts");
 const { getReminderAppointmentWindow, decideReminderClaim, getReminderRunHealth } = await loadTypeScriptModule("lib/reminder-scheduler-logic.ts");
 const { canDoctorAccessMedicalRecord, decideMedicalRecordSharingTransition } = await loadTypeScriptModule("lib/clinical-record-access.ts");
@@ -995,6 +995,51 @@ assert.ok(timeZones.includes("UTC") && timeZones.includes("Africa/Nairobi") && t
 assert.equal(new Set(timeZones).size, timeZones.length, "timezone options must be unique");
 assert.match(getTimeZoneOffsetLabel(new Date("2026-01-01T00:00:00.000Z"), "Africa/Nairobi"), /UTC|GMT/);
 assert.equal(getTimeZoneOffsetLabel(new Date(), "Invalid/Timezone"), "UTC offset unavailable");
+assert.equal(
+  getTimeZoneDisplayLabel(new Date("2026-01-15T09:00:00.000Z"), "Africa/Nairobi"),
+  "EAT (UTC+3)",
+  "Nairobi appointment times must show EAT and UTC+3",
+);
+assert.equal(
+  getTimeZoneDisplayLabel(new Date("2026-01-15T12:00:00.000Z"), "America/New_York"),
+  "EST (UTC-5)",
+  "New York standard time must show EST and UTC-5",
+);
+assert.equal(
+  getTimeZoneDisplayLabel(new Date("2026-07-15T12:00:00.000Z"), "America/New_York"),
+  "EDT (UTC-4)",
+  "New York daylight time must show EDT and UTC-4",
+);
+assert.equal(
+  getTimeZoneDisplayLabel(new Date("2026-03-08T06:59:00.000Z"), "America/New_York"),
+  "EST (UTC-5)",
+  "New York must use standard time immediately before its spring-forward transition",
+);
+assert.equal(
+  getTimeZoneDisplayLabel(new Date("2026-03-08T07:00:00.000Z"), "America/New_York"),
+  "EDT (UTC-4)",
+  "New York must use daylight time immediately after its spring-forward transition",
+);
+assert.equal(
+  getTimeZoneDisplayLabel(new Date("2026-11-01T05:59:00.000Z"), "America/New_York"),
+  "EDT (UTC-4)",
+  "New York must use daylight time immediately before its fall-back transition",
+);
+assert.equal(
+  getTimeZoneDisplayLabel(new Date("2026-11-01T06:00:00.000Z"), "America/New_York"),
+  "EST (UTC-5)",
+  "New York must use standard time immediately after its fall-back transition",
+);
+assert.equal(
+  getTimeZoneDisplayLabel(new Date("2026-01-15T12:00:00.000Z"), "Asia/Calcutta"),
+  "UTC+5:30",
+  "half-hour offsets must retain their minute component",
+);
+assert.match(
+  formatInTimeZone(new Date("2026-01-15T09:00:00.000Z"), "Africa/Nairobi", { hour: "2-digit", minute: "2-digit" }),
+  /EAT.*UTC\\+3/,
+  "appointment time strings must include a regional abbreviation and UTC offset",
+);
 
 const chartStatuses = appointmentStatusChartData({
   pending: -4,

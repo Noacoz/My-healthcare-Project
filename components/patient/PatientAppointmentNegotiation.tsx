@@ -58,7 +58,7 @@ export function PatientAppointmentNegotiation({
     <div className="mt-4 space-y-3 rounded-xl border border-amber-800/60 bg-amber-950/15 p-4">
       <div>
         <p className="text-sm font-semibold text-amber-200">Your doctor suggested a different time</p>
-        <p className="mt-1 text-sm text-white">{new Date(String(proposedSchedule)).toLocaleString()}</p>
+        <p className="mt-1 text-sm text-white">{formatInTimeZone(String(proposedSchedule), timezone)}</p>
         {rescheduleReason && <p className="mt-1 text-xs leading-5 text-dark-700">Reason: {rescheduleReason}</p>}
         <p className="mt-2 text-xs text-dark-700">Your original booking remains unchanged until you accept this proposal.</p>
       </div>
