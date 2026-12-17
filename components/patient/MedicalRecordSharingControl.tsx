@@ -24,6 +24,7 @@ export function MedicalRecordSharingControl({
       ? sharingStatus
       : "private";
   const [status, setStatus] = useState<SharingStatus>(initialStatus);
+  const [currentSharedDoctorId, setCurrentSharedDoctorId] = useState(sharedWithDoctorId || "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -31,7 +32,7 @@ export function MedicalRecordSharingControl({
   const sharedWithCurrentDoctor =
     status === "shared" &&
     Boolean(primaryDoctorId) &&
-    sharedWithDoctorId === primaryDoctorId;
+    currentSharedDoctorId === primaryDoctorId;
 
   const updateSharing = async () => {
     const share = status !== "shared";
@@ -48,6 +49,7 @@ export function MedicalRecordSharingControl({
       }
 
       setStatus(result.sharingStatus as SharingStatus);
+      setCurrentSharedDoctorId(result.sharedWithDoctorId || "");
       setMessage(result.message);
     } catch {
       setError("Document access could not be changed. Please try again.");
