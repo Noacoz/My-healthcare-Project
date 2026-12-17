@@ -385,6 +385,21 @@ async function ensureClinicalColumns() {
       databaseId, tableId: p, key: "prescribedAt", required: true,
     })
   );
+  await ensureColumn(p, "statusChangedAt", "datetime", () =>
+    tablesDB.createDatetimeColumn({
+      databaseId, tableId: p, key: "statusChangedAt", required: false,
+    })
+  );
+  await ensureColumn(p, "statusChangedByUserId", "varchar", () =>
+    tablesDB.createVarcharColumn({
+      databaseId, tableId: p, key: "statusChangedByUserId", size: 36, required: false,
+    })
+  );
+  await ensureColumn(p, "statusChangeReason", "text", () =>
+    tablesDB.createTextColumn({
+      databaseId, tableId: p, key: "statusChangeReason", required: false,
+    })
+  );
 
   const m = tableIds.medicalRecords;
   await ensureColumn(m, "patientId", "varchar", () =>
