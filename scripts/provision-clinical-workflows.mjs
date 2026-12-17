@@ -757,6 +757,10 @@ async function main() {
   await ensureIndex(tableIds.medicalRecords, "patientId_idx", "key", [
     "patientId",
   ]);
+  await ensureIndex(tableIds.medicalRecords, "sharedWithDoctorId_status_idx", "key", [
+    "sharedWithDoctorId",
+    "sharingStatus",
+  ]);
   await ensureIndex(tableIds.medicalRecords, "fileId_unique", "unique", [
     "fileId",
   ]);
