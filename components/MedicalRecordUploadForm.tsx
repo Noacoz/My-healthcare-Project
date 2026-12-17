@@ -38,7 +38,8 @@ export function MedicalRecordUploadForm({
         return;
       }
 
-      setMessage("Medical record uploaded successfully.");
+      setMessage(result.message || "Medical record uploaded successfully.");
+      if (result.warning) setError(result.warning);
       formElement.reset();
       router.refresh();
     } catch {
