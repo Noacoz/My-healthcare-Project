@@ -2527,6 +2527,9 @@ export async function getDoctorClinicalData() {
       reason: "Clinical records could not be retrieved right now.",
       notes: [],
       prescriptions: [],
+      labOrders: [],
+      labOrdersReady: false,
+      labOrdersReason: "Laboratory review is not configured yet.",
     };
   }
 }
