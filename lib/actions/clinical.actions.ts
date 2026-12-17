@@ -561,6 +561,8 @@ export async function getAssignedPatientClinicalContext(appointmentId: string) {
         consultations: [],
         recentPrescriptions: [],
         sharedDocuments: [],
+        labOrders: [],
+        labOrdersReady: false,
       };
     }
 
@@ -572,6 +574,8 @@ export async function getAssignedPatientClinicalContext(appointmentId: string) {
         consultations: [],
         recentPrescriptions: [],
         sharedDocuments: [],
+        labOrders: [],
+        labOrdersReady: false,
       };
     }
 
@@ -585,6 +589,8 @@ export async function getAssignedPatientClinicalContext(appointmentId: string) {
         consultations: [],
         recentPrescriptions: [],
         sharedDocuments: [],
+        labOrders: [],
+        labOrdersReady: false,
       };
     }
 
@@ -620,6 +626,45 @@ export async function getAssignedPatientClinicalContext(appointmentId: string) {
     } catch {
       // Vital signs are an optional, separately provisioned clinical workflow.
       vitalsReady = false;
+    }
+
+    let labOrders: Array<Record<string, unknown>> = [];
+    let labOrdersReady = false;
+
+    try {
+      await requireLabOrderSchema();
+      const labResult = await tablesDB.listRows({
+        databaseId: DATABASE_ID!,
+        tableId: LAB_ORDERS_TABLE,
+        queries: [
+          Query.equal("patientId", [String(patient.$id)]),
+          Query.equal("doctorId", [doctor.doctorId]),
+          Query.equal("appointmentId", [String(appointment.$id)]),
+          Query.orderDesc("orderedAt"),
+          Query.limit(50),
+        ],
+      });
+
+      labOrders = labResult.rows.map((row) => ({
+        $id: String(row.$id),
+        testName: String(row.testName || ""),
+        testCode: String(row.testCode || ""),
+        priority: String(row.priority || "routine"),
+        status: String(row.status || ""),
+        clinicalQuestion: String(row.clinicalQuestion || ""),
+        instructions: String(row.instructions || ""),
+        orderedAt: String(row.orderedAt || ""),
+        collectedAt: String(row.collectedAt || ""),
+        processingAt: String(row.processingAt || ""),
+        resultSummary: String(row.resultSummary || ""),
+        resultDetails: String(row.resultDetails || ""),
+        resultUrgency: String(row.resultUrgency || "routine"),
+        resultEnteredAt: String(row.resultEnteredAt || ""),
+        reviewedAt: String(row.reviewedAt || ""),
+      }));
+      labOrdersReady = true;
+    } catch {
+      labOrdersReady = false;
     }
 
     let prescriptionReconciliationReady = false;
@@ -758,6 +803,8 @@ export async function getAssignedPatientClinicalContext(appointmentId: string) {
       consultations,
       recentPrescriptions,
       sharedDocuments,
+      labOrders,
+      labOrdersReady,
     });
   } catch (error: unknown) {
     const code = getErrorCode(error);
@@ -777,6 +824,8 @@ export async function getAssignedPatientClinicalContext(appointmentId: string) {
         consultations: [],
         recentPrescriptions: [],
         sharedDocuments: [],
+        labOrders: [],
+        labOrdersReady: false,
       };
     }
 
@@ -1874,6 +1923,8 @@ export async function getPatientClinicalData() {
         consultations: [],
         vitals: [],
         vitalsReady: false,
+        labOrders: [],
+        labOrdersReady: false,
         sharingReady: false,
       };
     }
@@ -1881,6 +1932,55 @@ export async function getPatientClinicalData() {
 
     let vitalRows: Array<Record<string, unknown>> = [];
     let vitalsReady = false;
+
+    let labOrders: Array<Record<string, unknown>> = [];
+    let labOrdersReady = false;
+
+    try {
+      await requireLabOrderSchema();
+      const labResult = await tablesDB.listRows({
+        databaseId: DATABASE_ID!,
+        tableId: LAB_ORDERS_TABLE,
+        queries: [
+          Query.equal("patientId", [String(patient.$id)]),
+          Query.orderDesc("orderedAt"),
+          Query.limit(50),
+        ],
+      });
+
+      labOrders = labResult.rows.map((row) => {
+        const resultReleased = canPatientViewLabResult({
+          status: String(row.status || ""),
+          reviewedAt: typeof row.reviewedAt === "string" ? row.reviewedAt : null,
+          reviewedByUserId: typeof row.reviewedByUserId === "string" ? row.reviewedByUserId : null,
+        });
+
+        return {
+          $id: String(row.$id),
+          testName: String(row.testName || ""),
+          testCode: String(row.testCode || ""),
+          priority: String(row.priority || "routine"),
+          status: String(row.status || ""),
+          orderedAt: String(row.orderedAt || ""),
+          collectedAt: String(row.collectedAt || ""),
+          resultEnteredAt: String(row.resultEnteredAt || ""),
+          reviewedAt: resultReleased ? String(row.reviewedAt || "") : "",
+          resultReleased,
+          ...(resultReleased
+            ? {
+                resultSummary: String(row.resultSummary || ""),
+                resultDetails: String(row.resultDetails || ""),
+                resultUrgency: String(row.resultUrgency || "routine"),
+              }
+            : {}),
+          cancellationReason: String(row.cancellationReason || ""),
+        };
+      });
+      labOrdersReady = true;
+    } catch {
+      // Laboratory results are optional until the reviewed migration is applied.
+      labOrdersReady = false;
+    }
 
     try {
       await requireVitalSignsSchema();
@@ -1992,6 +2092,8 @@ export async function getPatientClinicalData() {
       consultations: sortNewest([...consultations.rows]),
       vitals: vitalRows,
       vitalsReady,
+      labOrders,
+      labOrdersReady,
       sharingReady,
     });
   } catch (error: unknown) {
@@ -2032,6 +2134,8 @@ export async function getPatientClinicalData() {
       consultations: [],
       vitals: [],
       vitalsReady: false,
+      labOrders: [],
+      labOrdersReady: false,
       sharingReady: false,
     };
   }
