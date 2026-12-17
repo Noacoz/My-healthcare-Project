@@ -72,7 +72,7 @@ export function MedicalRecordSharingControl({
         sourceKey,
         status: result.sharingStatus as SharingStatus,
         doctorId: result.sharedWithDoctorId || "",
-        doctorName: result.sharedWithDoctorName || "",
+        doctorName: result.sharedWithDoctorName || currentSharedDoctorName,
       });
       setMessage(result.message);
       if (result.warning) setError(result.warning);
