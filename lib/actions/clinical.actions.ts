@@ -87,6 +87,33 @@ function requireClinicalConfig() {
   }
 }
 
+async function requireMedicalRecordSharingSchema() {
+  const columns = [
+    { key: "sharedWithDoctorId", type: "varchar" },
+    { key: "sharingStatus", type: "enum" },
+    { key: "sharedAt", type: "datetime" },
+    { key: "revokedAt", type: "datetime" },
+  ] as const;
+
+  try {
+    const actual = await Promise.all(columns.map(({ key }) =>
+      tablesDB.getColumn({
+        databaseId: DATABASE_ID!,
+        tableId: MEDICAL_RECORD_COLLECTION_ID!,
+        key,
+      })
+    ));
+
+    if (actual.some((column, index) =>
+      column.type !== columns[index].type || column.status !== "available"
+    )) {
+      throw new Error("MEDICAL_RECORD_SHARING_SCHEMA_NOT_READY");
+    }
+  } catch {
+    throw new Error("MEDICAL_RECORD_SHARING_SCHEMA_NOT_READY");
+  }
+}
+
 async function getPatientProfile(userId: string) {
   const result = await tablesDB.listRows({
     databaseId: DATABASE_ID!,
@@ -1031,6 +1058,7 @@ export async function uploadMedicalRecord(formData: FormData) {
       uploadedByRole = "patient";
 
       if (metadata.data.shareWithPrimaryDoctor) {
+        await requireMedicalRecordSharingSchema();
         const primaryDoctorId = String(patient.primaryDoctorId || "");
 
         if (!primaryDoctorId || !DOCTOR_COLLECTION_ID) {
@@ -1129,9 +1157,9 @@ export async function uploadMedicalRecord(formData: FormData) {
         originalFileName: fileName,
         mimeType: file.type,
         fileSize: file.size,
-        sharingStatus: sharedWithDoctorId ? "shared" : "private",
         ...(sharedWithDoctorId
           ? {
+              sharingStatus: "shared",
               sharedWithDoctorId,
               sharedAt: new Date().toISOString(),
             }
@@ -1201,6 +1229,13 @@ export async function uploadMedicalRecord(formData: FormData) {
       };
     }
 
+    if (error instanceof Error && error.message === "MEDICAL_RECORD_SHARING_SCHEMA_NOT_READY") {
+      return {
+        success: false as const,
+        error: "Document sharing is not provisioned yet. Ask the administrator to run the reviewed clinical workflow migration.",
+      };
+    }
+
     console.error("Medical record upload failed:", {
       code,
       type: error && typeof error === "object"
@@ -1243,6 +1278,8 @@ export async function updateMedicalRecordSharing(
         error: "Complete patient registration before changing document access.",
       };
     }
+
+    await requireMedicalRecordSharingSchema();
 
     const record = await tablesDB.getRow({
       databaseId: DATABASE_ID!,
@@ -1339,6 +1376,13 @@ export async function updateMedicalRecordSharing(
       return {
         success: false as const,
         error: "Your patient session has expired. Sign in again to manage document access.",
+      };
+    }
+
+    if (error instanceof Error && error.message === "MEDICAL_RECORD_SHARING_SCHEMA_NOT_READY") {
+      return {
+        success: false as const,
+        error: "Patient-controlled document sharing is not provisioned yet. Ask the administrator to run the reviewed clinical workflow migration.",
       };
     }
 
