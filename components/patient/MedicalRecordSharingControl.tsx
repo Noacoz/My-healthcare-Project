@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { updateMedicalRecordSharing } from "@/lib/actions/clinical.actions";
 
@@ -27,22 +27,27 @@ export function MedicalRecordSharingControl({
     sharingStatus === "shared" || sharingStatus === "revoked"
       ? sharingStatus
       : "private";
-  const [status, setStatus] = useState<SharingStatus>(initialStatus);
-  const [currentSharedDoctorId, setCurrentSharedDoctorId] = useState(sharedWithDoctorId || "");
-  const [currentSharedDoctorName, setCurrentSharedDoctorName] = useState(sharedWithDoctorName || "");
+  const sourceKey = [
+    sharingStatus || "",
+    sharedWithDoctorId || "",
+    sharedWithDoctorName || "",
+  ].join("|");
+  const [localOverride, setLocalOverride] = useState<{
+    sourceKey: string;
+    status: SharingStatus;
+    doctorId: string;
+    doctorName: string;
+  } | null>(null);
+  const activeOverride =
+    localOverride?.sourceKey === sourceKey ? localOverride : null;
+  const status = activeOverride?.status ?? initialStatus;
+  const currentSharedDoctorId =
+    activeOverride?.doctorId ?? sharedWithDoctorId ?? "";
+  const currentSharedDoctorName =
+    activeOverride?.doctorName ?? sharedWithDoctorName ?? "";
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
-
-  useEffect(() => {
-    setStatus(
-      sharingStatus === "shared" || sharingStatus === "revoked"
-        ? sharingStatus
-        : "private"
-    );
-    setCurrentSharedDoctorId(sharedWithDoctorId || "");
-    setCurrentSharedDoctorName(sharedWithDoctorName || "");
-  }, [sharingStatus, sharedWithDoctorId, sharedWithDoctorName]);
 
   const sharedWithCurrentDoctor =
     status === "shared" &&
@@ -63,9 +68,12 @@ export function MedicalRecordSharingControl({
         return;
       }
 
-      setStatus(result.sharingStatus as SharingStatus);
-      setCurrentSharedDoctorId(result.sharedWithDoctorId || "");
-      setCurrentSharedDoctorName(result.sharedWithDoctorName || "");
+      setLocalOverride({
+        sourceKey,
+        status: result.sharingStatus as SharingStatus,
+        doctorId: result.sharedWithDoctorId || "",
+        doctorName: result.sharedWithDoctorName || "",
+      });
       setMessage(result.message);
     } catch {
       setError("Document access could not be changed. Please try again.");
