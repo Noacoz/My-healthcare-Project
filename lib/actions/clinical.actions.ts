@@ -886,6 +886,114 @@ export async function getPatientClinicalData() {
   }
 }
 
+export async function getDoctorSharedMedicalRecords() {
+  try {
+    const doctor = await getDoctorContext();
+    await requireMedicalRecordSharingSchema();
+
+    const result = await tablesDB.listRows({
+      databaseId: DATABASE_ID!,
+      tableId: MEDICAL_RECORD_COLLECTION_ID!,
+      queries: [
+        Query.equal("sharedWithDoctorId", [doctor.doctorId]),
+        Query.equal("sharingStatus", ["shared"]),
+        Query.limit(100),
+      ],
+    });
+
+    const records = [...result.rows]
+      .sort((left, right) =>
+        new Date(String(right.$createdAt || "")).getTime() -
+        new Date(String(left.$createdAt || "")).getTime()
+      );
+
+    const documents = (await Promise.all(records.map(async (record) => {
+      try {
+        const patient = await tablesDB.getRow({
+          databaseId: DATABASE_ID!,
+          tableId: PATIENT_COLLECTION_ID!,
+          rowId: String(record.patientId),
+        });
+
+        return {
+          $id: String(record.$id),
+          title: String(record.title || "Medical document"),
+          description: String(record.description || ""),
+          category: String(record.category || "other"),
+          createdAt: String(record.$createdAt || ""),
+          patientName: String(patient.name || "Patient"),
+        };
+      } catch {
+        // Orphaned records do not reveal a document or patient identifier.
+        return null;
+      }
+    }))).filter((document): document is NonNullable<typeof document> => document !== null);
+
+    if (documents.length > 0) {
+      await createCarePulseAuditEvent({
+        actorUserId: doctor.userId,
+        actorRole: "doctor",
+        action: "medical_record.shared_inbox_viewed",
+        resourceType: "doctor",
+        resourceId: doctor.doctorId,
+        summary: "Doctor viewed the list of medical documents explicitly shared with their profile.",
+      });
+    }
+
+    return parseStringify({
+      ready: true as const,
+      documents,
+      total: result.total,
+    });
+  } catch (error: unknown) {
+    const code = getErrorCode(error);
+
+    if (error instanceof Error && error.message === "MEDICAL_RECORD_SHARING_SCHEMA_NOT_READY") {
+      return {
+        ready: false as const,
+        documents: [],
+        total: 0,
+        reason: "Patient document sharing is not configured yet. Ask the clinic administrator to complete the reviewed clinical workflow migration.",
+      };
+    }
+
+    if (code === 400 || code === 404) {
+      return {
+        ready: false as const,
+        documents: [],
+        total: 0,
+        reason: "The shared medical-document inbox is waiting for the clinical sharing schema.",
+      };
+    }
+
+    if (
+      error instanceof Error &&
+      ["UNAUTHORIZED", "FORBIDDEN", "DOCTOR_PROFILE_INACTIVE"].includes(error.message)
+    ) {
+      return {
+        ready: false as const,
+        documents: [],
+        total: 0,
+        reason: "Your active doctor session is required to view shared documents.",
+      };
+    }
+
+    console.error("Doctor shared-document inbox lookup failed:", {
+      code,
+      type: error && typeof error === "object"
+        ? (error as { type?: string }).type
+        : undefined,
+    });
+
+    return {
+      ready: false as const,
+      documents: [],
+      total: 0,
+      reason: "Shared medical documents could not be retrieved right now.",
+    };
+  }
+}
+
 export async function getDoctorClinicalData() {
   try {
     const doctor = await getDoctorContext();
