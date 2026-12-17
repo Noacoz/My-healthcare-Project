@@ -8,11 +8,11 @@ import { requireAdminPermission, requirePatient } from "@/lib/auth";
 import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import { assertDoctorAvailability, assertPatientAvailability } from "@/lib/doctor-availability";
 import { findActiveDoctor } from "@/lib/doctor-directory";
+import { withAppointmentScheduleLocks } from "@/lib/server/appointment-schedule-locks";
 import {
   createCarePulseAuditEvent,
   createCarePulseNotification,
 } from "@/lib/server/operations";
-import { withAppointmentScheduleLocks } from "@/lib/server/appointment-schedule-locks";
 import { offerWaitlistForCancelledAppointment } from "@/lib/server/waitlist";
 import {
   updateRowIfSnapshotCurrent,
