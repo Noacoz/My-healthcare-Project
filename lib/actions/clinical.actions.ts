@@ -2942,6 +2942,36 @@ export async function updateMedicalRecordSharing(
       };
     }
 
+    const existingSharingStatus = String(record.sharingStatus || "private");
+    const existingSharedDoctorId = String(record.sharedWithDoctorId || "");
+    const currentPrimaryDoctorId = String(currentPatient.primaryDoctorId || "");
+
+    if (
+      shareWithPrimaryDoctor &&
+      existingSharingStatus === "shared" &&
+      existingSharedDoctorId !== currentPrimaryDoctorId
+    ) {
+      return {
+        success: false as const,
+        error: "Revoke the existing physician's access before sharing this document with a different primary physician.",
+      };
+    }
+
+    if (!shareWithPrimaryDoctor && existingSharingStatus !== "shared") {
+      await tablesDB.updateTransaction({ transactionId, rollback: true });
+      transactionOpen = false;
+
+      return {
+        success: true as const,
+        sharingStatus: existingSharingStatus === "revoked" ? "revoked" : "private",
+        sharedWithDoctorId: existingSharedDoctorId || undefined,
+        sharedWithDoctorName: "",
+        message: existingSharingStatus === "revoked"
+          ? "Document sharing is already revoked."
+          : "This document is already private.",
+      };
+    }
+
     let updateData: Record<string, unknown>;
 
     if (shareWithPrimaryDoctor) {
@@ -2965,6 +2995,22 @@ export async function updateMedicalRecordSharing(
         return {
           success: false as const,
           error: "Your selected primary physician is no longer active. Update your profile before sharing this document.",
+        };
+      }
+
+      if (
+        existingSharingStatus === "shared" &&
+        existingSharedDoctorId === primaryDoctorId
+      ) {
+        await tablesDB.updateTransaction({ transactionId, rollback: true });
+        transactionOpen = false;
+
+        return {
+          success: true as const,
+          sharingStatus: "shared",
+          sharedWithDoctorId: primaryDoctorId,
+          sharedWithDoctorName: String(doctor.name || "Primary physician"),
+          message: "This document is already shared with your primary physician.",
         };
       }
 
