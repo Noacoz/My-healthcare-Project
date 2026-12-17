@@ -10,12 +10,14 @@ export function MedicalRecordSharingControl({
   recordId,
   sharingStatus,
   sharedWithDoctorId,
+  sharedWithDoctorName,
   primaryDoctorId,
   primaryDoctorName,
 }: {
   recordId: string;
   sharingStatus?: string | null;
   sharedWithDoctorId?: string | null;
+  sharedWithDoctorName?: string | null;
   primaryDoctorId?: string | null;
   primaryDoctorName?: string | null;
 }) {
@@ -25,6 +27,7 @@ export function MedicalRecordSharingControl({
       : "private";
   const [status, setStatus] = useState<SharingStatus>(initialStatus);
   const [currentSharedDoctorId, setCurrentSharedDoctorId] = useState(sharedWithDoctorId || "");
+  const [currentSharedDoctorName, setCurrentSharedDoctorName] = useState(sharedWithDoctorName || "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -50,6 +53,7 @@ export function MedicalRecordSharingControl({
 
       setStatus(result.sharingStatus as SharingStatus);
       setCurrentSharedDoctorId(result.sharedWithDoctorId || "");
+      setCurrentSharedDoctorName(result.sharedWithDoctorName || "");
       setMessage(result.message);
     } catch {
       setError("Document access could not be changed. Please try again.");
@@ -74,10 +78,16 @@ export function MedicalRecordSharingControl({
                 ? "Previously shared; access has been revoked."
                 : "Private by default. Your primary physician cannot access this file unless you share it."}
           </p>
+          {status !== "private" && (
+            <p className="mt-1 text-xs text-dark-600">
+              {status === "shared" ? "Currently shared with: " : "Previously shared with: "}
+              {currentSharedDoctorName || "Doctor profile unavailable"}
+            </p>
+          )}
           {status === "shared" && primaryDoctorName && (
             <p className="mt-1 text-xs text-dark-600">
               Current primary physician: {primaryDoctorName}
-              {!sharedWithCurrentDoctor && " · Existing access is not transferred when your physician changes."}
+              {!sharedWithCurrentDoctor && " · This existing share remains with the previous physician until you revoke it. It is not automatically transferred."}
             </p>
           )}
           {status === "private" && !primaryDoctorId && (
