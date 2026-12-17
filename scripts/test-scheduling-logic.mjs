@@ -1366,35 +1366,7 @@ assert.throws(
   "a lock request must identify at least one provider or patient resource",
 );
 
-const doctorAvailabilityLocks = buildAppointmentScheduleLocks({
-  doctorId: "doctor-profile-1",
-  patientUserId: null,
-  schedule: "2026-12-17T20:30:00.000Z",
-  durationMinutes: 720,
-  timeZone: "Africa/Nairobi",
-  doctorBufferMinutes: 60,
-}, "unit-test-lock-secret");
-assert.ok(doctorAvailabilityLocks.length >= 2, "a 12-hour provider availability window can reserve clinic dates crossed by its buffer");
-assert.ok(
-  doctorAvailabilityLocks.every(lock => lock.resourceType === "doctor"),
-  "provider availability changes reserve doctor-day mutexes without requiring a patient account",
-);
-assert.ok(
-  doctorAvailabilityLocks.some(lock => lock.clinicDate === "2026-12-18"),
-  "provider-only locks include the next clinic-local date when a window and its buffer cross midnight",
-);
-assert.throws(
-  () => buildAppointmentScheduleLocks({
-    doctorId: null,
-    patientUserId: null,
-    schedule: "2026-12-17T10:00:00.000Z",
-    durationMinutes: 30,
-    timeZone: "Africa/Nairobi",
-    doctorBufferMinutes: 0,
-  }, "unit-test-lock-secret"),
-  /Invalid appointment schedule-lock input/,
-  "a lock request must identify at least one provider or patient resource",
-);
+
 
 function createScheduleLockDbDouble() {
   const rows = new Map();
