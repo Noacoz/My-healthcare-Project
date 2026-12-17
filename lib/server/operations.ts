@@ -90,7 +90,7 @@ export async function createCarePulseNotification(input: NotificationInput): Pro
   }
 }
 
-export async function createCarePulseAuditEvent(input: AuditInput) {
+export async function createCarePulseAuditEvent(input: AuditInput): Promise<boolean> {
   if (
     !DATABASE_ID ||
     !AUDIT_LOG_COLLECTION_ID ||
@@ -100,7 +100,7 @@ export async function createCarePulseAuditEvent(input: AuditInput) {
     input.resourceType.length > 50 ||
     (input.summary?.length || 0) > 1000
   ) {
-    return;
+    return false;
   }
 
   try {
@@ -118,6 +118,7 @@ export async function createCarePulseAuditEvent(input: AuditInput) {
         ...(input.summary ? { summary: input.summary } : {}),
       },
     });
+    return true;
   } catch (error: unknown) {
     const appwriteError = error as { code?: number; type?: string };
     console.error("CarePulse audit event write failed:", {
@@ -126,5 +127,6 @@ export async function createCarePulseAuditEvent(input: AuditInput) {
       action: input.action,
       resourceType: input.resourceType,
     });
+    return false;
   }
 }
