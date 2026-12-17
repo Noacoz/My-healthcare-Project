@@ -44,6 +44,8 @@ export default async function AdminLaboratoryPage() {
       <AdminLabOrderManager
         ready={inbox.ready}
         orders={inbox.orders}
+        total={inbox.ready ? inbox.total : 0}
+        truncated={inbox.ready ? inbox.truncated : false}
         reason={inbox.reason}
       />
     </main>
