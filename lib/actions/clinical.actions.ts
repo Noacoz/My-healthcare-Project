@@ -2496,6 +2496,7 @@ function verifyFileSignature(bytes: Uint8Array, mimeType: string) {
 
 export async function uploadMedicalRecord(formData: FormData) {
   let uploadedFileId: string | undefined;
+  let recordCreationAttempted = false;
 
   try {
     requireClinicalConfig();
@@ -2674,6 +2675,10 @@ export async function uploadMedicalRecord(formData: FormData) {
       file: InputFile.fromBuffer(bytes, fileName),
     });
 
+    // Once row creation is attempted, a transport failure can leave its outcome
+    // uncertain. Retain the private storage object rather than risk deleting a
+    // file that an Appwrite row may already reference.
+    recordCreationAttempted = true;
     const row = await tablesDB.createRow({
       databaseId: DATABASE_ID!,
       tableId: MEDICAL_RECORD_COLLECTION_ID!,
@@ -2701,7 +2706,7 @@ export async function uploadMedicalRecord(formData: FormData) {
       },
     });
 
-    await Promise.all([
+    const sideEffects = await Promise.allSettled([
       ...(uploadedByRole === "doctor"
         ? [createCarePulseNotification({
             recipientUserId: patientUserId,
@@ -2736,16 +2741,29 @@ export async function uploadMedicalRecord(formData: FormData) {
           : "Patient uploaded a medical document.",
       }),
     ]);
+    const sideEffectWarning = sideEffects.some((result) => result.status === "rejected");
+    if (sideEffectWarning) {
+      console.error("Medical record saved but one or more follow-up events failed:", {
+        recordId: String(row.$id),
+        failedEffects: sideEffects.filter((result) => result.status === "rejected").length,
+      });
+    }
 
     revalidatePath("/doctor");
     revalidatePath("/patients/" + patientUserId + "/dashboard");
 
     return {
       success: true as const,
+      message: sideEffectWarning
+        ? "Medical document saved, but an audit or notification event needs administrator review."
+        : "Medical document uploaded successfully.",
+      warning: sideEffectWarning
+        ? "The document is saved and remains available, but a follow-up event could not be recorded."
+        : undefined,
       record: parseStringify(row),
     };
   } catch (error: unknown) {
-    if (uploadedFileId && BUCKET_ID) {
+    if (uploadedFileId && BUCKET_ID && !recordCreationAttempted) {
       await storage.deleteFile({
         bucketId: BUCKET_ID,
         fileId: uploadedFileId,
@@ -2886,7 +2904,7 @@ export async function updateMedicalRecordSharing(
       data: updateData,
     });
 
-    await Promise.all([
+    const sideEffects = await Promise.allSettled([
       createCarePulseAuditEvent({
         actorUserId: account.$id,
         actorRole: "patient",
@@ -2912,6 +2930,15 @@ export async function updateMedicalRecordSharing(
           })]
         : []),
     ]);
+
+    const sideEffectWarning = sideEffects.some((result) => result.status === "rejected");
+    if (sideEffectWarning) {
+      console.error("Medical record sharing changed but one or more follow-up events failed:", {
+        recordId,
+        sharingStatus: shareWithPrimaryDoctor ? "shared" : "revoked",
+        failedEffects: sideEffects.filter((result) => result.status === "rejected").length,
+      });
+    }
 
     revalidatePath("/patients/" + account.$id + "/dashboard");
     revalidatePath("/doctor");
@@ -2939,9 +2966,16 @@ export async function updateMedicalRecordSharing(
       sharingStatus: String(updated.sharingStatus || (shareWithPrimaryDoctor ? "shared" : "revoked")),
       sharedWithDoctorId: resolvedSharedDoctorId || undefined,
       sharedWithDoctorName,
-      message: shareWithPrimaryDoctor
-        ? "Document shared with your selected primary physician."
-        : "Document sharing has been revoked.",
+      message: sideEffectWarning
+        ? shareWithPrimaryDoctor
+          ? "Document shared, but its notification or audit event needs administrator review."
+          : "Document sharing revoked, but its audit event needs administrator review."
+        : shareWithPrimaryDoctor
+          ? "Document shared with your selected primary physician."
+          : "Document sharing has been revoked.",
+      warning: sideEffectWarning
+        ? "The access change was saved, but a follow-up event could not be recorded."
+        : undefined,
     };
   } catch (error: unknown) {
     const code = getErrorCode(error);
