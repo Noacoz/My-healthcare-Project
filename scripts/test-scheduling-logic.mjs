@@ -937,7 +937,7 @@ for (const [name, migration] of [
   );
   assert.ok(
     !migration.includes("xdefault") &&
-      /updateEnumColumn\\(\\{[\\s\\S]*?required:[\\s\\S]*?default:/.test(migration),
+      /updateEnumColumn\(\{[\s\S]*?required:[\s\S]*?default:/.test(migration),
     name + " migration must send the correct required/default enum update parameters",
   );
 }
