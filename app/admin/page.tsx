@@ -25,7 +25,7 @@ const AdminPage = async () => {
     cancelledCount: 0, completedCount: 0, noShowCount: 0, countsAreRecentSample: false,
   };
 
-  const emptyAnalytics = { ready: false as const, rows: [], total: 0, truncated: false };
+  const emptyAnalytics = { ready: false as const, rows: [], total: 0, truncated: false, reason: "Analytics access is not included in this role." };
   const [appointments, doctorDirectory, notifications, serviceCatalog, schedulingRules, appointmentAnalytics, patientAnalytics] = await Promise.all([
     permissions.has("appointments:read") ? getRecentAppointmentList() : Promise.resolve(emptyAppointments),
     permissions.has("doctors:read") ? getActiveDoctorDirectory() : Promise.resolve({ ready: true, registryAvailable: true, usingLegacyDirectory: false, doctors: [], reason: undefined }),
