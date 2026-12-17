@@ -478,7 +478,7 @@
             "databaseId": "carepulse",
             "name": "OTP attempts",
             "enabled": true,
-            "rowSecurity": false,
+            "rowSecurity": true,
             "columns": [
                 {
                     "key": "failures",
