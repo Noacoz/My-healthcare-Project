@@ -11,6 +11,7 @@ import {
   tablesDB,
 } from "@/lib/appwrite.config";
 import { requireDoctor, requirePatient } from "@/lib/auth";
+import { updateRowIfSnapshotCurrent } from "@/lib/transactional-row";
 import { assertDoctorAvailability, assertPatientAvailability } from "@/lib/doctor-availability";
 import {
   createCarePulseAuditEvent,
@@ -108,9 +109,10 @@ export async function acceptDoctorAppointment(appointmentId: string) {
 
   await assertDoctorAvailability(String(doctor.$id), proposed, Number(existing.durationMinutes) || 30, appointmentId);
   await assertPatientAvailability(String(existing.userId), proposed, Number(existing.durationMinutes) || 30, appointmentId);
-  const updated = await tablesDB.updateRow({
+  const updated = await updateRowIfSnapshotCurrent(tablesDB, {
     ...config(),
     rowId: appointmentId,
+    expectedUpdatedAt: String(existing.$updatedAt || ""),
     data: {
       schedule: proposed.toISOString(),
       status: "scheduled",
@@ -171,9 +173,10 @@ export async function proposeDoctorAppointmentTime(input: unknown) {
     values.data.appointmentId
   );
 
-  const updated = await tablesDB.updateRow({
+  const updated = await updateRowIfSnapshotCurrent(tablesDB, {
     ...config(),
     rowId: values.data.appointmentId,
+    expectedUpdatedAt: String(existing.$updatedAt || ""),
     data: {
       proposedSchedule: values.data.proposedSchedule.toISOString(),
       rescheduleStatus: "doctor_proposed",
@@ -251,7 +254,12 @@ export async function respondToDoctorAppointmentProposal(
     message = "The patient declined your proposed time and may request another date.";
   }
 
-  const updated = await tablesDB.updateRow({ ...config(), rowId: appointmentId, data });
+  const updated = await updateRowIfSnapshotCurrent(tablesDB, {
+    ...config(),
+    rowId: appointmentId,
+    expectedUpdatedAt: String(existing.$updatedAt || ""),
+    data,
+  });
   const doctorUserId = await (async () => {
     if (typeof existing.doctorId !== "string") return "";
     const doctor = await tablesDB.getRow({ databaseId: DATABASE_ID!, tableId: DOCTOR_COLLECTION_ID!, rowId: existing.doctorId });
@@ -294,9 +302,10 @@ export async function declinePatientTimeRequest(appointmentId: string) {
     return { success: false as const, error: "This patient time-change request is no longer available." };
   }
 
-  const updated = await tablesDB.updateRow({
+  const updated = await updateRowIfSnapshotCurrent(tablesDB, {
     ...config(),
     rowId: appointmentId,
+    expectedUpdatedAt: String(existing.$updatedAt || ""),
     data: { proposedSchedule: null, rescheduleStatus: null, rescheduleReason: "" },
   });
   await Promise.all([
@@ -329,9 +338,10 @@ export async function declineDoctorAppointment(appointmentId: string) {
   if (existing.doctorId !== doctor.$id || existing.status !== "pending" || existing.rescheduleStatus) {
     return { success: false as const, error: "Only a new pending appointment request can be declined." };
   }
-  const updated = await tablesDB.updateRow({
+  const updated = await updateRowIfSnapshotCurrent(tablesDB, {
     ...config(),
     rowId: appointmentId,
+    expectedUpdatedAt: String(existing.$updatedAt || ""),
     data: {
       status: "cancelled",
       cancellationReason: "The assigned doctor is unable to accept this appointment request. Please contact the clinic to arrange another time.",

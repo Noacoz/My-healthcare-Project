@@ -11,6 +11,7 @@ import {
   tablesDB,
 } from "@/lib/appwrite.config";
 import { requirePatient } from "@/lib/auth";
+import { updateRowIfSnapshotCurrent } from "@/lib/transactional-row";
 import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import { findActiveDoctor } from "@/lib/doctor-directory";
 import {
@@ -177,9 +178,10 @@ export async function updatePatientAppointment(
         : "Patient cancelled their appointment.";
     }
 
-    const updated = await tablesDB.updateRow({
+    const updated = await updateRowIfSnapshotCurrent(tablesDB, {
       ...config,
       rowId: values.appointmentId,
+      expectedUpdatedAt: String(existing.$updatedAt || ""),
       data,
     });
 
@@ -250,6 +252,10 @@ export async function updatePatientAppointment(
 
     if (error instanceof Error && error.message === "NOT_FOUND") {
       throw new Error("That appointment could not be found.");
+    }
+
+    if (error instanceof Error && error.message === "APPOINTMENT_STATE_CONFLICT") {
+      throw new Error("This appointment was changed by someone else. Refresh your appointments and review the latest status.");
     }
 
     if (

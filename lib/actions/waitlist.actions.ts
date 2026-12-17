@@ -17,6 +17,7 @@ import { assertDoctorAvailability, assertPatientAvailability } from "@/lib/docto
 import { createCarePulseAuditEvent, createCarePulseNotification } from "@/lib/server/operations";
 import { offerWaitlistForCancelledAppointment } from "@/lib/server/waitlist";
 import { parseStringify } from "@/lib/utils";
+import { updateRowIfSnapshotCurrent } from "@/lib/transactional-row";
 
 const WAITLIST_TABLE = "appointment_waitlist";
 const joinSchema = z.object({
@@ -192,13 +193,25 @@ export async function respondToWaitlistOffer(entryId: string, response: "accept"
       return { success: false as const, error: "This waitlist offer is no longer available." };
     }
     if (!entry.offerExpiresAt || new Date(String(entry.offerExpiresAt)).getTime() <= Date.now()) {
-      await tablesDB.updateRow({ databaseId: DATABASE_ID, tableId: WAITLIST_TABLE, rowId: entryId, data: { status: "expired" } });
+      await updateRowIfSnapshotCurrent(tablesDB, {
+        databaseId: DATABASE_ID,
+        tableId: WAITLIST_TABLE,
+        rowId: entryId,
+        expectedUpdatedAt: String(entry.$updatedAt || ""),
+        data: { status: "expired" },
+      });
       await offerWaitlistForCancelledAppointment(String(entry.offeredAppointmentId)).catch(() => undefined);
       return { success: false as const, error: "This offer has expired. The next matching patient will be contacted if the slot remains free." };
     }
 
     if (response === "decline") {
-      await tablesDB.updateRow({ databaseId: DATABASE_ID, tableId: WAITLIST_TABLE, rowId: entryId, data: { status: "declined" } });
+      await updateRowIfSnapshotCurrent(tablesDB, {
+        databaseId: DATABASE_ID,
+        tableId: WAITLIST_TABLE,
+        rowId: entryId,
+        expectedUpdatedAt: String(entry.$updatedAt || ""),
+        data: { status: "declined" },
+      });
       await createCarePulseAuditEvent({ actorUserId: account.$id, actorRole: "patient", action: "waitlist.offer_declined", resourceType: "appointment_waitlist", resourceId: entryId, summary: "Patient declined a cancellation waitlist offer." });
       await offerWaitlistForCancelledAppointment(String(entry.offeredAppointmentId)).catch(() => undefined);
       revalidatePath("/patients/" + account.$id + "/dashboard/appointments");
@@ -211,7 +224,13 @@ export async function respondToWaitlistOffer(entryId: string, response: "accept"
     if (slotAppointment.status !== "cancelled" || slotAppointment.doctorId !== entry.doctorId ||
         !Number.isFinite(offeredSchedule.getTime()) || !Number.isFinite(slotSchedule.getTime()) ||
         offeredSchedule.getTime() !== slotSchedule.getTime()) {
-      await tablesDB.updateRow({ databaseId: DATABASE_ID, tableId: WAITLIST_TABLE, rowId: entryId, data: { status: "expired" } });
+      await updateRowIfSnapshotCurrent(tablesDB, {
+        databaseId: DATABASE_ID,
+        tableId: WAITLIST_TABLE,
+        rowId: entryId,
+        expectedUpdatedAt: String(entry.$updatedAt || ""),
+        data: { status: "expired" },
+      });
       if (slotAppointment.status === "cancelled" && slotAppointment.doctorId === entry.doctorId) {
         await offerWaitlistForCancelledAppointment(String(entry.offeredAppointmentId)).catch(() => undefined);
       }
@@ -220,7 +239,13 @@ export async function respondToWaitlistOffer(entryId: string, response: "accept"
 
     const doctor = await tablesDB.getRow({ databaseId: DATABASE_ID, tableId: DOCTOR_COLLECTION_ID, rowId: String(entry.doctorId) });
     if (doctor.isActive !== true || typeof doctor.userId !== "string") {
-      await tablesDB.updateRow({ databaseId: DATABASE_ID, tableId: WAITLIST_TABLE, rowId: entryId, data: { status: "expired" } });
+      await updateRowIfSnapshotCurrent(tablesDB, {
+        databaseId: DATABASE_ID,
+        tableId: WAITLIST_TABLE,
+        rowId: entryId,
+        expectedUpdatedAt: String(entry.$updatedAt || ""),
+        data: { status: "expired" },
+      });
       return { success: false as const, error: "The assigned doctor is no longer active. Contact the clinic for another appointment." };
     }
 
@@ -270,8 +295,11 @@ export async function respondToWaitlistOffer(entryId: string, response: "accept"
       }
     }
 
-    await tablesDB.updateRow({
-      databaseId: DATABASE_ID, tableId: WAITLIST_TABLE, rowId: entryId,
+    await updateRowIfSnapshotCurrent(tablesDB, {
+      databaseId: DATABASE_ID,
+      tableId: WAITLIST_TABLE,
+      rowId: entryId,
+      expectedUpdatedAt: String(entry.$updatedAt || ""),
       data: { status: "accepted", acceptedAppointmentId: String(appointment.$id) },
     });
 
@@ -301,8 +329,17 @@ export async function respondToWaitlistOffer(entryId: string, response: "accept"
   } catch (error) {
     const appwriteError = error as { code?: number; type?: string };
     const message = error instanceof Error ? error.message : "";
+    if (message === "APPOINTMENT_STATE_CONFLICT") {
+      return { success: false as const, error: "This waitlist offer changed while you were responding. Refresh the page and review its current status." };
+    }
     if (message === "PATIENT_TIME_CONFLICT") {
-      await tablesDB.updateRow({ databaseId: DATABASE_ID!, tableId: WAITLIST_TABLE, rowId: entryId, data: { status: "declined" } }).catch(() => undefined);
+      await updateRowIfSnapshotCurrent(tablesDB, {
+        databaseId: DATABASE_ID!,
+        tableId: WAITLIST_TABLE,
+        rowId: entryId,
+        expectedUpdatedAt: String(entry.$updatedAt || ""),
+        data: { status: "declined" },
+      }).catch(() => undefined);
       await createCarePulseAuditEvent({ actorUserId: account.$id, actorRole: "patient", action: "waitlist.offer_unusable", resourceType: "appointment_waitlist", resourceId: entryId, summary: "Patient could not accept the offer because of another active appointment." });
       const failedEntry = await tablesDB.getRow({ databaseId: DATABASE_ID!, tableId: WAITLIST_TABLE, rowId: entryId }).catch(() => null);
       if (failedEntry && typeof failedEntry.offeredAppointmentId === "string") {
@@ -315,7 +352,13 @@ export async function respondToWaitlistOffer(entryId: string, response: "accept"
       "DOCTOR_PROFILE_INACTIVE", "DOCTOR_PROFILE_NOT_FOUND", "CLINIC_MINIMUM_NOTICE",
       "CLINIC_MAX_ADVANCE", "CLINIC_SLOT_INTERVAL", "CLINIC_DAILY_LIMIT",
     ].includes(message)) {
-      await tablesDB.updateRow({ databaseId: DATABASE_ID!, tableId: WAITLIST_TABLE, rowId: entryId, data: { status: "expired" } }).catch(() => undefined);
+      await updateRowIfSnapshotCurrent(tablesDB, {
+        databaseId: DATABASE_ID!,
+        tableId: WAITLIST_TABLE,
+        rowId: entryId,
+        expectedUpdatedAt: String(entry.$updatedAt || ""),
+        data: { status: "expired" },
+      }).catch(() => undefined);
       return { success: false as const, error: "That slot no longer satisfies the clinic's scheduling rules. Your waitlist offer has been closed." };
     }
     if (message === "DOCTOR_NOT_AVAILABLE") return { success: false as const, error: "The released slot is no longer inside the doctor's published availability." };
@@ -368,7 +411,13 @@ export async function cancelAppointmentWaitlistEntry(entryId: string) {
     if (entry.userId !== account.$id || !["waiting", "offered"].includes(String(entry.status))) {
       return { success: false as const, error: "This waitlist request can no longer be cancelled." };
     }
-    await tablesDB.updateRow({ databaseId: DATABASE_ID, tableId: WAITLIST_TABLE, rowId: entryId, data: { status: "cancelled" } });
+    await updateRowIfSnapshotCurrent(tablesDB, {
+      databaseId: DATABASE_ID,
+      tableId: WAITLIST_TABLE,
+      rowId: entryId,
+      expectedUpdatedAt: String(entry.$updatedAt || ""),
+      data: { status: "cancelled" },
+    });
     await createCarePulseAuditEvent({
       actorUserId: account.$id,
       actorRole: "patient",
@@ -384,6 +433,9 @@ export async function cancelAppointmentWaitlistEntry(entryId: string) {
     return { success: true as const };
   } catch (error) {
     const appwriteError = error as { code?: number; type?: string };
+    if (error instanceof Error && error.message === "APPOINTMENT_STATE_CONFLICT") {
+      return { success: false as const, error: "This waitlist request changed while you were cancelling it. Refresh and review the latest status." };
+    }
     console.error("Waitlist cancellation failed:", { code: appwriteError?.code, type: appwriteError?.type });
     return { success: false as const, error: "The waitlist request could not be cancelled." };
   }

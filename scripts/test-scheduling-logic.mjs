@@ -25,6 +25,7 @@ const { decideLabOrderProgress, canPatientViewLabResult, canDoctorReviewLabResul
 const { appointmentStatusChartData, appointmentStatusFromRows, appointmentStatusDataByRange, weekdayAppointmentDataByRange, departmentServiceChartData, monthlyRecordChartData } = await loadTypeScriptModule("lib/dashboard-analytics.ts");
 const { CAREPULSE_ROLES, getCarePulseRolePermissions, hasCarePulsePermission } = await loadTypeScriptModule("lib/iam.ts");
 const { matchesAppwriteColumnType } = await loadTypeScriptModule("lib/appwrite-schema.ts");
+const { updateRowIfSnapshotCurrent } = await loadTypeScriptModule("lib/transactional-row.ts");
 
 assert.equal(
   matchesAppwriteColumnType({ type: "string", format: "enum" }, "enum"),
@@ -901,6 +902,27 @@ assert.equal(
 console.log("PASS: laboratory cancellation, terminal-state and review-metadata edge cases.");
 
 
+const appointmentMutationSources = await Promise.all([
+  readFile(new URL("../lib/actions/patient-appointment.actions.ts", import.meta.url), "utf8"),
+  readFile(new URL("../lib/actions/doctor-appointment.actions.ts", import.meta.url), "utf8"),
+  readFile(new URL("../lib/actions/appointment.actions.ts", import.meta.url), "utf8"),
+  readFile(new URL("../lib/actions/waitlist.actions.ts", import.meta.url), "utf8"),
+]);
+for (const [index, source] of appointmentMutationSources.entries()) {
+  assert.ok(
+    source.includes("updateRowIfSnapshotCurrent"),
+    "patient, doctor, admin and waitlist state transitions use snapshot-checked transactions (" + index + ")",
+  );
+}
+assert.ok(
+  appointmentMutationSources[1].includes('expectedUpdatedAt: String(existing.$updatedAt || "")'),
+  "doctor appointment transitions compare the original appointment version",
+);
+assert.ok(
+  appointmentMutationSources[2].includes('expectedUpdatedAt: String(existing.$updatedAt || "")'),
+  "administrator appointment transitions compare the original appointment version",
+);
+
 const operationsMigration = await readFile(
   new URL("../scripts/provision-operations-suite.mjs", import.meta.url),
   "utf8",
@@ -1062,5 +1084,113 @@ assert.equal(new Set(departmentSlugs).size, departmentSlugs.length, "department 
 assert.ok(operationsMigration.includes("await seedHealthDepartments();"), "operations migration must seed departments idempotently");
 assert.ok(operationsMigration.includes('"DEPARTMENT_COLLECTION_ID"'), "department migration must require the configured department table");
 
+
+function createTransactionalRowDouble(initialRow, options = {}) {
+  let nextTransaction = 0;
+  const row = { ...initialRow };
+  const transactions = new Map();
+  const calls = [];
+
+  const api = {
+    async createTransaction({ ttl }) {
+      const $id = "tx-" + (++nextTransaction);
+      transactions.set($id, { ttl, snapshot: null, staged: null, rolledBack: false, committed: false });
+      calls.push(["createTransaction", $id]);
+      return { $id };
+    },
+    async getRow({ transactionId }) {
+      const transaction = transactions.get(transactionId);
+      if (!transaction) return { ...row };
+      if (!transaction.snapshot) transaction.snapshot = { ...row };
+      return { ...transaction.snapshot, ...(transaction.staged || {}) };
+    },
+    async updateRow({ rowId, data, transactionId }) {
+      const transaction = transactions.get(transactionId);
+      if (!transaction?.snapshot) throw new Error("TRANSACTION_READ_REQUIRED");
+      transaction.staged = { ...data };
+      calls.push(["updateRow", rowId, transactionId]);
+      if (options.mutateBeforeCommit) {
+        row.status = "cancelled";
+        row.$updatedAt = "external-commit";
+      }
+      return { ...transaction.snapshot, ...transaction.staged };
+    },
+    async updateTransaction({ transactionId, commit, rollback }) {
+      const transaction = transactions.get(transactionId);
+      if (!transaction) throw new Error("TRANSACTION_NOT_FOUND");
+      if (rollback) {
+        transaction.rolledBack = true;
+        calls.push(["rollback", transactionId]);
+        return;
+      }
+      if (commit) {
+        if (row.$updatedAt !== transaction.snapshot?.$updatedAt) {
+          const error = new Error("Concurrent update");
+          error.code = 409;
+          throw error;
+        }
+        Object.assign(row, transaction.staged || {}, { $updatedAt: "committed-" + transactionId });
+        transaction.committed = true;
+        calls.push(["commit", transactionId]);
+      }
+    },
+  };
+
+  return { api, row, transactions, calls };
+}
+
+const snapshotDouble = createTransactionalRowDouble({
+  $id: "appointment-1",
+  $updatedAt: "version-1",
+  status: "pending",
+});
+const committedRow = await updateRowIfSnapshotCurrent(snapshotDouble.api, {
+  databaseId: "carepulse",
+  tableId: "appointments",
+  rowId: "appointment-1",
+  expectedUpdatedAt: "version-1",
+  data: { status: "scheduled" },
+});
+assert.equal(committedRow.status, "scheduled");
+assert.equal(snapshotDouble.row.status, "scheduled");
+assert.equal([...snapshotDouble.transactions.values()][0].committed, true);
+assert.equal(snapshotDouble.calls.some(([name]) => name === "rollback"), false);
+
+const staleSnapshotDouble = createTransactionalRowDouble({
+  $id: "appointment-2",
+  $updatedAt: "version-2",
+  status: "cancelled",
+});
+await assert.rejects(
+  () => updateRowIfSnapshotCurrent(staleSnapshotDouble.api, {
+    databaseId: "carepulse",
+    tableId: "appointments",
+    rowId: "appointment-2",
+    expectedUpdatedAt: "version-1",
+    data: { status: "scheduled" },
+  }),
+  /APPOINTMENT_STATE_CONFLICT/,
+);
+assert.equal(staleSnapshotDouble.row.status, "cancelled");
+assert.equal([...staleSnapshotDouble.transactions.values()][0].rolledBack, true);
+
+const commitConflictDouble = createTransactionalRowDouble({
+  $id: "appointment-3",
+  $updatedAt: "version-3",
+  status: "pending",
+}, { mutateBeforeCommit: true });
+await assert.rejects(
+  () => updateRowIfSnapshotCurrent(commitConflictDouble.api, {
+    databaseId: "carepulse",
+    tableId: "appointments",
+    rowId: "appointment-3",
+    expectedUpdatedAt: "version-3",
+    data: { status: "scheduled" },
+  }),
+  /APPOINTMENT_STATE_CONFLICT/,
+);
+assert.equal(commitConflictDouble.row.status, "cancelled");
+assert.equal([...commitConflictDouble.transactions.values()][0].rolledBack, true);
+console.log("PASS: appointment snapshot updates commit once and fail closed on stale or concurrent state changes.");
 
 console.log("PASS: scheduling, timezone, UTF-8 cron-auth, reminder-claim and medical-record access assertions.");

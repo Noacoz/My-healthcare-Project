@@ -5,6 +5,7 @@ import { ID, Query } from "node-appwrite";
 import { z } from "zod";
 
 import { requireAdminPermission, requirePatient } from "@/lib/auth";
+import { updateRowIfSnapshotCurrent } from "@/lib/transactional-row";
 import { assertDoctorAvailability, assertPatientAvailability } from "@/lib/doctor-availability";
 import { findActiveDoctor } from "@/lib/doctor-directory";
 import {
@@ -252,6 +253,10 @@ export const createAppointment = async (input: CreateAppointmentParams) => {
       type: appwriteError?.type,
       reason: error instanceof Error ? error.message : "UNKNOWN",
     });
+
+    if (error instanceof Error && error.message === "APPOINTMENT_STATE_CONFLICT") {
+      throw new Error("This appointment was changed by another user. Refresh the page and review its current status.");
+    }
 
     if (error instanceof Error && error.message === "DOCTOR_NOT_AVAILABLE") {
       throw new Error("The selected time is outside the doctor's published availability.");
@@ -518,9 +523,10 @@ export const updateAppointment = async (input: UpdateAppointmentParams) => {
       throw new Error("INVALID_UPDATE_TYPE");
     }
 
-    const updated = await tablesDB.updateRow({
+    const updated = await updateRowIfSnapshotCurrent(tablesDB, {
       ...config,
       rowId: input.appointmentId,
+      expectedUpdatedAt: String(existing.$updatedAt || ""),
       data,
     });
 
@@ -664,9 +670,10 @@ export async function setAdminAppointmentOutcome(
       };
     }
 
-    const updated = await tablesDB.updateRow({
+    const updated = await updateRowIfSnapshotCurrent(tablesDB, {
       ...config,
       rowId: appointmentId,
+      expectedUpdatedAt: String(existing.$updatedAt || ""),
       data: { status: outcome },
     });
 
@@ -730,6 +737,13 @@ export async function setAdminAppointmentOutcome(
       return {
         success: false as const,
         error: "Administrator access is required.",
+      };
+    }
+
+    if (error instanceof Error && error.message === "APPOINTMENT_STATE_CONFLICT") {
+      return {
+        success: false as const,
+        error: "This appointment was updated by another user. Refresh and review the latest status.",
       };
     }
 

@@ -19,6 +19,7 @@ function explainActionError(error: unknown) {
     DOCTOR_PROFILE_NOT_FOUND: "Your verified doctor profile could not be found. Ask an administrator to review the doctor registry.",
     DOCTOR_NOT_AVAILABLE: "That time is outside your published availability. Choose a time inside an available window.",
     DOCTOR_TIME_CONFLICT: "That time overlaps another active appointment. Choose a different time.",
+    APPOINTMENT_STATE_CONFLICT: "Someone changed this appointment while you were viewing it. Refresh the page and review the latest status.",
     PATIENT_TIME_CONFLICT: "The patient already has another appointment during that time. Choose a different time.",
     CLINIC_MINIMUM_NOTICE: "That time is too soon under the clinic booking notice policy.",
     CLINIC_MAX_ADVANCE: "That date is outside the clinic booking window.",
