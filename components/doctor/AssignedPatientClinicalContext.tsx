@@ -270,7 +270,7 @@ export function AssignedPatientClinicalContext({
                 <section className="space-y-3">
                   <div>
                     <h4 className="text-sm font-semibold">Recent consultations</h4>
-                    <p className="mt-1 text-xs text-dark-600">Latest signed notes in this patient's record.</p>
+                    <p className="mt-1 text-xs text-dark-600">Latest signed notes in this patient&apos;s record.</p>
                   </div>
                   {patient.consultations.length === 0 ? (
                     <p className="rounded-lg border border-dashed border-dark-500 p-3 text-sm text-dark-700">
