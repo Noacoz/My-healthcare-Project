@@ -79,11 +79,11 @@ export default async function AdminReportsPage() {
           </article>
           <article className="rounded-2xl border border-dark-400 bg-dark-200 p-5">
             <p className="text-sm text-dark-700">{appointments.countsAreRecentSample ? "Completed (latest 100)" : "Completed appointments"}</p>
-            <p className="mt-3 text-3xl font-bold tabular-nums">{appointments.completedCount}</p>
+            <p className="mt-3 text-3xl font-bold tabular-nums">{permissions.has("appointments:read") ? appointments.completedCount : "Restricted"}</p>
           </article>
           <article className="rounded-2xl border border-dark-400 bg-dark-200 p-5">
             <p className="text-sm text-dark-700">{appointments.countsAreRecentSample ? "No-show (latest 100)" : "No-show appointments"}</p>
-            <p className="mt-3 text-3xl font-bold tabular-nums">{appointments.noShowCount}</p>
+            <p className="mt-3 text-3xl font-bold tabular-nums">{permissions.has("appointments:read") ? appointments.noShowCount : "Restricted"}</p>
           </article>
           <article className="rounded-2xl border border-dark-400 bg-dark-200 p-5">
             <p className="text-sm text-dark-700">Active departments</p>
@@ -95,12 +95,12 @@ export default async function AdminReportsPage() {
           </article>
           <article className="rounded-2xl border border-dark-400 bg-dark-200 p-5">
             <p className="text-sm text-dark-700">Sample size</p>
-            <p className="mt-3 text-3xl font-bold tabular-nums">{rows.length}</p>
+            <p className="mt-3 text-3xl font-bold tabular-nums">{permissions.has("appointments:read") ? rows.length : "Restricted"}</p>
             <p className="mt-2 text-xs text-dark-600">Latest appointments returned where your role permits access</p>
           </article>
         </section>
 
-        <DashboardAnalytics
+        {permissions.has("appointments:read") && <DashboardAnalytics
           title="Clinic activity"
           description="A visual summary of appointment outcomes and recent appointment volume."
           statusData={statusChart}
@@ -108,7 +108,7 @@ export default async function AdminReportsPage() {
           trendTitle="Appointments by month"
           trendData={appointmentTrend}
           trendNote={appointmentAnalytics.truncated ? "Appointment trend is limited to the first 5,000 matching records in the 24-month window." : "Appointment trend uses all matching records in the 24-month window."}
-          secondaryTrendTitle="Patient registrations by month"
+          secondaryTrendTitle={permissions.has("patients:read") ? "Patient registrations by month" : undefined}
           secondaryTrendData={patientTrend}
           secondaryTrendNote={patientAnalytics.truncated ? "Patient registration history is limited to the first 5,000 matching records in the 24-month window." : "Patient registration history uses all matching records in the 24-month window."}
           tertiaryTrendTitle={catalog ? "Active services by department" : undefined}
