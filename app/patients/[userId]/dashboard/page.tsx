@@ -88,6 +88,8 @@ export default async function PatientDashboard({
     instructions?: string;
     status: string;
     prescribedAt: string;
+    statusChangedAt?: string;
+    statusChangeReason?: string;
   }>;
 
   const appointments = data.appointments as unknown as Array<{
@@ -561,6 +563,15 @@ export default async function PatientDashboard({
                     <p className="mt-3 text-xs text-dark-600">
                       Issued {new Date(prescription.prescribedAt).toLocaleDateString()}
                     </p>
+                    {prescription.statusChangeReason && (
+                      <p className="mt-2 rounded-lg border border-dark-500 bg-dark-400 p-3 text-xs leading-5 text-dark-700">
+                        Status updated
+                        {prescription.statusChangedAt
+                          ? " " + new Date(prescription.statusChangedAt).toLocaleDateString()
+                          : ""}
+                        : {prescription.statusChangeReason}
+                      </p>
+                    )}
                   </article>
                 ))}
               </div>
