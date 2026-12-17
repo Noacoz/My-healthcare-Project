@@ -1018,9 +1018,11 @@ assert.deepEqual(departmentSeries.map((item) => [item.label, item.value]), [["Ca
 assert.equal(new Set(CAREPULSE_ROLES.map((role) => role.id)).size, CAREPULSE_ROLES.length);
 assert.ok(CAREPULSE_ROLES.length >= 12, "CarePulse must define operational, clinical and specialist roles");
 assert.equal(hasCarePulsePermission(["receptionist"], "appointments:manage"), true);
+assert.equal(hasCarePulsePermission(["receptionist"], "doctors:read"), true);
 assert.equal(hasCarePulsePermission(["receptionist"], "clinical:read"), false);
 assert.equal(hasCarePulsePermission(["nurse"], "clinical:manage"), false);
 assert.equal(hasCarePulsePermission(["lab_technician"], "lab:manage"), true);
+assert.equal(hasCarePulsePermission(["lab_technician"], "doctors:read"), true);
 assert.equal(hasCarePulsePermission(["billing_officer"], "dashboard:admin:read"), false);
 assert.equal(hasCarePulsePermission(["auditor"], "audit:read"), true);
 assert.equal(hasCarePulsePermission(["auditor"], "appointments:manage"), false);
