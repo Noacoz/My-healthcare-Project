@@ -141,6 +141,54 @@ async function requireMedicalRecordSharingSchema() {
   }
 }
 
+async function requireVitalSignsSchema() {
+  const requiredColumns = [
+    ["patientId", "varchar"],
+    ["doctorId", "varchar"],
+    ["recordedByUserId", "varchar"],
+    ["appointmentId", "varchar"],
+    ["recordedAt", "datetime"],
+    ["systolicMmHg", "integer"],
+    ["diastolicMmHg", "integer"],
+    ["heartRateBpm", "integer"],
+    ["respiratoryRatePerMinute", "integer"],
+    ["oxygenSaturationPercent", "integer"],
+    ["temperatureTenthsC", "integer"],
+    ["weightGrams", "integer"],
+    ["heightMillimetres", "integer"],
+    ["notes", "text"],
+  ] as const;
+
+  try {
+    const table = await tablesDB.getTable({
+      databaseId: DATABASE_ID!,
+      tableId: VITALS_TABLE,
+    });
+    const permissions = table.$permissions || table.permissions || [];
+
+    if (table.rowSecurity !== true ||
+        (Array.isArray(permissions) && permissions.length > 0)) {
+      throw new Error("VITALS_SCHEMA_NOT_READY");
+    }
+
+    const columns = await Promise.all(requiredColumns.map(([key]) =>
+      tablesDB.getColumn({
+        databaseId: DATABASE_ID!,
+        tableId: VITALS_TABLE,
+        key,
+      })
+    ));
+
+    if (columns.some((column, index) =>
+      column.type !== requiredColumns[index][1] || column.status !== "available"
+    )) {
+      throw new Error("VITALS_SCHEMA_NOT_READY");
+    }
+  } catch {
+    throw new Error("VITALS_SCHEMA_NOT_READY");
+  }
+}
+
 async function getPatientProfile(userId: string) {
   const result = await tablesDB.listRows({
     databaseId: DATABASE_ID!,
@@ -729,51 +777,7 @@ export async function recordPatientVitalSigns(input: unknown) {
     const values = parsed.data;
     const context = await getAppointmentContextForDoctor(values.appointmentId);
 
-    try {
-      const table = await tablesDB.getTable({
-        databaseId: DATABASE_ID!,
-        tableId: VITALS_TABLE,
-      });
-      const permissions = table.$permissions || table.permissions || [];
-
-      if (table.rowSecurity !== true ||
-          (Array.isArray(permissions) && permissions.length > 0)) {
-        throw new Error("VITALS_SCHEMA_NOT_READY");
-      }
-
-      const requiredColumns = [
-        ["patientId", "varchar"],
-        ["doctorId", "varchar"],
-        ["recordedByUserId", "varchar"],
-        ["appointmentId", "varchar"],
-        ["recordedAt", "datetime"],
-        ["systolicMmHg", "integer"],
-        ["diastolicMmHg", "integer"],
-        ["heartRateBpm", "integer"],
-        ["respiratoryRatePerMinute", "integer"],
-        ["oxygenSaturationPercent", "integer"],
-        ["temperatureTenthsC", "integer"],
-        ["weightGrams", "integer"],
-        ["heightMillimetres", "integer"],
-        ["notes", "text"],
-      ] as const;
-
-      const columns = await Promise.all(requiredColumns.map(([key]) =>
-        tablesDB.getColumn({
-          databaseId: DATABASE_ID!,
-          tableId: VITALS_TABLE,
-          key,
-        })
-      ));
-
-      if (columns.some((column, index) =>
-        column.type !== requiredColumns[index][1] || column.status !== "available"
-      )) {
-        throw new Error("VITALS_SCHEMA_NOT_READY");
-      }
-    } catch {
-      throw new Error("VITALS_SCHEMA_NOT_READY");
-    }
+    await requireVitalSignsSchema();
 
     const { appointmentId, ...measurements } = values;
     const data = Object.fromEntries(
