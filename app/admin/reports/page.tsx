@@ -1,8 +1,8 @@
 
 import { DashboardAnalytics } from "@/components/dashboard/DashboardAnalytics";
 import { PasskeyModal } from "@/components/PasskeyModal";
-import { getAdminAppointmentAnalytics, getAdminPatientRegistrationAnalytics } from "@/lib/actions/analytics.actions";
 import { getAdminPatientDirectory } from "@/lib/actions/admin.actions";
+import { getAdminAppointmentAnalytics, getAdminPatientRegistrationAnalytics } from "@/lib/actions/analytics.actions";
 import { getRecentAppointmentList } from "@/lib/actions/appointment.actions";
 import { getAdminAuditTrail } from "@/lib/actions/audit.actions";
 import { getAdminServiceCatalog } from "@/lib/actions/catalog.actions";
