@@ -96,7 +96,7 @@ export default async function AdminIamPage() {
       <section role="note" className="rounded-2xl border border-amber-900/70 bg-amber-950/20 p-5">
         <h2 className="font-semibold text-amber-200">Identity-provider activation is a final live-check item</h2>
         <p className="mt-2 text-sm leading-6 text-amber-100/80">
-          These least-privilege role templates are now defined in the application. Assigning labels to real Appwrite accounts, enabling staff sign-in and verifying every permission against live user accounts require a separate identity-provider rollout and API-key scope check. No existing user labels or accounts have been changed by this implementation.
+          Role assignment and revocation are implemented through the audited Appwrite user-label workflow and are available to accounts with iam:manage. Before using this in production, verify the runtime API key has users.read and users.write scopes, then test assignment, sign-in, permission denial and revocation with synthetic staff accounts. No user labels have been changed during this code implementation.
         </p>
       </section>
     </main>
