@@ -1153,6 +1153,8 @@ export async function getPatientClinicalData() {
         records: [],
         prescriptions: [],
         consultations: [],
+        vitals: [],
+        vitalsReady: false,
         sharingReady: false,
       };
     }
