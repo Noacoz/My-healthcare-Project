@@ -431,6 +431,8 @@ export async function getAssignedPatientClinicalContext(appointmentId: string) {
         consultations: [],
         activePrescriptions: [],
         sharedDocuments: [],
+        vitalReadings: [],
+        vitalsReady: false,
       };
     }
 
@@ -475,6 +477,40 @@ export async function getAssignedPatientClinicalContext(appointmentId: string) {
         activePrescriptions: [],
         sharedDocuments: [],
       };
+    }
+
+    let vitalReadings: Array<Record<string, unknown>> = [];
+    let vitalsReady = false;
+
+    try {
+      await requireVitalSignsSchema();
+      const vitalResult = await tablesDB.listRows({
+        databaseId: DATABASE_ID!,
+        tableId: VITALS_TABLE,
+        queries: [
+          Query.equal("patientId", [String(patient.$id)]),
+          Query.equal("appointmentId", [String(appointment.$id)]),
+          Query.orderDesc("recordedAt"),
+          Query.limit(10),
+        ],
+      });
+      vitalReadings = vitalResult.rows.map((row) => ({
+        $id: String(row.$id),
+        recordedAt: String(row.recordedAt || ""),
+        systolicMmHg: row.systolicMmHg,
+        diastolicMmHg: row.diastolicMmHg,
+        heartRateBpm: row.heartRateBpm,
+        respiratoryRatePerMinute: row.respiratoryRatePerMinute,
+        oxygenSaturationPercent: row.oxygenSaturationPercent,
+        temperatureTenthsC: row.temperatureTenthsC,
+        weightGrams: row.weightGrams,
+        heightMillimetres: row.heightMillimetres,
+        notes: String(row.notes || ""),
+      }));
+      vitalsReady = true;
+    } catch {
+      // Vital signs are an optional, separately provisioned clinical workflow.
+      vitalsReady = false;
     }
 
     const [consultationResult, prescriptionResult, medicalRecordResult] = await Promise.all([
@@ -598,6 +634,8 @@ export async function getAssignedPatientClinicalContext(appointmentId: string) {
       consultations,
       activePrescriptions,
       sharedDocuments,
+      vitalReadings,
+      vitalsReady,
     });
   } catch (error: unknown) {
     const code = getErrorCode(error);
@@ -636,6 +674,8 @@ export async function getAssignedPatientClinicalContext(appointmentId: string) {
       consultations: [],
       activePrescriptions: [],
         sharedDocuments: [],
+      vitalReadings: [],
+      vitalsReady: false,
     };
   }
 }
