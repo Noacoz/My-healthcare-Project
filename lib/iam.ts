@@ -56,7 +56,7 @@ export const CAREPULSE_ROLES: CarePulseRoleDefinition[] = [
     id: "receptionist", label: "Receptionist",
     description: "Handles patient contact details, appointment intake and front-desk coordination without clinical-record access.",
     category: "operations",
-    permissions: ["dashboard:admin:read", "patients:read", "appointments:read", "appointments:manage", "departments:read"],
+    permissions: ["dashboard:admin:read", "patients:read", "doctors:read", "appointments:read", "appointments:manage", "departments:read"],
     assignable: true,
   },
   {
@@ -77,7 +77,7 @@ export const CAREPULSE_ROLES: CarePulseRoleDefinition[] = [
     id: "lab_technician", label: "Laboratory technician",
     description: "Receives laboratory orders and records test processing and results; cannot sign a doctor's review.",
     category: "clinical",
-    permissions: ["dashboard:admin:read", "patients:read", "appointments:read", "lab:read", "lab:manage"],
+    permissions: ["dashboard:admin:read", "patients:read", "doctors:read", "appointments:read", "lab:read", "lab:manage"],
     assignable: true,
   },
   {
