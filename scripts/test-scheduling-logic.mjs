@@ -26,6 +26,7 @@ const { appointmentStatusChartData, appointmentStatusFromRows, appointmentStatus
 const { CAREPULSE_ROLES, getCarePulseRolePermissions, hasCarePulsePermission } = await loadTypeScriptModule("lib/iam.ts");
 const { matchesAppwriteColumnType } = await loadTypeScriptModule("lib/appwrite-schema.ts");
 const { getClinicDatesCovered, deriveScheduleLockRowId, buildAppointmentScheduleLocks, buildWaitlistMembershipLock } = await loadTypeScriptModule("lib/appointment-schedule-lock-logic.ts");
+const { hasActiveWaitlistOfferOverlap } = await loadTypeScriptModule("lib/waitlist-scheduling-logic.ts");
 const { reserveAppointmentScheduleLocks } = await loadTypeScriptModule("lib/appointment-schedule-lock-transaction.ts");
 const { updateRowIfSnapshotCurrent } = await loadTypeScriptModule("lib/transactional-row.ts");
 
@@ -936,6 +937,14 @@ assert.ok(
   scheduleLockSources[3].includes("CAREPULSE_SCHEDULE_LOCK_SECRET: APPOINTMENT_SCHEDULE_LOCK_SECRET"),
   "the dedicated stable lock secret must be wired from server environment",
 );
+const waitlistAvailabilityLogicSource = await readFile(
+  new URL("../lib/waitlist-scheduling-logic.ts", import.meta.url),
+  "utf8",
+);
+assert.ok(
+  waitlistAvailabilityLogicSource.includes("hasActiveWaitlistOfferOverlap"),
+  "waitlist offer interval occupancy remains isolated in a pure tested helper",
+);
 const availabilityMutationSource = await readFile(
   new URL("../lib/actions/availability.actions.ts", import.meta.url),
   "utf8",
@@ -963,6 +972,13 @@ for (const [index, source] of availabilityMutationBlocks.entries()) {
     !source.includes("patientUserId:"),
     "provider availability changes must use a doctor-only mutex, not a synthetic patient lock (" + index + ")",
   );
+  if (index > 0) {
+    assert.ok(
+      source.includes("hasActiveWaitlistOfferOverlap") &&
+        source.includes('Query.equal("status", ["offered"])'),
+      "availability cancellation and block preserve active waitlist holds (" + index + ")",
+    );
+  }
 }
 const scheduleMutationSources = await Promise.all([
   readFile(new URL("../lib/actions/doctor-appointment.actions.ts", import.meta.url), "utf8"),
@@ -977,6 +993,12 @@ assert.ok(
   scheduleMutationSources[2].includes("currentSlotAppointment.status !== \"cancelled\"") &&
     scheduleMutationSources[2].includes("rowId: String(entry.offeredAppointmentId),\n        transactionId,"),
   "waitlist acceptance must revalidate the released appointment inside the reservation transaction",
+);
+assert.ok(
+  scheduleMutationSources[2].includes("WAITLIST_SOURCE_APPOINTMENT_CHANGED") &&
+    scheduleMutationSources[2].includes("currentAppointment.status !== \"cancelled\"") &&
+    scheduleMutationSources[2].includes("doctorId: waitlistDoctorId"),
+  "waitlist joining must revalidate the cancelled source appointment under doctor-day and membership locks",
 );
 assert.ok(
   scheduleMutationSources[2].includes("durationMinutes,\n        appointmentId,\n        entryId,"),
@@ -1360,6 +1382,79 @@ const unassignedLocks = buildAppointmentScheduleLocks({
 }, "unit-test-lock-secret");
 assert.equal(unassignedLocks.length, 1, "a patient request without a verified doctor still reserves patient availability");
 assert.equal(unassignedLocks[0].resourceType, "patient");
+
+const activeOfferOccupancyNow = Date.parse("2026-12-17T08:00:00.000Z");
+const activeOfferOccupancy = {
+  status: "offered",
+  offeredSchedule: "2026-12-17T10:00:00.000Z",
+  offerExpiresAt: "2026-12-17T12:00:00.000Z",
+  durationMinutes: 30,
+};
+assert.equal(
+  hasActiveWaitlistOfferOverlap(
+    [activeOfferOccupancy],
+    Date.parse("2026-12-17T10:15:00.000Z"),
+    Date.parse("2026-12-17T11:00:00.000Z"),
+    0,
+    activeOfferOccupancyNow,
+  ),
+  true,
+  "an active waitlist offer blocks an overlapping availability edit",
+);
+assert.equal(
+  hasActiveWaitlistOfferOverlap(
+    [activeOfferOccupancy],
+    Date.parse("2026-12-17T10:00:00.000Z"),
+    Date.parse("2026-12-17T11:00:00.000Z"),
+    0,
+    Date.parse("2026-12-17T12:00:00.000Z"),
+  ),
+  false,
+  "a waitlist offer stops holding the interval at expiry",
+);
+assert.equal(
+  hasActiveWaitlistOfferOverlap(
+    [{ ...activeOfferOccupancy, status: "declined" }],
+    Date.parse("2026-12-17T10:00:00.000Z"),
+    Date.parse("2026-12-17T11:00:00.000Z"),
+    0,
+    activeOfferOccupancyNow,
+  ),
+  false,
+  "declined waitlist offers do not hold provider time",
+);
+assert.equal(
+  hasActiveWaitlistOfferOverlap(
+    [activeOfferOccupancy],
+    Date.parse("2026-12-17T10:30:00.000Z"),
+    Date.parse("2026-12-17T11:00:00.000Z"),
+    30,
+    activeOfferOccupancyNow,
+  ),
+  true,
+  "provider buffers extend active-offer occupancy",
+);
+assert.equal(
+  hasActiveWaitlistOfferOverlap(
+    [{ ...activeOfferOccupancy, offerExpiresAt: "not-a-date" }],
+    Date.parse("2026-12-17T14:00:00.000Z"),
+    Date.parse("2026-12-17T15:00:00.000Z"),
+    0,
+    activeOfferOccupancyNow,
+  ),
+  true,
+  "malformed active-offer expiry data fails closed",
+);
+assert.throws(
+  () => hasActiveWaitlistOfferOverlap(
+    [activeOfferOccupancy],
+    Date.parse("2026-12-17T11:00:00.000Z"),
+    Date.parse("2026-12-17T10:00:00.000Z"),
+    0,
+    activeOfferOccupancyNow,
+  ),
+  /Invalid waitlist occupancy interval/,
+);
 
 const doctorAvailabilityLocks = buildAppointmentScheduleLocks({
   doctorId: "doctor-profile-1",

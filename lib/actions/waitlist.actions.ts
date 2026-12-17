@@ -44,6 +44,11 @@ export async function joinAppointmentWaitlist(input: unknown) {
     return { success: false as const, error: "Waitlist storage is not configured." };
   }
 
+  const databaseId = DATABASE_ID;
+  const appointmentTableId = APPOINTMENT_COLLECTION_ID;
+  const patientTableId = PATIENT_COLLECTION_ID;
+  const doctorTableId = DOCTOR_COLLECTION_ID;
+
   const { appointmentId, preferredStartAt, preferredEndAt } = parsed.data;
   if (preferredStartAt.getTime() <= Date.now() ||
       preferredEndAt.getTime() <= preferredStartAt.getTime() ||
@@ -56,8 +61,8 @@ export async function joinAppointmentWaitlist(input: unknown) {
 
   try {
     const appointment = await tablesDB.getRow({
-      databaseId: DATABASE_ID,
-      tableId: APPOINTMENT_COLLECTION_ID,
+      databaseId,
+      tableId: appointmentTableId,
       rowId: appointmentId,
     });
     if (appointment.userId !== account.$id || appointment.status !== "cancelled" || typeof appointment.doctorId !== "string") {
@@ -71,8 +76,8 @@ export async function joinAppointmentWaitlist(input: unknown) {
     }
 
     const doctor = await tablesDB.getRow({
-      databaseId: DATABASE_ID,
-      tableId: DOCTOR_COLLECTION_ID,
+      databaseId,
+      tableId: doctorTableId,
       rowId: waitlistDoctorId,
     });
     if (doctor.isActive !== true) {
@@ -80,8 +85,8 @@ export async function joinAppointmentWaitlist(input: unknown) {
     }
 
     const patientRows = await tablesDB.listRows({
-      databaseId: DATABASE_ID,
-      tableId: PATIENT_COLLECTION_ID,
+      databaseId,
+      tableId: patientTableId,
       queries: [Query.equal("userId", [account.$id]), Query.limit(1)],
     });
     if (!patientRows.rows[0]) {
@@ -99,6 +104,7 @@ export async function joinAppointmentWaitlist(input: unknown) {
     );
 
     const result = await withAppointmentScheduleLocks({
+      doctorId: waitlistDoctorId,
       patientUserId: account.$id,
       schedule: cancelledSchedule,
       durationMinutes,
@@ -106,10 +112,31 @@ export async function joinAppointmentWaitlist(input: unknown) {
       doctorBufferMinutes: rules.bufferMinutes,
       additionalLocks: [membershipLock],
     }, async transactionId => {
+      // The provider-day mutex also serializes this join with an administrator
+      // or doctor changing the cancelled appointment's time/status.
+      const currentAppointment = await tablesDB.getRow({
+        databaseId,
+        tableId: appointmentTableId,
+        rowId: appointmentId,
+        transactionId,
+      });
+      const currentDuration = Number.isInteger(Number(currentAppointment.durationMinutes)) &&
+        Number(currentAppointment.durationMinutes) >= 5 &&
+        Number(currentAppointment.durationMinutes) <= 480
+        ? Number(currentAppointment.durationMinutes)
+        : 30;
+      if (currentAppointment.userId !== account.$id ||
+          currentAppointment.status !== "cancelled" ||
+          currentAppointment.doctorId !== waitlistDoctorId ||
+          new Date(String(currentAppointment.schedule)).getTime() !== cancelledSchedule.getTime() ||
+          currentDuration !== durationMinutes) {
+        throw new Error("WAITLIST_SOURCE_APPOINTMENT_CHANGED");
+      }
+
       // The global membership mutex is identical across preferred date ranges,
       // so only one join for this patient/doctor pair can commit at a time.
       const existing = await tablesDB.listRows({
-        databaseId: DATABASE_ID,
+        databaseId,
         tableId: WAITLIST_TABLE,
         queries: [
           Query.equal("userId", [account.$id]),
@@ -123,7 +150,7 @@ export async function joinAppointmentWaitlist(input: unknown) {
       }
 
       const entry = await tablesDB.createRow({
-        databaseId: DATABASE_ID,
+        databaseId,
         tableId: WAITLIST_TABLE,
         rowId: ID.unique(),
         transactionId,
@@ -131,8 +158,8 @@ export async function joinAppointmentWaitlist(input: unknown) {
           userId: account.$id,
           patientId: String(patientRows.rows[0].$id),
           doctorId: waitlistDoctorId,
-          primaryPhysician: String(appointment.primaryPhysician),
-          serviceId: typeof appointment.serviceId === "string" ? appointment.serviceId : "",
+          primaryPhysician: String(currentAppointment.primaryPhysician),
+          serviceId: typeof currentAppointment.serviceId === "string" ? currentAppointment.serviceId : "",
           durationMinutes,
           preferredStartAt: preferredStartAt.toISOString(),
           preferredEndAt: preferredEndAt.toISOString(),
@@ -153,7 +180,7 @@ export async function joinAppointmentWaitlist(input: unknown) {
       console.error("Immediate waitlist matching failed:", error instanceof Error ? error.message : "UNKNOWN");
     });
     const refreshedEntry = await tablesDB.getRow({
-      databaseId: DATABASE_ID,
+      databaseId,
       tableId: WAITLIST_TABLE,
       rowId: String(result.entryId),
     });
@@ -169,9 +196,12 @@ export async function joinAppointmentWaitlist(input: unknown) {
     revalidatePath("/patients/" + account.$id + "/dashboard/appointments");
     return { success: true as const, entry: parseStringify(refreshedEntry) };
   } catch (error) {
+    if (error instanceof Error && error.message === "WAITLIST_SOURCE_APPOINTMENT_CHANGED") {
+      return { success: false as const, error: "The cancelled appointment changed while you were joining. Refresh your appointments and try again." };
+    }
     if (error instanceof Error && error.message === "APPOINTMENT_SCHEDULE_CONFLICT") {
       const existing = await tablesDB.listRows({
-        databaseId: DATABASE_ID,
+        databaseId,
         tableId: WAITLIST_TABLE,
         queries: [
           Query.equal("userId", [account.$id]),

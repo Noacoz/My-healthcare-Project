@@ -15,9 +15,12 @@ import { requireAdminPermission, requireDoctor, requirePatient } from "@/lib/aut
 import { generateBookableSlots } from "@/lib/availability-slots";
 import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import { findActiveDoctor } from "@/lib/doctor-directory";
+import { hasActiveWaitlistOfferOverlap } from "@/lib/waitlist-scheduling-logic";
 import { withAppointmentScheduleLocks } from "@/lib/server/appointment-schedule-locks";
 import { createCarePulseAuditEvent } from "@/lib/server/operations";
 import { parseStringify } from "@/lib/utils";
+
+const WAITLIST_TABLE = "appointment_waitlist";
 
 const windowSchema = z.object({
   startAt: z.coerce.date(),
@@ -45,7 +48,16 @@ function requireAvailabilityConfig() {
   }
 }
 
-type AvailabilityValidationRow = { $id: string; status?: string; startAt?: string | Date; endAt?: string | Date; schedule?: string | Date; durationMinutes?: number | string };
+type AvailabilityValidationRow = {
+  $id: string;
+  status?: string;
+  startAt?: string | Date;
+  endAt?: string | Date;
+  schedule?: string | Date;
+  durationMinutes?: number | string;
+  offeredSchedule?: string | Date;
+  offerExpiresAt?: string | Date;
+};
 
 async function listValidationRows(tableId: string, filters: string[]): Promise<AvailabilityValidationRow[]> {
   const rows: Awaited<ReturnType<typeof tablesDB.listRows>>["rows"] = [];
@@ -292,12 +304,19 @@ export async function cancelDoctorAvailability(windowId: string) {
         throw new Error("AVAILABILITY_WINDOW_NOT_CANCELLABLE");
       }
 
-      const appointments = await listValidationRows(appointmentTableId, [
-        Query.equal("doctorId", [String(profile.$id)]),
-        Query.equal("status", ["pending", "scheduled"]),
+      const [appointments, activeOffers] = await Promise.all([
+        listValidationRows(appointmentTableId, [
+          Query.equal("doctorId", [String(profile.$id)]),
+          Query.equal("status", ["pending", "scheduled"]),
+        ]),
+        listValidationRows(WAITLIST_TABLE, [
+          Query.equal("doctorId", [String(profile.$id)]),
+          Query.equal("status", ["offered"]),
+        ]),
       ]);
       const windowStart = startAt.getTime();
       const windowEnd = endAt.getTime();
+      const bufferMs = rules.bufferMinutes * 60 * 1000;
       const hasAppointment = appointments.some(appointment => {
         const appointmentStart = new Date(String(appointment.schedule)).getTime();
         const storedDuration = Number(appointment.durationMinutes);
@@ -305,10 +324,17 @@ export async function cancelDoctorAvailability(windowId: string) {
           ? storedDuration
           : 30;
         const appointmentEnd = appointmentStart + appointmentDuration * 60 * 1000;
-        return appointmentStart < windowEnd && windowStart < appointmentEnd;
+        return appointmentStart < windowEnd + bufferMs &&
+          windowStart - bufferMs < appointmentEnd;
       });
+      const hasWaitlistOffer = hasActiveWaitlistOfferOverlap(
+        activeOffers,
+        windowStart,
+        windowEnd,
+        rules.bufferMinutes,
+      );
 
-      if (hasAppointment) throw new Error("AVAILABILITY_WINDOW_HAS_BOOKING");
+      if (hasAppointment || hasWaitlistOffer) throw new Error("AVAILABILITY_WINDOW_HAS_BOOKING");
 
       return tablesDB.updateRow({
         databaseId,
@@ -337,7 +363,7 @@ export async function cancelDoctorAvailability(windowId: string) {
       return { success: false as const, error: "This availability window changed and can no longer be cancelled. Refresh your calendar." };
     }
     if (error instanceof Error && error.message === "AVAILABILITY_WINDOW_HAS_BOOKING") {
-      return { success: false as const, error: "This window contains an active appointment. Reschedule the appointment before cancelling availability." };
+      return { success: false as const, error: "This window contains an active appointment or waitlist hold. Reschedule the appointment or let the offer expire before cancelling availability." };
     }
     if (error instanceof Error && error.message === "APPOINTMENT_SCHEDULE_CONFLICT") {
       return { success: false as const, error: "A booking or availability change happened at the same time. Refresh your calendar and try again." };
@@ -388,12 +414,19 @@ export async function blockDoctorAvailability(input: unknown) {
       timeZone: rules.timezone,
       doctorBufferMinutes: rules.bufferMinutes,
     }, async transactionId => {
-      const appointments = await listValidationRows(appointmentTableId, [
-        Query.equal("doctorId", [String(profile.$id)]),
-        Query.equal("status", ["pending", "scheduled"]),
+      const [appointments, activeOffers] = await Promise.all([
+        listValidationRows(appointmentTableId, [
+          Query.equal("doctorId", [String(profile.$id)]),
+          Query.equal("status", ["pending", "scheduled"]),
+        ]),
+        listValidationRows(WAITLIST_TABLE, [
+          Query.equal("doctorId", [String(profile.$id)]),
+          Query.equal("status", ["offered"]),
+        ]),
       ]);
       const start = values.startAt.getTime();
       const end = values.endAt.getTime();
+      const bufferMs = rules.bufferMinutes * 60 * 1000;
       const conflicts = appointments.some(appointment => {
         const appointmentStart = new Date(String(appointment.schedule)).getTime();
         const storedDuration = Number(appointment.durationMinutes);
@@ -401,10 +434,17 @@ export async function blockDoctorAvailability(input: unknown) {
           ? storedDuration
           : 30;
         const appointmentEnd = appointmentStart + appointmentDuration * 60 * 1000;
-        return appointmentStart < end && start < appointmentEnd;
+        return appointmentStart < end + bufferMs &&
+          start - bufferMs < appointmentEnd;
       });
+      const waitlistConflict = hasActiveWaitlistOfferOverlap(
+        activeOffers,
+        start,
+        end,
+        rules.bufferMinutes,
+      );
 
-      if (conflicts) throw new Error("AVAILABILITY_BLOCK_HAS_BOOKING");
+      if (conflicts || waitlistConflict) throw new Error("AVAILABILITY_BLOCK_HAS_BOOKING");
 
       return tablesDB.createRow({
         databaseId,
@@ -437,7 +477,7 @@ export async function blockDoctorAvailability(input: unknown) {
   } catch (error: unknown) {
     const appwriteError = error as { code?: number; type?: string };
     if (error instanceof Error && error.message === "AVAILABILITY_BLOCK_HAS_BOOKING") {
-      return { success: false as const, error: "This period contains an active appointment. Reschedule it before blocking the time." };
+      return { success: false as const, error: "This period contains an active appointment or waitlist hold. Reschedule the appointment or let the offer expire before blocking the time." };
     }
     if (error instanceof Error && error.message === "APPOINTMENT_SCHEDULE_CONFLICT") {
       return { success: false as const, error: "A booking or availability change happened at the same time. Refresh your calendar and try again." };

@@ -20,9 +20,9 @@ The same-record guard covers:
 
 The private `appointment_schedule_locks` table supplies deterministic
 provider-day and patient-day mutex rows. Every lock row contains only:
-- `resourceType`: `doctor` or `patient`;
-- `resourceId`: the internal provider or patient account ID;
-- `clinicDate`: the relevant clinic-local date;
+- `resourceType`: `doctor`, `patient` or `waitlist`;
+- `resourceId`: the internal provider/patient ID or keyed waitlist-membership digest;
+- `clinicDate`: the relevant clinic-local date (or the fixed `membership` key for waitlist joins);
 - `revision`: an incrementing integer used to make each transaction write
   the shared mutex row.
 
@@ -52,17 +52,21 @@ The lock builder:
 - supports provider-only locks for availability-window operations that do not
   involve a patient account.
 
-Patient bookings, administrator scheduling, doctor acceptance, patient
-acceptance of a doctor-proposed time, waitlist acceptance and waitlist offer
-allocation use the same mutex namespace. Patient intake that has no linked
-doctor reserves the patient-day lock; the provider-day lock is acquired when
-a verified provider is assigned and a booking is confirmed.
+Patient booking, administrator scheduling, doctor acceptance, patient
+acceptance of a doctor-proposed time, waitlist acceptance, waitlist offer
+allocation and waitlist joining use the same mutex namespace. The current
+patient booking action requires a verified, linked doctor before creating an
+appointment; no doctorless intake path is claimed as active functionality.
 
 Doctor availability create, cancel and time-off block operations also take the
 provider-day mutex. Their overlap/active-appointment checks run while the
 mutex is held, and the create/update is committed in that same transaction.
-This prevents a booking and a conflicting time-off edit from each passing
-against stale availability state.
+Cancellation and blocking also inspect live waitlist offers; an unexpired
+offer occupies the provider's offered interval, extended by the clinic buffer.
+Missing or malformed offer timing fails closed, and the doctor must wait for
+the offer to be declined, accepted or expire before removing that availability.
+This prevents a booking or waitlist hold and a conflicting time-off edit from
+each passing against stale availability state.
 
 ## Waitlist offers are temporary holds
 
@@ -112,6 +116,15 @@ rows while holding the mutex and creates the new entry in the same
 transaction. A concurrent join for another preferred date uses the same key
 and loses the mutex commit. Unit tests cover deterministic same-pair keys and
 distinct keys for other patient/doctor pairs.
+### Live Appwrite concurrency acceptance
+
+The transaction-double tests validate deterministic lock-key and commit-conflict
+control flow, not real Appwrite serialization under network latency or separate
+sessions. Before production enablement, the live test must cover patient/admin/
+doctor booking, availability cancellation and blocks during active waitlist
+offers, simultaneous waitlist joins for the same patient/doctor, competing
+offer workers, expiry and idempotent acceptance. Use synthetic identities only.
+
 ### Notification and audit delivery
 
 Notifications and audit events are issued after the booking transaction
