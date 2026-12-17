@@ -273,7 +273,7 @@ those required columns or assign an artificial default to bypass this step.
 Complete the enum expansion by running `scripts/provision-clinical-workflows.mjs`
 with a short-lived `APPWRITE_MIGRATION_API_KEY` that has the required
 `tables.read/write`, `columns.read/write`, `indexes.read/write`,
-`buckets.read` scope, then verify the stored enum elements. The migration
+`buckets.read`, `rows.read` and `rows.write` scopes, then verify the stored enum elements. The migration
 scripts intentionally do not use the normal runtime `API_KEY`.
 
 No patient or appointment rows were read or modified during this schema rollout.
@@ -302,7 +302,7 @@ migration has been applied and all columns are available.
 
 Run schema provisioning with a dedicated, short-lived Appwrite migration key that has
 `tables.read`, `tables.write`, `columns.read`, `columns.write`,
-`indexes.read`, `indexes.write`, `rows.read` and `rows.write` scopes.
+`indexes.read`, `indexes.write`, `rows.read`, `rows.write` and `buckets.read` scopes.
 Do not add schema-management scopes to the normal runtime key or store a migration
 key in Vercel production environment variables. Revoke the migration key after
 the approved migration is verified.
