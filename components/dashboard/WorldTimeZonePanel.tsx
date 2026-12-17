@@ -42,7 +42,7 @@ export function WorldTimeZonePanel({ clinicTimeZone }: { clinicTimeZone?: string
   const availableZones = useMemo(() => {
     const term = search.trim().toLowerCase();
     return ALL_TIME_ZONES.filter((zone) =>
-      !zones.includes(zone) && (!term || zoneLabel(zone).toLowerCase().includes(term)),
+      !zones.includes(zone) && (!term || zone.toLowerCase().replaceAll("_", " ").includes(term) || zoneLabel(zone).toLowerCase().includes(term)),
     );
   }, [search, zones]);
 
@@ -84,7 +84,7 @@ export function WorldTimeZonePanel({ clinicTimeZone }: { clinicTimeZone?: string
             className="shad-input min-w-0 rounded-lg border p-2.5 text-sm"
           >
             <option value="">Choose a time zone</option>
-            {availableZones.map((zone) => <option key={zone} value={zone}>{zoneLabel(zone)}</option>)}
+            {availableZones.map((zone) => <option key={zone} value={zone}>{zone.replaceAll("_", " ")}</option>)}
           </select>
         </label>
         <button
