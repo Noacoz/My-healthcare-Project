@@ -272,8 +272,8 @@ need the laboratory values listed in the provisioning script. Do not weaken
 those required columns or assign an artificial default to bypass this step.
 Complete the enum expansion by running `scripts/provision-clinical-workflows.mjs`
 with a short-lived `APPWRITE_MIGRATION_API_KEY` that has the required
-`tables.read/write`, `columns.read/write`, `indexes.read/write` and
-`rows.read/write` scopes, then verify the stored enum elements. The migration
+`tables.read/write`, `columns.read/write`, `indexes.read/write`,
+`buckets.read` and `rows.read/write` scopes, then verify the stored enum elements. The migration
 scripts intentionally do not use the normal runtime `API_KEY`.
 
 No patient or appointment rows were read or modified during this schema rollout.
