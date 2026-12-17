@@ -18,7 +18,10 @@ import {
   tablesDB,
 } from "@/lib/appwrite.config";
 import { requireAdmin, requireDoctor, requirePatient } from "@/lib/auth";
-import { canDoctorAccessMedicalRecord } from "@/lib/clinical-record-access";
+import {
+  canDoctorAccessMedicalRecord,
+  decideMedicalRecordSharingTransition,
+} from "@/lib/clinical-record-access";
 import { canDoctorReviewLabResult, canPatientViewLabResult, decideLabOrderProgress } from "@/lib/lab-workflow";
 import { decidePrescriptionStatusTransition } from "@/lib/prescription-reconciliation";
 import {
@@ -2942,31 +2945,35 @@ export async function updateMedicalRecordSharing(
       };
     }
 
-    const existingSharingStatus = String(record.sharingStatus || "private");
-    const existingSharedDoctorId = String(record.sharedWithDoctorId || "");
     const currentPrimaryDoctorId = String(currentPatient.primaryDoctorId || "");
+    const sharingDecision = decideMedicalRecordSharingTransition({
+      currentStatus: typeof record.sharingStatus === "string"
+        ? record.sharingStatus
+        : null,
+      currentSharedDoctorId: typeof record.sharedWithDoctorId === "string"
+        ? record.sharedWithDoctorId
+        : null,
+      targetDoctorId: currentPrimaryDoctorId,
+      share: shareWithPrimaryDoctor,
+    });
 
-    if (
-      shareWithPrimaryDoctor &&
-      existingSharingStatus === "shared" &&
-      existingSharedDoctorId !== currentPrimaryDoctorId
-    ) {
+    if (!sharingDecision.allowed) {
       return {
         success: false as const,
-        error: "Revoke the existing physician's access before sharing this document with a different primary physician.",
+        error: sharingDecision.reason,
       };
     }
 
-    if (!shareWithPrimaryDoctor && existingSharingStatus !== "shared") {
+    if (sharingDecision.noOp && sharingDecision.status !== "shared") {
       await tablesDB.updateTransaction({ transactionId, rollback: true });
       transactionOpen = false;
 
       return {
         success: true as const,
-        sharingStatus: existingSharingStatus === "revoked" ? "revoked" : "private",
-        sharedWithDoctorId: existingSharedDoctorId || undefined,
+        sharingStatus: sharingDecision.status,
+        sharedWithDoctorId: String(record.sharedWithDoctorId || "") || undefined,
         sharedWithDoctorName: "",
-        message: existingSharingStatus === "revoked"
+        message: sharingDecision.status === "revoked"
           ? "Document sharing is already revoked."
           : "This document is already private.",
       };
@@ -2975,7 +2982,7 @@ export async function updateMedicalRecordSharing(
     let updateData: Record<string, unknown>;
 
     if (shareWithPrimaryDoctor) {
-      const primaryDoctorId = String(currentPatient.primaryDoctorId || "");
+      const primaryDoctorId = currentPrimaryDoctorId;
 
       if (!primaryDoctorId || !DOCTOR_COLLECTION_ID) {
         return {
@@ -2998,10 +3005,7 @@ export async function updateMedicalRecordSharing(
         };
       }
 
-      if (
-        existingSharingStatus === "shared" &&
-        existingSharedDoctorId === primaryDoctorId
-      ) {
+      if (sharingDecision.noOp) {
         await tablesDB.updateTransaction({ transactionId, rollback: true });
         transactionOpen = false;
 
