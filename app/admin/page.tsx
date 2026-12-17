@@ -120,11 +120,11 @@ const AdminPage = async () => {
           statusDataByRange={statusDataByRange}
           trendTitle="Appointments by month"
           trendData={appointmentTrend}
-          statusNote={appointmentAnalytics.truncated ? "Status distribution is limited to the first 5,000 matching appointments in the selected date range." : "Status distribution uses all matching appointments in the selected date range."}
-          trendNote={appointmentAnalytics.truncated ? "Trend is limited to the first 5,000 matching appointments in the 24-month window." : "Trend uses all matching appointments in the 24-month window."}
+          statusNote={!appointmentAnalytics.ready ? appointmentAnalytics.reason || "Appointment analytics could not be loaded." : appointmentAnalytics.truncated ? "Status distribution is limited to the first 5,000 matching appointments in the selected date range." : "Status distribution uses all matching appointments in the selected date range."}
+          trendNote={!appointmentAnalytics.ready ? appointmentAnalytics.reason || "Appointment trend could not be loaded." : appointmentAnalytics.truncated ? "Trend is limited to the first 5,000 matching appointments in the 24-month window." : "Trend uses all matching appointments in the 24-month window."}
           secondaryTrendTitle={permissions.has("patients:read") ? "Patient registrations by month" : undefined}
           secondaryTrendData={patientTrend}
-          secondaryTrendNote={permissions.has("patients:read") ? (patientAnalytics.truncated ? "Registration history is limited to the first 5,000 matching patients in the 24-month window." : "Registration history uses all matching patients in the 24-month window.") : undefined}
+          secondaryTrendNote={permissions.has("patients:read") ? (!patientAnalytics.ready ? patientAnalytics.reason || "Patient registration history could not be loaded." : patientAnalytics.truncated ? "Registration history is limited to the first 5,000 matching patients in the 24-month window." : "Registration history uses all matching patients in the 24-month window.") : undefined}
           tertiaryTrendTitle={serviceCatalog && permissions.has("departments:read") ? "Active services by department" : undefined}
           tertiaryTrendData={departmentServiceChart}
           tertiaryTrendNote={serviceCatalog && permissions.has("departments:read") ? "Current active services grouped by active department; this catalogue snapshot is not date-filtered." : undefined}
