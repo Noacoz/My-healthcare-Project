@@ -765,7 +765,7 @@ export async function createClinicalNote(input: unknown) {
       tableId: CONSULTATION_COLLECTION_ID!,
       rowId: ID.unique(),
       data: {
-        patientId: String(context.patient.$id),
+        patientId: String(patient.$id),
         doctorId: context.doctor.doctorId,
         appointmentId: String(context.appointment.$id),
         diagnosis: values.diagnosis || "",
@@ -792,7 +792,7 @@ export async function createClinicalNote(input: unknown) {
         resourceId: String(row.$id),
       }),
       createCarePulseAuditEvent({
-        actorUserId: context.doctor.userId,
+        actorUserId: doctor.userId,
         actorRole: "doctor",
         action: status === "amended"
           ? "consultation.amended"
@@ -806,7 +806,7 @@ export async function createClinicalNote(input: unknown) {
 
     revalidatePath("/doctor");
     revalidatePath(
-      "/patients/" + String(context.appointment.userId) + "/dashboard"
+      "/patients/" + String(appointment.userId) + "/dashboard"
     );
 
     return {
@@ -1084,20 +1084,42 @@ export async function updatePrescriptionStatus(input: unknown) {
       };
     }
 
-    const context = await getAppointmentContextForDoctor(
-      String(prescription.appointmentId || "")
-    );
+    const doctor = await getDoctorContext();
+    const appointmentId = String(prescription.appointmentId || "");
 
-    if (
-      prescription.doctorId !== context.doctor.doctorId ||
-      String(prescription.patientId) !== String(context.patient.$id)
-    ) {
+    if (!appointmentId) {
       return {
         success: false as const,
-        error: "Only the prescribing doctor can reconcile this prescription for its original patient.",
+        error: "This prescription has no verifiable source encounter.",
       };
     }
 
+    const appointment = await tablesDB.getRow({
+      databaseId: DATABASE_ID!,
+      tableId: APPOINTMENT_COLLECTION_ID!,
+      rowId: appointmentId,
+    });
+
+    const patient = await getPatientProfile(String(appointment.userId));
+    const appointmentTime = new Date(String(appointment.schedule)).getTime();
+
+    if (
+      !patient ||
+      prescription.doctorId !== doctor.doctorId ||
+      String(prescription.patientId) !== String(patient.$id) ||
+      appointment.doctorId !== doctor.doctorId ||
+      !Number.isFinite(appointmentTime) ||
+      appointmentTime > Date.now()
+    ) {
+      return {
+        success: false as const,
+        error: "Only the original active prescribing doctor can reconcile this prescription for its original patient and started encounter.",
+      };
+    }
+
+    // An already-issued prescription remains reconcilable if the appointment
+    // is later cancelled or marked no-show. The original encounter ownership
+    // and start time are still verified above.
     // Re-read immediately before update to reduce the chance of two concurrent
     // actions overwriting each other's final status.
     const latest = await tablesDB.getRow({
@@ -1152,7 +1174,7 @@ export async function updatePrescriptionStatus(input: unknown) {
     if (auditWarning) {
       console.error("Prescription status changed but audit event failed:", {
         prescriptionId: String(updated.$id),
-        patientId: String(context.patient.$id),
+        patientId: String(patient.$id),
         status: values.status,
       });
     }
