@@ -84,7 +84,7 @@ export const CAREPULSE_ROLES: CarePulseRoleDefinition[] = [
     id: "pharmacist", label: "Pharmacist",
     description: "Reviews and reconciles prescriptions without changing signed consultation notes.",
     category: "clinical",
-    permissions: ["dashboard:admin:read", "patients:read", "clinical:read", "prescriptions:read", "prescriptions:manage"],
+    permissions: ["dashboard:admin:read", "patients:read", "appointments:read", "clinical:read", "prescriptions:read", "prescriptions:manage"],
     assignable: true,
   },
   {
