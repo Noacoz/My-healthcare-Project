@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 
-import { getAssignedPatientClinicalContext } from "@/lib/actions/clinical.actions";
 import { PrescriptionReconciliationControl } from "@/components/doctor/PrescriptionReconciliationControl";
+import { getAssignedPatientClinicalContext } from "@/lib/actions/clinical.actions";
 
 type PatientContext = {
   name: string;
