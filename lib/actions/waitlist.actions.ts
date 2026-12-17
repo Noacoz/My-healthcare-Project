@@ -124,7 +124,7 @@ export async function getMyAppointmentWaitlist() {
   try {
     const [result, cancelledAppointments] = await Promise.all([
       tablesDB.listRows({
-        databaseId: DATABASE_ID,
+        databaseId: DATABASE_ID!,
         tableId: WAITLIST_TABLE,
         queries: [Query.equal("userId", [account.$id]), Query.orderDesc("$createdAt"), Query.limit(50)],
       }),
@@ -292,8 +292,8 @@ export async function respondToWaitlistOffer(entryId: string, response: "accept"
       let existingAppointment: Record<string, unknown> | null = null;
       try {
         existingAppointment = await tablesDB.getRow({
-          databaseId: DATABASE_ID,
-          tableId: APPOINTMENT_COLLECTION_ID,
+          databaseId: DATABASE_ID!,
+          tableId: APPOINTMENT_COLLECTION_ID!,
           rowId: appointmentId,
           transactionId,
         }) as unknown as Record<string, unknown>;

@@ -26,6 +26,7 @@ type WaitlistRow = {
   preferredEndAt: string;
   status: string;
   offeredAppointmentId?: string | null;
+  offeredSchedule?: string | null;
   offerExpiresAt?: string | null;
 };
 
@@ -249,8 +250,8 @@ export async function offerWaitlistForCancelledAppointment(appointmentId: string
         doctorBufferMinutes: rules.bufferMinutes,
       }, async transactionId => {
         const currentCancelled = await tablesDB.getRow({
-          databaseId: DATABASE_ID,
-          tableId: APPOINTMENT_COLLECTION_ID,
+          databaseId: DATABASE_ID!,
+          tableId: APPOINTMENT_COLLECTION_ID!,
           rowId: appointmentId,
           transactionId,
         });

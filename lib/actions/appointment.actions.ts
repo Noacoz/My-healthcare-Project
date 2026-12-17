@@ -470,6 +470,7 @@ export const updateAppointment = async (input: UpdateAppointmentParams) => {
     let doctorRecipient = "";
     let scheduleLockContext: {
       doctorId: string;
+      patientUserId: string;
       schedule: Date;
       durationMinutes: number;
       timeZone: string;
@@ -513,6 +514,7 @@ export const updateAppointment = async (input: UpdateAppointmentParams) => {
       const schedulingRules = await getClinicSchedulingRules();
       scheduleLockContext = {
         doctorId: doctorAssignment.doctorId,
+        patientUserId: String(existing.userId),
         schedule: values.schedule,
         durationMinutes: service.durationMinutes,
         timeZone: schedulingRules.timezone,
@@ -567,7 +569,7 @@ export const updateAppointment = async (input: UpdateAppointmentParams) => {
     }
 
     const updated = scheduleLockContext
-      ? await withAppointmentScheduleLocks(scheduleLockContext, async transactionId => {
+      ? await withAppointmentScheduleLocks<Record<string, unknown>>(scheduleLockContext, async transactionId => {
           const availability = await assertDoctorAvailability(
             scheduleLockContext!.doctorId,
             scheduleLockContext!.schedule,

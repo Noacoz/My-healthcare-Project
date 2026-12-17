@@ -33,7 +33,7 @@ export function getClinicDatesCovered(startAt: number, endAt: number, timeZone: 
     dates.add(clinicDateKeyAt(cursor, timeZone));
   }
   dates.add(clinicDateKeyAt(lastInstant, timeZone));
-  return [...dates].sort();
+  return Array.from(dates).sort();
 }
 
 export function deriveScheduleLockRowId(
@@ -127,5 +127,5 @@ export function buildAppointmentScheduleLocks(input: {
       unique.set(rowId, { resourceType: resource.type, resourceId: resource.id, clinicDate, rowId });
     }
   }
-  return [...unique.values()].sort((left, right) => left.rowId.localeCompare(right.rowId));
+  return Array.from(unique.values()).sort((left, right) => left.rowId.localeCompare(right.rowId));
 }
