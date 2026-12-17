@@ -44,18 +44,18 @@ export async function assignCarePulseStaffRole(input: unknown) {
     nextLabels.push(parsed.data.roleId);
     await users.updateLabels({ userId: account.$id, labels: Array.from(new Set(nextLabels)) });
 
-    await createCarePulseAuditEvent({
+    const auditRecorded = await createCarePulseAuditEvent({
       actorUserId: administrator.$id,
       actorRole: "admin",
       action: "iam.staff_role_assigned",
       resourceType: "user",
       resourceId: account.$id,
       summary: "Administrator assigned a least-privilege CarePulse staff role.",
-    });
+    }).catch(() => false);
     revalidatePath("/admin/iam");
     return {
       success: true as const,
-      message: "Role assigned. Previous delegated role: " + (existingStaffLabels[0] || "none") + ".",
+      message: "Role assigned. Previous delegated role: " + (existingStaffLabels[0] || "none") + (auditRecorded ? "." : ". Audit event could not be confirmed; verify the audit trail."),
     };
   } catch (error) {
     const appwriteError = error as { code?: number; type?: string };
@@ -80,16 +80,16 @@ export async function revokeCarePulseStaffRole(email: string) {
       return { success: false as const, error: "This account does not have a delegated CarePulse staff role." };
     }
     await users.updateLabels({ userId: account.$id, labels: nextLabels });
-    await createCarePulseAuditEvent({
+    const auditRecorded = await createCarePulseAuditEvent({
       actorUserId: administrator.$id,
       actorRole: "admin",
       action: "iam.staff_role_revoked",
       resourceType: "user",
       resourceId: account.$id,
       summary: "Administrator revoked a delegated CarePulse staff role.",
-    });
+    }).catch(() => false);
     revalidatePath("/admin/iam");
-    return { success: true as const, message: "Delegated staff role revoked." };
+    return { success: true as const, message: auditRecorded ? "Delegated staff role revoked." : "Delegated staff role revoked, but its audit event could not be confirmed; verify the audit trail." };
   } catch (error) {
     const appwriteError = error as { code?: number; type?: string };
     console.error("CarePulse role revocation failed:", { code: appwriteError?.code, type: appwriteError?.type });
