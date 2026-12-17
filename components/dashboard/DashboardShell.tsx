@@ -11,9 +11,9 @@ import type { ReactNode } from "react";
 import { LogoutButton } from "@/components/LogoutButton";
 
 type DashboardRole = "admin" | "doctor" | "patient";
-type NavigationItem = { href: string; label: string; icon: LucideIcon };
+type NavigationItem = { href: string; label: string; icon: LucideIcon; permission?: string };
 
-function getNavigation(role: DashboardRole, patientUserId?: string) {
+function getNavigation(role: DashboardRole, patientUserId?: string, adminPermissions?: string[]) {
   const patientBase = patientUserId
     ? `/patients/${encodeURIComponent(patientUserId)}/dashboard`
     : "/patients";
@@ -21,16 +21,16 @@ function getNavigation(role: DashboardRole, patientUserId?: string) {
     admin: {
       label: "Administration",
       items: [
-        { href: "/admin", label: "Overview", icon: LayoutDashboard },
-        { href: "/admin/appointments", label: "Appointments", icon: CalendarDays },
-        { href: "/admin/scheduling", label: "Scheduling rules", icon: CalendarClock },
-        { href: "/admin/waitlist", label: "Cancellation waitlist", icon: ListChecks },
-        { href: "/admin/patients", label: "Patients", icon: Users },
-        { href: "/admin/doctors", label: "Doctors", icon: Stethoscope },
-        { href: "/admin/laboratory", label: "Laboratory", icon: FlaskConical },
-        { href: "/admin/services", label: "Departments & services", icon: Building2 },
-        { href: "/admin/reports", label: "Reports", icon: FileText },
-        { href: "/admin/iam", label: "Access & roles", icon: ShieldCheck },
+        { href: "/admin", label: "Overview", icon: LayoutDashboard, permission: "dashboard:admin:read" },
+        { href: "/admin/appointments", label: "Appointments", icon: CalendarDays, permission: "appointments:read" },
+        { href: "/admin/scheduling", label: "Scheduling rules", icon: CalendarClock, permission: "scheduling:manage" },
+        { href: "/admin/waitlist", label: "Cancellation waitlist", icon: ListChecks, permission: "appointments:manage" },
+        { href: "/admin/patients", label: "Patients", icon: Users, permission: "patients:read" },
+        { href: "/admin/doctors", label: "Doctors", icon: Stethoscope, permission: "doctors:read" },
+        { href: "/admin/laboratory", label: "Laboratory", icon: FlaskConical, permission: "lab:read" },
+        { href: "/admin/services", label: "Departments & services", icon: Building2, permission: "departments:read" },
+        { href: "/admin/reports", label: "Reports", icon: FileText, permission: "reports:read" },
+        { href: "/admin/iam", label: "Access & roles", icon: ShieldCheck, permission: "iam:read" },
       ],
     },
     doctor: {
@@ -52,7 +52,9 @@ function getNavigation(role: DashboardRole, patientUserId?: string) {
       ],
     },
   };
-  return navigation[role];
+  const config = navigation[role];
+  if (role !== "admin" || !adminPermissions) return config;
+  return { ...config, items: config.items.filter((item) => !item.permission || adminPermissions.includes(item.permission)) };
 }
 
 function SidebarLinks({ items, pathname, role }: {
@@ -89,7 +91,7 @@ export function DashboardShell({
   patientUserId?: string;
 }) {
   const pathname = usePathname();
-  const config = getNavigation(role, patientUserId);
+  const config = getNavigation(role, patientUserId, adminPermissions);
 
   return (
     <div className="cp-dashboard">
