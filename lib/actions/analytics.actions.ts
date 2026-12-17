@@ -5,11 +5,11 @@ import { Query } from "node-appwrite";
 import {
   APPOINTMENT_COLLECTION_ID,
   DATABASE_ID,
+  DOCTOR_COLLECTION_ID,
   PATIENT_COLLECTION_ID,
   tablesDB,
 } from "@/lib/appwrite.config";
 import { requireAdminPermission, requireDoctor, requirePatient } from "@/lib/auth";
-import { getDoctorContext } from "@/lib/doctor-context";
 import { parseStringify } from "@/lib/utils";
 
 const MAX_ANALYTICS_ROWS = 5000;
@@ -86,11 +86,17 @@ export async function getAdminPatientRegistrationAnalytics(months = 24) {
 
 export async function getDoctorAppointmentAnalytics(months = 24) {
   const account = await requireDoctor();
-  const doctor = await getDoctorContext();
-  if (!DATABASE_ID || !APPOINTMENT_COLLECTION_ID || !doctor?.$id) {
+  if (!DATABASE_ID || !APPOINTMENT_COLLECTION_ID || !DOCTOR_COLLECTION_ID) {
     return { ready: false as const, rows: [], total: 0, truncated: false, reason: "The verified doctor profile is not available." };
   }
   try {
+    const doctorProfiles = await tablesDB.listRows({
+      databaseId: DATABASE_ID,
+      tableId: DOCTOR_COLLECTION_ID,
+      queries: [Query.equal("userId", [account.$id]), Query.equal("isActive", [true]), Query.limit(1), Query.select(["$id"])],
+    });
+    const doctor = doctorProfiles.rows[0];
+    if (!doctor) return { ready: false as const, rows: [], total: 0, truncated: false, reason: "Your active doctor profile is not available." };
     const result = await tablesDB.listRows({
       databaseId: DATABASE_ID,
       tableId: APPOINTMENT_COLLECTION_ID,
