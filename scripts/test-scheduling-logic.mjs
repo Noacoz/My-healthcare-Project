@@ -785,4 +785,38 @@ assert.equal(
 console.log("PASS: laboratory cancellation, terminal-state and review-metadata edge cases.");
 
 
+const operationsMigration = await readFile(
+  new URL("../scripts/provision-operations-suite.mjs", import.meta.url),
+  "utf8",
+);
+const notificationContracts = await readFile(
+  new URL("../lib/server/operations.ts", import.meta.url),
+  "utf8",
+);
+for (const notificationType of [
+  "lab_order_created",
+  "lab_result_ready",
+  "lab_order_cancelled",
+  "lab_result_available",
+]) {
+  assert.ok(
+    operationsMigration.includes('"' + notificationType + '"'),
+    "Appwrite migration must provision notification type " + notificationType,
+  );
+  assert.ok(
+    notificationContracts.includes('| "' + notificationType + '"'),
+    "TypeScript notification contract must include " + notificationType,
+  );
+}
+assert.ok(
+  operationsMigration.includes('ensureEnumElements(notifications, "resourceType", ["lab_order"])'),
+  "Appwrite migration must add the lab_order notification resource type to existing installations",
+);
+assert.ok(
+  notificationContracts.includes('| "lab_order";'),
+  "TypeScript notification resource contract must include lab_order",
+);
+
+console.log("PASS: laboratory notification TypeScript and Appwrite enum contracts.");
+
 console.log("PASS: scheduling, timezone, UTF-8 cron-auth, reminder-claim and medical-record access assertions.");
