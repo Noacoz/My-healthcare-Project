@@ -206,6 +206,29 @@ export default async function PatientDashboard({
           </article>
         </section>
 
+        <section aria-label="Clinical care summary" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <article className="rounded-2xl border border-dark-400 bg-dark-200 p-4">
+            <p className="text-xs text-dark-600">Active prescriptions</p>
+            <p className="mt-2 text-2xl font-bold tabular-nums">{prescriptions.filter((item) => item.status === "active").length}</p>
+            <p className="mt-1 text-xs text-dark-700">Current medication plans</p>
+          </article>
+          <article className="rounded-2xl border border-dark-400 bg-dark-200 p-4">
+            <p className="text-xs text-dark-600">Open laboratory orders</p>
+            <p className="mt-2 text-2xl font-bold tabular-nums">{labOrders.filter((item) => !["reviewed", "cancelled"].includes(item.status)).length}</p>
+            <p className="mt-1 text-xs text-dark-700">Awaiting results or clinician review</p>
+          </article>
+          <article className="rounded-2xl border border-dark-400 bg-dark-200 p-4">
+            <p className="text-xs text-dark-600">Medical documents</p>
+            <p className="mt-2 text-2xl font-bold tabular-nums">{records.length}</p>
+            <p className="mt-1 text-xs text-dark-700">Private and explicitly shared files</p>
+          </article>
+          <article className="rounded-2xl border border-dark-400 bg-dark-200 p-4">
+            <p className="text-xs text-dark-600">Signed consultations</p>
+            <p className="mt-2 text-2xl font-bold tabular-nums">{consultations.filter((item) => item.status === "signed" || item.status === "amended").length}</p>
+            <p className="mt-1 text-xs text-dark-700">Clinical visit history</p>
+          </article>
+        </section>
+
         {data.ready && (
           <DashboardAnalytics
             title="Your care activity"
