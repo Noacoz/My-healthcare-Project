@@ -1004,7 +1004,7 @@ assert.equal(hasCarePulsePermission(["auditor"], "appointments:manage"), false);
 assert.equal(hasCarePulsePermission(["admin"], "iam:manage"), true);
 assert.equal(getCarePulseRolePermissions(["doctor"]).size, 0, "doctor role must remain isolated from admin IAM permissions");
 
-const departmentMatch = /const departmentNames = (\\[[\\s\\S]*?\\]);/.exec(operationsMigration);
+const departmentMatch = /const departmentNames = (\[[\s\S]*?\]);/.exec(operationsMigration);
 assert.ok(departmentMatch, "operations migration must contain the curated healthcare department catalogue");
 const departmentNames = JSON.parse(departmentMatch[1]);
 const departmentSlugs = departmentNames.map((name) => name.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""));
