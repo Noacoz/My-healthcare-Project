@@ -544,7 +544,18 @@ export default async function PatientDashboard({
                   <article key={prescription.$id} className="rounded-xl border border-dark-400 bg-dark-300 p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <h3 className="font-semibold">{prescription.medicationName}</h3>
-                      <span className="rounded-full bg-green-950 px-3 py-1 text-xs capitalize text-green-300">
+                      <span
+                        className={
+                          "rounded-full border px-3 py-1 text-xs capitalize " +
+                          (prescription.status === "active"
+                            ? "border-green-800 bg-green-950 text-green-300"
+                            : prescription.status === "completed"
+                              ? "border-dark-500 bg-dark-400 text-dark-600"
+                              : prescription.status === "discontinued"
+                                ? "border-red-800 bg-red-950 text-red-200"
+                                : "border-dark-500 bg-dark-400 text-dark-700")
+                        }
+                      >
                         {prescription.status}
                       </span>
                     </div>
