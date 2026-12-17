@@ -58,7 +58,7 @@ export function appointmentStatusDataByRange(
     const cutoff = subtractCalendarMonths(reference, months);
     const filtered = rows.filter((row) => {
       const date = new Date(String(row.schedule || ""));
-      return Number.isFinite(date.getTime()) && date >= cutoff && date <= reference;
+      return Number.isFinite(date.getTime()) && date >= cutoff;
     });
     return [months, appointmentStatusFromRows(filtered)];
   }));
@@ -77,7 +77,7 @@ export function weekdayAppointmentDataByRange(
     const counts = new Map(labels.map((label) => [label, 0]));
     for (const row of rows) {
       const date = new Date(String(row.schedule || ""));
-      if (!Number.isFinite(date.getTime()) || date < cutoff || date > reference) continue;
+      if (!Number.isFinite(date.getTime()) || date < cutoff) continue;
       let day = "Mon";
       try {
         day = new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: timezone }).format(date);
