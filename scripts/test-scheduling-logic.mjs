@@ -24,6 +24,29 @@ const { decidePrescriptionStatusTransition } = await loadTypeScriptModule("lib/p
 const { decideLabOrderProgress, canPatientViewLabResult, canDoctorReviewLabResult } = await loadTypeScriptModule("lib/lab-workflow.ts");
 const { appointmentStatusChartData, appointmentStatusFromRows, appointmentStatusDataByRange, weekdayAppointmentDataByRange, departmentServiceChartData, monthlyRecordChartData } = await loadTypeScriptModule("lib/dashboard-analytics.ts");
 const { CAREPULSE_ROLES, getCarePulseRolePermissions, hasCarePulsePermission } = await loadTypeScriptModule("lib/iam.ts");
+const { matchesAppwriteColumnType } = await loadTypeScriptModule("lib/appwrite-schema.ts");
+
+assert.equal(
+  matchesAppwriteColumnType({ type: "string", format: "enum" }, "enum"),
+  true,
+  "Appwrite's live TablesDB enum metadata uses type=string and format=enum",
+);
+assert.equal(
+  matchesAppwriteColumnType({ type: "enum" }, "enum"),
+  true,
+  "enum columns represented by the explicit enum type remain supported",
+);
+assert.equal(
+  matchesAppwriteColumnType({ type: "string" }, "enum"),
+  false,
+  "ordinary string columns must not pass an enum schema check",
+);
+assert.equal(
+  matchesAppwriteColumnType({ type: "varchar" }, "varchar"),
+  true,
+  "ordinary Appwrite column types must still match exactly",
+);
+
 
 const now = Date.parse("2026-12-16T08:00:00.000Z");
 const rules = {
