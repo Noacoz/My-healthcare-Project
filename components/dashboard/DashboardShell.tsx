@@ -84,11 +84,13 @@ export function DashboardShell({
   children,
   crossRoleAccess = false,
   patientUserId,
+  adminPermissions,
 }: {
   role: DashboardRole;
   children: ReactNode;
   crossRoleAccess?: boolean;
   patientUserId?: string;
+  adminPermissions?: string[];
 }) {
   const pathname = usePathname();
   const config = getNavigation(role, patientUserId, adminPermissions);
