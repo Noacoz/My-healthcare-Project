@@ -303,7 +303,7 @@ export const getRecentAppointmentList = async () => {
       ...tableConfig(APPOINTMENT_COLLECTION_ID),
       queries: [
         Query.orderDesc("$createdAt"),
-        Query.limit(25),
+        Query.limit(100),
         Query.select(["*", "patient.$id", "patient.name"]),
       ],
     });
