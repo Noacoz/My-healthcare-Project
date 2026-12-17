@@ -1,7 +1,7 @@
 
 import { PasskeyModal } from "@/components/PasskeyModal";
 import { getAdminPatientDirectory } from "@/lib/actions/admin.actions";
-import { requireAdminPermission } from "@/lib/auth";
+import { requireAdmin, requireAdminPermission } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +12,7 @@ type AdminPatientRow = {
   email: string;
   phone: string;
   primaryPhysician: string;
+  hasIdentificationDocument: boolean;
 };
 
 export default async function AdminPatientsPage() {
@@ -21,6 +22,7 @@ export default async function AdminPatientsPage() {
     return <PasskeyModal />;
   }
 
+  const canViewIdentificationDocuments = await requireAdmin().then(() => true).catch(() => false);
   const result = await getAdminPatientDirectory();
   const patients = result.patients as unknown as AdminPatientRow[];
 
@@ -69,7 +71,19 @@ export default async function AdminPatientsPage() {
                     <p className="break-all text-sm">{patient.email}</p>
                   </div>
                   <p className="text-sm text-dark-700">{patient.phone}</p>
-                  <p className="text-sm text-dark-700">Dr. {patient.primaryPhysician}</p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-sm text-dark-700">Dr. {patient.primaryPhysician}</p>
+                    {canViewIdentificationDocuments && patient.hasIdentificationDocument && (
+                      <a
+                        href={"/api/admin/patients/" + encodeURIComponent(patient.$id) + "/identification-document"}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="rounded-lg border border-dark-500 px-3 py-1.5 text-xs font-semibold text-green-300 transition hover:border-green-700"
+                      >
+                        View ID document
+                      </a>
+                    )}
+                  </div>
                 </article>
               ))}
             </div>
