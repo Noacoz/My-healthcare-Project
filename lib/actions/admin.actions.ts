@@ -12,6 +12,7 @@ import {
   users,
 } from "@/lib/appwrite.config";
 import { isCrossRoleAccount, requireAdminPermission } from "@/lib/auth";
+import { CAREPULSE_ROLES } from "@/lib/iam";
 import { createCarePulseAuditEvent } from "@/lib/server/operations";
 import { parseStringify } from "@/lib/utils";
 
@@ -213,6 +214,13 @@ export async function linkExistingDoctorAccount(input: unknown) {
       };
     }
 
+    if (CAREPULSE_ROLES.some((role) => role.assignable && account.labels.includes(role.id))) {
+      return {
+        success: false as const,
+        error: "Remove the delegated staff role before linking this account as a doctor.",
+      };
+    }
+
     if (!account.emailVerification) {
       return {
         success: false as const,
@@ -369,6 +377,13 @@ export async function setDoctorAccountActive(
       return {
         success: false as const,
         error: "An administrator account cannot be activated as a doctor.",
+      };
+    }
+
+    if (isActive && CAREPULSE_ROLES.some((role) => role.assignable && account.labels.includes(role.id))) {
+      return {
+        success: false as const,
+        error: "An account with a delegated staff role cannot also be activated as a doctor.",
       };
     }
 
