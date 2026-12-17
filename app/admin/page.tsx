@@ -82,31 +82,31 @@ const AdminPage = async () => {
           <StatCard
             type="appointments"
             count={appointments.scheduledCount}
-            label={appointments.countsAreRecentSample ? "Scheduled (latest 25)" : "Scheduled appointments"}
+            label={appointments.countsAreRecentSample ? "Scheduled (latest 100)" : "Scheduled appointments"}
             icon={"/assets/icons/appointments.svg"}
           />
           <StatCard
             type="pending"
             count={appointments.pendingCount}
-            label={appointments.countsAreRecentSample ? "Pending (latest 25)" : "Pending appointments"}
+            label={appointments.countsAreRecentSample ? "Pending (latest 100)" : "Pending appointments"}
             icon={"/assets/icons/pending.svg"}
           />
           <StatCard
             type="cancelled"
             count={appointments.cancelledCount}
-            label={appointments.countsAreRecentSample ? "Cancelled (latest 25)" : "Cancelled appointments"}
+            label={appointments.countsAreRecentSample ? "Cancelled (latest 100)" : "Cancelled appointments"}
             icon={"/assets/icons/cancelled.svg"}
           />
           <StatCard
             type="completed"
             count={appointments.completedCount}
-            label={appointments.countsAreRecentSample ? "Completed (latest 25)" : "Completed appointments"}
+            label={appointments.countsAreRecentSample ? "Completed (latest 100)" : "Completed appointments"}
             icon={"/assets/icons/check.svg"}
           />
           <StatCard
             type="no_show"
             count={appointments.noShowCount}
-            label={appointments.countsAreRecentSample ? "No-show (latest 25)" : "No-show appointments"}
+            label={appointments.countsAreRecentSample ? "No-show (latest 100)" : "No-show appointments"}
             icon={"/assets/icons/cancelled.svg"}
           />
         </section>
@@ -117,8 +117,8 @@ const AdminPage = async () => {
           statusData={statusChart}
           trendTitle="Appointments by month"
           trendData={appointmentTrend}
-          statusNote={appointments.countsAreRecentSample ? "Status totals reflect the latest 25 appointments because full counts are unavailable." : "Status totals use Appwrite counts across the appointment table."}
-          trendNote="Monthly bars are calculated from the latest 25 appointment rows returned to this dashboard."
+          statusNote={appointments.countsAreRecentSample ? "Status totals reflect the latest 100 appointments because full counts are unavailable." : "Status totals use Appwrite counts across the appointment table."}
+          trendNote="Monthly bars are calculated from the latest 100 appointment rows returned to this dashboard."
         />
 
         <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
