@@ -766,7 +766,7 @@ export async function createClinicalNote(input: unknown) {
       tableId: CONSULTATION_COLLECTION_ID!,
       rowId: ID.unique(),
       data: {
-        patientId: String(patient.$id),
+        patientId: String(context.patient.$id),
         doctorId: context.doctor.doctorId,
         appointmentId: String(context.appointment.$id),
         diagnosis: values.diagnosis || "",
@@ -793,7 +793,7 @@ export async function createClinicalNote(input: unknown) {
         resourceId: String(row.$id),
       }),
       createCarePulseAuditEvent({
-        actorUserId: doctor.userId,
+        actorUserId: context.doctor.userId,
         actorRole: "doctor",
         action: status === "amended"
           ? "consultation.amended"
@@ -807,7 +807,7 @@ export async function createClinicalNote(input: unknown) {
 
     revalidatePath("/doctor");
     revalidatePath(
-      "/patients/" + String(appointment.userId) + "/dashboard"
+      "/patients/" + String(context.appointment.userId) + "/dashboard"
     );
 
     return {
@@ -1254,7 +1254,14 @@ export async function updatePrescriptionStatus(input: unknown) {
     };
   } finally {
     if (transactionOpen && transactionId) {
-      await rollbackTransaction(transactionId);
+      try {
+        await tablesDB.updateTransaction({
+          transactionId,
+          rollback: true,
+        });
+      } catch {
+        // The transaction may have expired or already been finalized.
+      }
     }
   }
 }
