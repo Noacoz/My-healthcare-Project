@@ -21,6 +21,7 @@ const { getReminderAppointmentWindow, decideReminderClaim, getReminderRunHealth 
 const { canDoctorAccessMedicalRecord } = await loadTypeScriptModule("lib/clinical-record-access.ts");
 const { validateVitalMeasurementCombination } = await loadTypeScriptModule("lib/vital-signs.ts");
 const { decidePrescriptionStatusTransition } = await loadTypeScriptModule("lib/prescription-reconciliation.ts");
+const { decideLabOrderProgress, canPatientViewLabResult, canDoctorReviewLabResult } = await loadTypeScriptModule("lib/lab-workflow.ts");
 
 const now = Date.parse("2026-12-16T08:00:00.000Z");
 const rules = {
@@ -560,5 +561,139 @@ assert.equal(
 );
 
 console.log("PASS: prescription status transition and reconciliation reason assertions.");
+
+
+
+assert.deepEqual(
+  decideLabOrderProgress({
+    currentStatus: "requested",
+    nextStatus: "collected",
+  }),
+  { allowed: true, status: "collected" },
+  "requested laboratory order can be marked collected",
+);
+assert.deepEqual(
+  decideLabOrderProgress({
+    currentStatus: "collected",
+    nextStatus: "processing",
+  }),
+  { allowed: true, status: "processing" },
+  "collected laboratory order can move to processing",
+);
+assert.deepEqual(
+  decideLabOrderProgress({
+    currentStatus: "processing",
+    nextStatus: "result_ready",
+    resultSummary: "Within the laboratory reference interval.",
+    resultDetails: "The reported value and units were verified by the laboratory.",
+    resultUrgency: "routine",
+  }),
+  {
+    allowed: true,
+    status: "result_ready",
+    resultSummary: "Within the laboratory reference interval.",
+    resultDetails: "The reported value and units were verified by the laboratory.",
+    resultUrgency: "routine",
+  },
+  "complete laboratory result can be submitted for clinician review",
+);
+assert.deepEqual(
+  decideLabOrderProgress({
+    currentStatus: "requested",
+    nextStatus: "cancelled",
+    cancellationReason: "Sample not available.",
+  }),
+  {
+    allowed: true,
+    status: "cancelled",
+    cancellationReason: "Sample not available.",
+  },
+  "a not-yet-collected order can be cancelled with a reason",
+);
+assert.equal(
+  decideLabOrderProgress({
+    currentStatus: "processing",
+    nextStatus: "cancelled",
+    cancellationReason: "Cancelled.",
+  }).allowed,
+  false,
+  "an order cannot be cancelled after processing has begun",
+);
+assert.equal(
+  decideLabOrderProgress({
+    currentStatus: "requested",
+    nextStatus: "result_ready",
+    resultSummary: "Ready.",
+    resultDetails: "Result details.",
+  }).allowed,
+  false,
+  "a requested test cannot skip collection and processing",
+);
+assert.equal(
+  decideLabOrderProgress({
+    currentStatus: "processing",
+    nextStatus: "result_ready",
+    resultSummary: "",
+    resultDetails: "Result details.",
+  }).allowed,
+  false,
+  "laboratory result requires a non-empty summary",
+);
+assert.equal(
+  decideLabOrderProgress({
+    currentStatus: "processing",
+    nextStatus: "result_ready",
+    resultSummary: "Result summary.",
+    resultDetails: "",
+  }).allowed,
+  false,
+  "laboratory result requires details",
+);
+assert.equal(
+  decideLabOrderProgress({
+    currentStatus: "result_ready",
+    nextStatus: "processing",
+  }).allowed,
+  false,
+  "result-ready orders cannot be rolled back to processing",
+);
+assert.equal(
+  canDoctorReviewLabResult({
+    status: "result_ready",
+    orderDoctorId: "doctor-1",
+    authenticatedDoctorId: "doctor-1",
+  }),
+  true,
+  "the original ordering doctor can review a ready result",
+);
+assert.equal(
+  canDoctorReviewLabResult({
+    status: "result_ready",
+    orderDoctorId: "doctor-1",
+    authenticatedDoctorId: "doctor-2",
+  }),
+  false,
+  "a different doctor cannot review another doctor's laboratory result",
+);
+assert.equal(
+  canPatientViewLabResult({
+    status: "reviewed",
+    reviewedAt: "2026-12-17T07:00:00.000Z",
+    reviewedByUserId: "doctor-user-1",
+  }),
+  true,
+  "patient can see result only after a recorded doctor review",
+);
+assert.equal(
+  canPatientViewLabResult({
+    status: "result_ready",
+    reviewedAt: null,
+    reviewedByUserId: null,
+  }),
+  false,
+  "patient cannot see an unreleased laboratory result",
+);
+
+console.log("PASS: laboratory workflow transitions, review authorization and patient release assertions.");
 
 console.log("PASS: scheduling, timezone, UTF-8 cron-auth, reminder-claim and medical-record access assertions.");
