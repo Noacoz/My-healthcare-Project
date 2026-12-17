@@ -5,14 +5,14 @@ import { getAdminPatientDirectory } from "@/lib/actions/admin.actions";
 import { getRecentAppointmentList } from "@/lib/actions/appointment.actions";
 import { getAdminAuditTrail } from "@/lib/actions/audit.actions";
 import { getAdminServiceCatalog } from "@/lib/actions/catalog.actions";
-import { requireAdmin } from "@/lib/auth";
+import { requireAdminPermission } from "@/lib/auth";
 import { appointmentStatusChartData, monthlyRecordChartData } from "@/lib/dashboard-analytics";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminReportsPage() {
   try {
-    await requireAdmin();
+    await requireAdminPermission("reports:read");
   } catch {
     return <PasskeyModal />;
   }
