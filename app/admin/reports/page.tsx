@@ -76,11 +76,11 @@ export default async function AdminReportsPage() {
             <p className="mt-3 text-3xl font-bold tabular-nums">{upcomingInSample}</p>
           </article>
           <article className="rounded-2xl border border-dark-400 bg-dark-200 p-5">
-            <p className="text-sm text-dark-700">{appointments.countsAreRecentSample ? "Completed (latest 25)" : "Completed appointments"}</p>
+            <p className="text-sm text-dark-700">{appointments.countsAreRecentSample ? "Completed (latest 100)" : "Completed appointments"}</p>
             <p className="mt-3 text-3xl font-bold tabular-nums">{appointments.completedCount}</p>
           </article>
           <article className="rounded-2xl border border-dark-400 bg-dark-200 p-5">
-            <p className="text-sm text-dark-700">{appointments.countsAreRecentSample ? "No-show (latest 25)" : "No-show appointments"}</p>
+            <p className="text-sm text-dark-700">{appointments.countsAreRecentSample ? "No-show (latest 100)" : "No-show appointments"}</p>
             <p className="mt-3 text-3xl font-bold tabular-nums">{appointments.noShowCount}</p>
           </article>
           <article className="rounded-2xl border border-dark-400 bg-dark-200 p-5">
@@ -107,8 +107,8 @@ export default async function AdminReportsPage() {
           secondaryTrendTitle="Patient registrations by month"
           secondaryTrendData={monthlyRecordChartData(patients.patients as unknown as Array<{ $createdAt: string }>, "$createdAt")}
           secondaryTrendNote="Calculated from the latest 100 patient records when patient-directory access is granted."
-          statusNote={appointments.countsAreRecentSample ? "Counts are calculated from the latest 25 appointments because full status counts are not currently available." : "Counts use Appwrite status totals across the appointment table."}
-          trendNote="Trend is calculated from the latest 25 appointment records returned by the current dashboard query; it is not a full historical series."
+          statusNote={!permissions.has("appointments:read") ? "Appointment status data is not included in your role." : appointments.countsAreRecentSample ? "Counts are calculated from the latest 100 appointments because full status counts are not currently available." : "Counts use Appwrite status totals across the appointment table."}
+          trendNote="Trend is calculated from the latest 100 appointment records returned by the current dashboard query; it is not a full historical series."
         />
 
         <section className="overflow-hidden rounded-2xl border border-dark-400 bg-dark-200">
