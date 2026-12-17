@@ -164,7 +164,7 @@ async function requireVitalSignsSchema() {
       databaseId: DATABASE_ID!,
       tableId: VITALS_TABLE,
     });
-    const permissions = table.$permissions || table.permissions || [];
+    const permissions = table.$permissions || [];
 
     if (table.rowSecurity !== true ||
         (Array.isArray(permissions) && permissions.length > 0)) {
