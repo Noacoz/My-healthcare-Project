@@ -75,10 +75,7 @@ export function weekdayAppointmentDataByRange(
   const labels = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
   const colors = ["#3b82f6", "#22c55e", "#a78bfa", "#f59e0b", "#06b6d4", "#ec4899", "#94a3b8"];
   return Object.fromEntries([3, 6, 12, 24].map((months) => {
-    const cutoff = new Date(reference);
-    cutoff.setUTCDate(1);
-    cutoff.setUTCHours(0, 0, 0, 0);
-    cutoff.setUTCMonth(cutoff.getUTCMonth() - months + 1);
+    const cutoff = subtractCalendarMonths(reference, months);
     const counts = new Map(labels.map((label) => [label, 0]));
     for (const row of rows) {
       const date = new Date(String(row.schedule || ""));
