@@ -18,6 +18,7 @@ import {
   tablesDB,
 } from "@/lib/appwrite.config";
 import { requireAdmin, requireAdminPermission, requireDoctor, requirePatient } from "@/lib/auth";
+import { matchesAppwriteColumnType } from "@/lib/appwrite-schema";
 import {
   canDoctorAccessMedicalRecord,
   decideMedicalRecordSharingTransition,
@@ -163,7 +164,8 @@ async function requireMedicalRecordSharingSchema() {
     ));
 
     if (actual.some((column, index) =>
-      column.type !== columns[index].type || column.status !== "available"
+      !matchesAppwriteColumnType(column, columns[index].type) ||
+      column.status !== "available"
     )) {
       throw new Error("MEDICAL_RECORD_SHARING_SCHEMA_NOT_READY");
     }
@@ -218,7 +220,8 @@ async function requireLabOrderSchema() {
     ));
 
     if (columns.some((column, index) =>
-      column.type !== requiredColumns[index][1] || column.status !== "available"
+      !matchesAppwriteColumnType(column, requiredColumns[index][1]) ||
+      column.status !== "available"
     )) {
       throw new Error("LAB_ORDER_SCHEMA_NOT_READY");
     }
@@ -244,7 +247,8 @@ async function requirePrescriptionStatusSchema() {
     ));
 
     if (columns.some((column, index) =>
-      column.type !== requiredColumns[index][1] || column.status !== "available"
+      !matchesAppwriteColumnType(column, requiredColumns[index][1]) ||
+      column.status !== "available"
     )) {
       throw new Error("PRESCRIPTION_RECONCILIATION_SCHEMA_NOT_READY");
     }
@@ -292,7 +296,8 @@ async function requireVitalSignsSchema() {
     ));
 
     if (columns.some((column, index) =>
-      column.type !== requiredColumns[index][1] || column.status !== "available"
+      !matchesAppwriteColumnType(column, requiredColumns[index][1]) ||
+      column.status !== "available"
     )) {
       throw new Error("VITALS_SCHEMA_NOT_READY");
     }
