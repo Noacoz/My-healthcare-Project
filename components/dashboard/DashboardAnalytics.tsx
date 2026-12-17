@@ -22,6 +22,11 @@ type DashboardAnalyticsProps = {
   secondaryTrendData?: DashboardChartDatum[];
   secondaryTrendNote?: string;
   statusDataByRange?: Record<number, DashboardChartDatum[]>;
+  secondaryTrendDataByRange?: Record<number, DashboardChartDatum[]>;
+  tertiaryTrendTitle?: string;
+  tertiaryTrendData?: DashboardChartDatum[];
+  tertiaryTrendNote?: string;
+  tertiaryTrendFixed?: boolean;
 };
 
 function DonutChart({ data }: { data: DashboardChartDatum[] }) {
@@ -126,11 +131,17 @@ export function DashboardAnalytics({
   secondaryTrendData = [],
   secondaryTrendNote,
   statusDataByRange,
+  secondaryTrendDataByRange,
+  tertiaryTrendTitle,
+  tertiaryTrendData = [],
+  tertiaryTrendNote,
+  tertiaryTrendFixed = false,
 }: DashboardAnalyticsProps) {
   const [range, setRange] = useState(6);
   const selectedStatusData = statusDataByRange?.[range] || statusData;
   const selectedTrendData = trendData.slice(-range);
-  const selectedSecondaryTrendData = secondaryTrendData.slice(-range);
+  const selectedSecondaryTrendData = secondaryTrendDataByRange?.[range] || secondaryTrendData.slice(-range);
+  const selectedTertiaryTrendData = tertiaryTrendFixed ? tertiaryTrendData : tertiaryTrendData.slice(-range);
 
   return (
     <section aria-label={title} className="space-y-4">
@@ -150,7 +161,7 @@ export function DashboardAnalytics({
           </select>
         </label>
       </div>
-      <div className={secondaryTrendTitle ? "grid min-w-0 gap-4 xl:grid-cols-3" : "grid min-w-0 gap-4 xl:grid-cols-2"}>
+      <div className={tertiaryTrendTitle ? "grid min-w-0 gap-4 xl:grid-cols-4" : secondaryTrendTitle ? "grid min-w-0 gap-4 xl:grid-cols-3" : "grid min-w-0 gap-4 xl:grid-cols-2"}>
         <ChartPanel title="Appointment status distribution" note={statusNote}>
           <DonutChart data={selectedStatusData} />
         </ChartPanel>
@@ -160,6 +171,11 @@ export function DashboardAnalytics({
         {secondaryTrendTitle && (
           <ChartPanel title={secondaryTrendTitle} note={secondaryTrendNote}>
             <TrendBars data={selectedSecondaryTrendData} />
+          </ChartPanel>
+        )}
+        {tertiaryTrendTitle && (
+          <ChartPanel title={tertiaryTrendTitle} note={tertiaryTrendNote}>
+            <TrendBars data={selectedTertiaryTrendData} />
           </ChartPanel>
         )}
       </div>
