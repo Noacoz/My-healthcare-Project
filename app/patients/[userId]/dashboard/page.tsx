@@ -241,6 +241,9 @@ export default async function PatientDashboard({
             statusDataByRange={statusDataByRange}
             trendTitle="Your appointments by month"
             trendData={appointmentTrend}
+            secondaryTrendTitle="Vital readings by month"
+            secondaryTrendData={monthlyRecordChartData(vitalReadings, "recordedAt", 24)}
+            secondaryTrendNote="Your recorded vital-sign activity in the selected date range."
             statusNote="Based only on appointments associated with your signed-in patient account."
             trendNote={appointmentAnalytics.truncated ? "Your 24-month trend is limited to the first 5,000 matching appointments." : "Your 24-month trend uses all matching appointments for your patient account."}
           />
