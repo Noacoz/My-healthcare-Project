@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
 
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
-import { isCrossRoleAccount, requireAdmin } from "@/lib/auth";
+import { isCrossRoleAccount, requireAdminWorkspace } from "@/lib/auth";
+import { getCarePulseRolePermissions } from "@/lib/iam";
 
 export default async function AdminLayout({ children }: { children: ReactNode }) {
-  const account = await requireAdmin().catch(() => null);
+  const account = await requireAdminWorkspace().catch(() => null);
 
   if (!account) return children;
 
@@ -13,6 +14,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
       role="admin"
       crossRoleAccess={isCrossRoleAccount(account)}
       patientUserId={account.$id}
+      adminPermissions={Array.from(getCarePulseRolePermissions(account.labels))}
     >
       {children}
     </DashboardShell>
