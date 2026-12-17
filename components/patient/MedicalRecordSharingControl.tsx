@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { updateMedicalRecordSharing } from "@/lib/actions/clinical.actions";
 
@@ -31,6 +31,16 @@ export function MedicalRecordSharingControl({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    setStatus(
+      sharingStatus === "shared" || sharingStatus === "revoked"
+        ? sharingStatus
+        : "private"
+    );
+    setCurrentSharedDoctorId(sharedWithDoctorId || "");
+    setCurrentSharedDoctorName(sharedWithDoctorName || "");
+  }, [sharingStatus, sharedWithDoctorId, sharedWithDoctorName]);
 
   const sharedWithCurrentDoctor =
     status === "shared" &&
