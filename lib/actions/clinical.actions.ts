@@ -497,14 +497,14 @@ export async function getAssignedPatientClinicalContext(appointmentId: string) {
       vitalReadings = vitalResult.rows.map((row) => ({
         $id: String(row.$id),
         recordedAt: String(row.recordedAt || ""),
-        systolicMmHg: row.systolicMmHg,
-        diastolicMmHg: row.diastolicMmHg,
-        heartRateBpm: row.heartRateBpm,
-        respiratoryRatePerMinute: row.respiratoryRatePerMinute,
-        oxygenSaturationPercent: row.oxygenSaturationPercent,
-        temperatureTenthsC: row.temperatureTenthsC,
-        weightGrams: row.weightGrams,
-        heightMillimetres: row.heightMillimetres,
+        ...(typeof row.systolicMmHg === "number" ? { systolicMmHg: row.systolicMmHg } : {}),
+        ...(typeof row.diastolicMmHg === "number" ? { diastolicMmHg: row.diastolicMmHg } : {}),
+        ...(typeof row.heartRateBpm === "number" ? { heartRateBpm: row.heartRateBpm } : {}),
+        ...(typeof row.respiratoryRatePerMinute === "number" ? { respiratoryRatePerMinute: row.respiratoryRatePerMinute } : {}),
+        ...(typeof row.oxygenSaturationPercent === "number" ? { oxygenSaturationPercent: row.oxygenSaturationPercent } : {}),
+        ...(typeof row.temperatureTenthsC === "number" ? { temperatureTenthsC: row.temperatureTenthsC } : {}),
+        ...(typeof row.weightGrams === "number" ? { weightGrams: row.weightGrams } : {}),
+        ...(typeof row.heightMillimetres === "number" ? { heightMillimetres: row.heightMillimetres } : {}),
         notes: String(row.notes || ""),
       }));
       vitalsReady = true;
@@ -1054,7 +1054,19 @@ export async function getPatientClinicalData() {
           Query.limit(25),
         ],
       });
-      vitalRows = vitalResult.rows as Array<Record<string, unknown>>;
+      vitalRows = vitalResult.rows.map((row) => ({
+        $id: String(row.$id),
+        recordedAt: String(row.recordedAt || ""),
+        ...(typeof row.systolicMmHg === "number" ? { systolicMmHg: row.systolicMmHg } : {}),
+        ...(typeof row.diastolicMmHg === "number" ? { diastolicMmHg: row.diastolicMmHg } : {}),
+        ...(typeof row.heartRateBpm === "number" ? { heartRateBpm: row.heartRateBpm } : {}),
+        ...(typeof row.respiratoryRatePerMinute === "number" ? { respiratoryRatePerMinute: row.respiratoryRatePerMinute } : {}),
+        ...(typeof row.oxygenSaturationPercent === "number" ? { oxygenSaturationPercent: row.oxygenSaturationPercent } : {}),
+        ...(typeof row.temperatureTenthsC === "number" ? { temperatureTenthsC: row.temperatureTenthsC } : {}),
+        ...(typeof row.weightGrams === "number" ? { weightGrams: row.weightGrams } : {}),
+        ...(typeof row.heightMillimetres === "number" ? { heightMillimetres: row.heightMillimetres } : {}),
+        notes: String(row.notes || ""),
+      }));
       vitalsReady = true;
     } catch {
       // A missing optional vitals table must not block existing patient records.
