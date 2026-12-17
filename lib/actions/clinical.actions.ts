@@ -49,6 +49,12 @@ const prescriptionSchema = z.object({
   instructions: z.string().trim().max(5000).optional(),
 }).strict();
 
+const prescriptionStatusUpdateSchema = z.object({
+  prescriptionId: z.string().trim().min(1).max(36),
+  status: z.enum(["completed", "discontinued"]),
+  reason: z.string().trim().min(3).max(500),
+}).strict();
+
 const vitalSignsSchema = z.object({
   appointmentId: z.string().trim().min(1).max(36),
   systolicMmHg: z.number().int().min(40).max(300).optional(),
@@ -138,6 +144,32 @@ async function requireMedicalRecordSharingSchema() {
     }
   } catch {
     throw new Error("MEDICAL_RECORD_SHARING_SCHEMA_NOT_READY");
+  }
+}
+
+async function requirePrescriptionStatusSchema() {
+  const requiredColumns = [
+    ["statusChangedAt", "datetime"],
+    ["statusChangedByUserId", "varchar"],
+    ["statusChangeReason", "text"],
+  ] as const;
+
+  try {
+    const columns = await Promise.all(requiredColumns.map(([key]) =>
+      tablesDB.getColumn({
+        databaseId: DATABASE_ID!,
+        tableId: PRESCRIPTION_COLLECTION_ID!,
+        key,
+      })
+    ));
+
+    if (columns.some((column, index) =>
+      column.type !== requiredColumns[index][1] || column.status !== "available"
+    )) {
+      throw new Error("PRESCRIPTION_RECONCILIATION_SCHEMA_NOT_READY");
+    }
+  } catch {
+    throw new Error("PRESCRIPTION_RECONCILIATION_SCHEMA_NOT_READY");
   }
 }
 
@@ -1007,6 +1039,168 @@ export async function createPrescription(input: unknown) {
     return {
       success: false as const,
       error: "The prescription could not be saved.",
+    };
+  }
+}
+
+export async function updatePrescriptionStatus(input: unknown) {
+  try {
+    const parsed = prescriptionStatusUpdateSchema.safeParse(input);
+
+    if (!parsed.success) {
+      return {
+        success: false as const,
+        error: "Choose a valid final prescription status and enter a reason.",
+      };
+    }
+
+    await requirePrescriptionStatusSchema();
+
+    const values = parsed.data;
+    const prescription = await tablesDB.getRow({
+      databaseId: DATABASE_ID!,
+      tableId: PRESCRIPTION_COLLECTION_ID!,
+      rowId: values.prescriptionId,
+    });
+
+    if (prescription.status !== "active") {
+      return {
+        success: false as const,
+        error: "Only an active prescription can be completed or discontinued. This record may already have been updated.",
+      };
+    }
+
+    const context = await getAppointmentContextForDoctor(
+      String(prescription.appointmentId || "")
+    );
+
+    if (
+      prescription.doctorId !== context.doctor.doctorId ||
+      String(prescription.patientId) !== String(context.patient.$id)
+    ) {
+      return {
+        success: false as const,
+        error: "Only the prescribing doctor can reconcile this prescription for its original patient.",
+      };
+    }
+
+    // Re-read immediately before update to reduce the chance of two concurrent
+    // actions overwriting each other's final status.
+    const latest = await tablesDB.getRow({
+      databaseId: DATABASE_ID!,
+      tableId: PRESCRIPTION_COLLECTION_ID!,
+      rowId: values.prescriptionId,
+    });
+
+    if (latest.status !== "active") {
+      return {
+        success: false as const,
+        error: "This prescription has already been reconciled by another action.",
+      };
+    }
+
+    const changedAt = new Date().toISOString();
+    const updated = await tablesDB.updateRow({
+      databaseId: DATABASE_ID!,
+      tableId: PRESCRIPTION_COLLECTION_ID!,
+      rowId: values.prescriptionId,
+      data: {
+        status: values.status,
+        statusChangedAt: changedAt,
+        statusChangedByUserId: context.doctor.userId,
+        statusChangeReason: values.reason,
+      },
+    });
+
+    const auditResult = await Promise.allSettled([
+      createCarePulseAuditEvent({
+        actorUserId: context.doctor.userId,
+        actorRole: "doctor",
+        action: values.status === "completed"
+          ? "prescription.completed"
+          : "prescription.discontinued",
+        resourceType: "prescription",
+        resourceId: String(updated.$id),
+        patientId: String(context.patient.$id),
+        summary: values.status === "completed"
+          ? "Prescribing doctor marked a prescription completed."
+          : "Prescribing doctor discontinued a prescription.",
+      }),
+    ]);
+
+    revalidatePath("/doctor");
+    revalidatePath(
+      "/patients/" + String(context.appointment.userId) + "/dashboard"
+    );
+
+    const auditWarning = auditResult.some((result) => result.status === "rejected");
+
+    if (auditWarning) {
+      console.error("Prescription status changed but audit event failed:", {
+        prescriptionId: String(updated.$id),
+        patientId: String(context.patient.$id),
+        status: values.status,
+      });
+    }
+
+    return {
+      success: true as const,
+      status: values.status,
+      message: values.status === "completed"
+        ? "Prescription marked as completed."
+        : "Prescription discontinued and recorded in the patient's medication history.",
+      warning: auditWarning
+        ? "The status was saved, but its audit event could not be recorded. Administrator review is required."
+        : undefined,
+    };
+  } catch (error: unknown) {
+    const code = getErrorCode(error);
+
+    if (
+      error instanceof Error &&
+      error.message === "PRESCRIPTION_RECONCILIATION_SCHEMA_NOT_READY"
+    ) {
+      return {
+        success: false as const,
+        error: "Prescription reconciliation is not provisioned yet. Ask the clinic administrator to complete the reviewed clinical migration.",
+      };
+    }
+
+    if (code === 404) {
+      return {
+        success: false as const,
+        error: "This prescription is unavailable or no longer exists.",
+      };
+    }
+
+    if (
+      error instanceof Error &&
+      [
+        "UNAUTHORIZED",
+        "FORBIDDEN",
+        "DOCTOR_PROFILE_INACTIVE",
+        "APPOINTMENT_NOT_ASSIGNED",
+        "APPOINTMENT_NOT_CLINICAL",
+        "APPOINTMENT_NOT_STARTED",
+        "PATIENT_PROFILE_MISSING",
+      ].includes(error.message)
+    ) {
+      return {
+        success: false as const,
+        error: "Only the active prescribing doctor can update this prescription after its encounter has started.",
+      };
+    }
+
+    console.error("Prescription reconciliation failed:", {
+      code,
+      type: error && typeof error === "object"
+        ? (error as { type?: string }).type
+        : undefined,
+    });
+
+    return {
+      success: false as const,
+      error: "The prescription status could not be updated. Please try again.",
     };
   }
 }
