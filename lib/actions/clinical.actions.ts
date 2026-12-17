@@ -52,6 +52,7 @@ const prescriptionSchema = z.object({
 }).strict();
 
 const labOrderSchema = z.object({
+  requestId: z.string().uuid(),
   appointmentId: z.string().trim().min(1).max(36),
   testName: z.string().trim().min(2).max(160),
   testCode: z.string().trim().max(64).optional(),
@@ -1099,11 +1100,7 @@ export async function createLabOrder(input: unknown) {
     const values = parsed.data;
     const context = await getAppointmentContextForDoctor(values.appointmentId);
 
-    const row = await tablesDB.createRow({
-      databaseId: DATABASE_ID!,
-      tableId: LAB_ORDERS_TABLE,
-      rowId: ID.unique(),
-      data: {
+    const rowData = {
         patientId: String(context.patient.$id),
         doctorId: context.doctor.doctorId,
         appointmentId: String(context.appointment.$id),
@@ -1115,8 +1112,56 @@ export async function createLabOrder(input: unknown) {
         clinicalQuestion: values.clinicalQuestion || "",
         instructions: values.instructions || "",
         orderedAt: new Date().toISOString(),
-      },
-    });
+      };
+
+    let row;
+    try {
+      row = await tablesDB.createRow({
+        databaseId: DATABASE_ID!,
+        tableId: LAB_ORDERS_TABLE,
+        rowId: values.requestId,
+        data: rowData,
+      });
+    } catch (error) {
+      if (getErrorCode(error) !== 409) throw error;
+
+      // The same browser submission may have reached Appwrite even if the
+      // original HTTP response was lost. Return the matching row; never
+      // convert a reused key with different clinical values into success.
+      const existing = await tablesDB.getRow({
+        databaseId: DATABASE_ID!,
+        tableId: LAB_ORDERS_TABLE,
+        rowId: values.requestId,
+      });
+
+      const sameSubmission =
+        String(existing.patientId) === String(context.patient.$id) &&
+        String(existing.doctorId) === String(context.doctor.doctorId) &&
+        String(existing.appointmentId) === String(context.appointment.$id) &&
+        String(existing.orderedByUserId) === String(context.doctor.userId) &&
+        String(existing.testName) === values.testName &&
+        String(existing.testCode || "") === (values.testCode || "") &&
+        String(existing.priority) === values.priority &&
+        String(existing.clinicalQuestion || "") === (values.clinicalQuestion || "") &&
+        String(existing.instructions || "") === (values.instructions || "");
+
+      if (!sameSubmission) {
+        return {
+          success: false as const,
+          error: "This submission reference is already used for a different laboratory order. Refresh the encounter and try again.",
+        };
+      }
+
+      return {
+        success: true as const,
+        duplicate: true as const,
+        message: "This laboratory order was already saved. No duplicate test was created.",
+        labOrder: parseStringify(existing),
+      };
+    }
+
+    
+        /*__OLD_CREATE_BLOCK_REMOVED__*/
 
     const sideEffects = await Promise.allSettled([
       createCarePulseAuditEvent({
