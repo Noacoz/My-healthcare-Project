@@ -1114,7 +1114,7 @@ export async function createLabOrder(input: unknown) {
       orderedAt: new Date().toISOString(),
     };
 
-    let row;
+    let row: Awaited<ReturnType<typeof tablesDB.createRow>>;
     try {
       row = await tablesDB.createRow({
         databaseId: DATABASE_ID!,
@@ -1151,6 +1151,12 @@ export async function createLabOrder(input: unknown) {
           error: "This submission reference is already used for a different laboratory order. Refresh the encounter and try again.",
         };
       }
+
+      revalidatePath("/doctor");
+      revalidatePath("/admin/laboratory");
+      revalidatePath(
+        "/patients/" + String(context.appointment.userId) + "/dashboard"
+      );
 
       return {
         success: true as const,
@@ -1198,10 +1204,10 @@ export async function createLabOrder(input: unknown) {
     return {
       success: true as const,
       message: auditWarning
-        ? "Laboratory order created, but its audit event requires administrator review."
+        ? "Laboratory order created, but one or more audit/notification events need administrator review."
         : "Laboratory order created and added to the clinic work queue.",
       warning: auditWarning
-        ? "The order was saved, but its audit event could not be recorded."
+        ? "The order was saved, but an audit or notification event could not be recorded."
         : undefined,
       labOrder: parseStringify(row),
     };
