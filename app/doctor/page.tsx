@@ -12,7 +12,7 @@ import { DoctorWorkloadPanel } from "@/components/doctor/DoctorWorkloadPanel";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 import { StatusBadge } from "@/components/StatusBadge";
 import { getDoctorAvailability } from "@/lib/actions/availability.actions";
-import { getDoctorClinicalData } from "@/lib/actions/clinical.actions";
+import { getDoctorClinicalData, getDoctorSharedMedicalRecords } from "@/lib/actions/clinical.actions";
 import { getMyNotifications } from "@/lib/actions/notification.actions";
 import { getDoctorPortalData } from "@/lib/actions/portal.actions";
 import { isCrossRoleAccount, requireDoctor } from "@/lib/auth";
@@ -52,11 +52,12 @@ export default async function DoctorDashboard() {
     );
   }
 
-  const [clinicalData, notifications, availability, schedulingRules] = await Promise.all([
+  const [clinicalData, notifications, availability, schedulingRules, sharedMedicalRecords] = await Promise.all([
     getDoctorClinicalData(),
     getMyNotifications(),
     getDoctorAvailability(),
     getClinicSchedulingRules(),
+    getDoctorSharedMedicalRecords(),
   ]);
   const clinicalNotes = clinicalData.notes as Array<{ $id: string }>;
   const prescriptions = clinicalData.prescriptions as Array<{ $id: string }>;
@@ -105,6 +106,57 @@ export default async function DoctorDashboard() {
           unreadCount={notifications.unreadCount}
           reason={notifications.ready ? undefined : notifications.reason}
         />
+
+        <section className="rounded-2xl border border-dark-400 bg-dark-200 p-5 md:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="text-xl font-semibold">Documents shared with you</h2>
+              <p className="mt-1 text-sm leading-6 text-dark-700">
+                Patients can choose to share individual reports with their active primary physician. Private documents are not listed here.
+              </p>
+            </div>
+            {sharedMedicalRecords.ready && (
+              <span className="text-sm text-dark-600">
+                {sharedMedicalRecords.total} shared
+              </span>
+            )}
+          </div>
+
+          {!sharedMedicalRecords.ready ? (
+            <p role="status" className="mt-4 rounded-xl border border-amber-900/70 bg-amber-950/20 p-4 text-sm leading-6 text-amber-100/80">
+              {sharedMedicalRecords.reason}
+            </p>
+          ) : sharedMedicalRecords.documents.length === 0 ? (
+            <p className="mt-4 rounded-xl border border-dashed border-dark-500 p-5 text-center text-sm leading-6 text-dark-700">
+              No patients have shared documents with your profile yet. A patient must explicitly grant access; appointment assignment alone does not expose private uploads.
+            </p>
+          ) : (
+            <div className="mt-4 grid gap-3 lg:grid-cols-2">
+              {sharedMedicalRecords.documents.map((document) => (
+                <article key={document.$id} className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-dark-400 bg-dark-300 p-4">
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-dark-600">
+                      {document.patientName}
+                    </p>
+                    <h3 className="mt-1 font-semibold">{document.title}</h3>
+                    <p className="mt-1 text-xs capitalize text-dark-600">
+                      {document.category.replaceAll("_", " ")} · {new Date(document.createdAt).toLocaleDateString()}
+                    </p>
+                    {document.description && (
+                      <p className="mt-2 text-sm leading-5 text-dark-700">{document.description}</p>
+                    )}
+                  </div>
+                  <a
+                    href={"/api/medical-records/" + encodeURIComponent(document.$id) + "/download"}
+                    className="shrink-0 rounded-lg border border-dark-500 px-3 py-2 text-xs font-semibold text-green-300 hover:border-green-500"
+                  >
+                    Download
+                  </a>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
 
         <section className="grid gap-4 sm:grid-cols-3 xl:grid-cols-5">
           <article className="rounded-2xl border border-dark-400 bg-dark-200 p-5">
