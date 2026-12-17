@@ -3,7 +3,7 @@ import { Client, Storage, TablesDB } from "node-appwrite";
 const required = [
   "NEXT_PUBLIC_ENDPOINT",
   "PROJECT_ID",
-  "API_KEY",
+  "APPWRITE_MIGRATION_API_KEY",
   "DATABASE_ID",
   "PATIENT_COLLECTION_ID",
   "DOCTOR_COLLECTION_ID",
@@ -39,7 +39,7 @@ const tableIds = {
 const client = new Client()
   .setEndpoint(process.env.NEXT_PUBLIC_ENDPOINT)
   .setProject(process.env.PROJECT_ID)
-  .setKey(process.env.API_KEY);
+  .setKey(process.env.APPWRITE_MIGRATION_API_KEY);
 
 const tablesDB = new TablesDB(client);
 const storage = new Storage(client);
