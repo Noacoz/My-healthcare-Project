@@ -52,6 +52,7 @@ export function DoctorEncounterForms({
       }
 
       setNoteMessage("Signed clinical note saved.");
+      if (result.warning) setError(result.warning);
       formElement.reset();
       router.refresh();
     } catch {
@@ -100,6 +101,7 @@ export function DoctorEncounterForms({
       }
 
       setVitalMessage(result.message);
+      if (result.warning) setError(result.warning);
       formElement.reset();
       router.refresh();
     } catch {
@@ -202,6 +204,7 @@ export function DoctorEncounterForms({
       }
 
       setPrescriptionMessage("Prescription saved.");
+      if (result.warning) setError(result.warning);
       formElement.reset();
       router.refresh();
     } catch {
