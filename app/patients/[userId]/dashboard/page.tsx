@@ -11,8 +11,8 @@ import { PatientAppointmentControls } from "@/components/PatientAppointmentContr
 import { PatientClinicalHistoryEditor } from "@/components/PatientClinicalHistoryEditor";
 import { PatientProfileEditor } from "@/components/PatientProfileEditor";
 import { StatusBadge } from "@/components/StatusBadge";
-import { getPatientClinicalData } from "@/lib/actions/clinical.actions";
 import { getPatientAppointmentAnalytics } from "@/lib/actions/analytics.actions";
+import { getPatientClinicalData } from "@/lib/actions/clinical.actions";
 import { getAvailableDoctors } from "@/lib/actions/doctor-directory.actions";
 import { getMyNotifications } from "@/lib/actions/notification.actions";
 import { getPatientPortalData } from "@/lib/actions/portal.actions";
