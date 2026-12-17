@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { Query } from "node-appwrite";
 import { z } from "zod";
 
-import { users } from "@/lib/appwrite.config";
+import { DATABASE_ID, DOCTOR_COLLECTION_ID, PATIENT_COLLECTION_ID, tablesDB, users } from "@/lib/appwrite.config";
 import { requireAdminPermission } from "@/lib/auth";
 import { CAREPULSE_ROLES } from "@/lib/iam";
 import { createCarePulseAuditEvent } from "@/lib/server/operations";
@@ -32,6 +32,24 @@ export async function assignCarePulseStaffRole(input: unknown) {
     }
 
     const account = result.users[0];
+    if (!DATABASE_ID || !DOCTOR_COLLECTION_ID || !PATIENT_COLLECTION_ID) {
+      return { success: false as const, error: "Patient and doctor profile tables must be configured before staff-role assignment." };
+    }
+    const [patientProfiles, doctorProfiles] = await Promise.all([
+      tablesDB.listRows({
+        databaseId: DATABASE_ID,
+        tableId: PATIENT_COLLECTION_ID,
+        queries: [Query.equal("userId", [account.$id]), Query.limit(1)],
+      }),
+      tablesDB.listRows({
+        databaseId: DATABASE_ID,
+        tableId: DOCTOR_COLLECTION_ID,
+        queries: [Query.equal("userId", [account.$id]), Query.limit(1)],
+      }),
+    ]);
+    if (patientProfiles.rows.length || doctorProfiles.rows.length) {
+      return { success: false as const, error: "Accounts with an existing patient or doctor profile cannot receive a delegated staff role." };
+    }
     if (!account.emailVerification) {
       return { success: false as const, error: "Verify the account email before assigning a staff role." };
     }
