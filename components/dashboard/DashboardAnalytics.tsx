@@ -20,9 +20,10 @@ type DashboardAnalyticsProps = {
 };
 
 function DonutChart({ data }: { data: DashboardChartDatum[] }) {
-  const total = data.reduce((sum, item) => sum + Math.max(0, item.value), 0);
+  const safeData = data.map((item) => ({ ...item, value: Number.isFinite(item.value) ? Math.max(0, Math.floor(item.value)) : 0 }));
+  const total = safeData.reduce((sum, item) => sum + item.value, 0);
   let cursor = 0;
-  const segments = data
+  const segments = safeData
     .filter((item) => item.value > 0)
     .map((item) => {
       const start = cursor;
@@ -39,23 +40,23 @@ function DonutChart({ data }: { data: DashboardChartDatum[] }) {
     <div className="flex flex-col items-center gap-5 sm:flex-row sm:items-center">
       <div
         role="img"
-        aria-label={data.map((item) => `${item.label}: ${item.value}`).join(", ")}
+        aria-label={safeData.map((item) => `${item.label}: ${item.value}`).join(", ")}
         className="relative h-40 w-40 shrink-0 rounded-full"
         style={style}
       >
         <div className="absolute inset-[22px] flex flex-col items-center justify-center rounded-full border border-dark-400 bg-dark-200">
           <span className="text-3xl font-bold tabular-nums text-white">{total}</span>
-          <span className="text-[10px] uppercase tracking-wider text-dark-600">Records</span>
+          <span className="text-[10px] uppercase tracking-wider text-dark-600">Appointments</span>
         </div>
       </div>
       <ul className="grid w-full grid-cols-1 gap-3">
-        {data.map((item) => (
+        {safeData.map((item) => (
           <li key={item.label} className="flex items-center justify-between gap-3 text-sm">
             <span className="flex min-w-0 items-center gap-2 text-dark-700">
               <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: item.color }} />
               <span className="truncate">{item.label}</span>
             </span>
-            <span className="font-semibold tabular-nums text-white">{item.value}</span>
+            <span className="flex items-center gap-2 font-semibold tabular-nums text-white">{item.value}<span className="text-[10px] font-normal text-dark-600">{total > 0 ? `${Math.round((item.value / total) * 100)}%` : "0%"}</span></span>
           </li>
         ))}
       </ul>
@@ -64,14 +65,15 @@ function DonutChart({ data }: { data: DashboardChartDatum[] }) {
 }
 
 function TrendBars({ data }: { data: DashboardChartDatum[] }) {
-  const max = Math.max(1, ...data.map((item) => item.value));
-  if (data.length === 0) {
+  const safeData = data.map((item) => ({ ...item, value: Number.isFinite(item.value) ? Math.max(0, Math.floor(item.value)) : 0 }));
+  const max = Math.max(1, ...safeData.map((item) => item.value));
+  if (safeData.length === 0) {
     return <p className="rounded-xl border border-dashed border-dark-500 p-6 text-center text-sm text-dark-700">No trend data is available yet.</p>;
   }
 
   return (
     <div className="flex h-48 items-end gap-2 border-b border-dark-400 px-1 pb-2 pt-4 sm:gap-3">
-      {data.map((item) => {
+      {safeData.map((item) => {
         const height = item.value > 0 ? Math.max(5, (item.value / max) * 100) : 2;
         return (
           <div key={item.label} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2">
