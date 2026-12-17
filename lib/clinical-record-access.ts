@@ -7,6 +7,7 @@ export type DoctorRecordAppointmentContext = {
 
 export type DoctorMedicalRecordAccessInput = {
   doctorId: string;
+  patientUserId: string;
   recordPatientMatches: boolean;
   uploadedByRole?: string | null;
   recordDoctorId?: string | null;
@@ -51,8 +52,8 @@ export function canDoctorAccessMedicalRecord(
 
   return (
     appointment.doctorId === input.doctorId &&
-    Boolean(appointment.patientUserId) &&
-    appointment.patientUserId === input.appointment?.patientUserId &&
+    Boolean(input.patientUserId) &&
+    appointment.patientUserId === input.patientUserId &&
     ["scheduled", "completed"].includes(appointment.status) &&
     appointment.started === true
   );
