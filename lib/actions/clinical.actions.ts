@@ -1143,21 +1143,21 @@ export async function updatePrescriptionStatus(input: unknown) {
       data: {
         status: values.status,
         statusChangedAt: changedAt,
-        statusChangedByUserId: context.doctor.userId,
+        statusChangedByUserId: doctor.userId,
         statusChangeReason: values.reason,
       },
     });
 
     const auditResult = await Promise.allSettled([
       createCarePulseAuditEvent({
-        actorUserId: context.doctor.userId,
+        actorUserId: doctor.userId,
         actorRole: "doctor",
         action: values.status === "completed"
           ? "prescription.completed"
           : "prescription.discontinued",
         resourceType: "prescription",
         resourceId: String(updated.$id),
-        patientId: String(context.patient.$id),
+        patientId: String(patient.$id),
         summary: values.status === "completed"
           ? "Prescribing doctor marked a prescription completed."
           : "Prescribing doctor discontinued a prescription.",
@@ -1166,7 +1166,7 @@ export async function updatePrescriptionStatus(input: unknown) {
 
     revalidatePath("/doctor");
     revalidatePath(
-      "/patients/" + String(context.appointment.userId) + "/dashboard"
+      "/patients/" + String(appointment.userId) + "/dashboard"
     );
 
     const auditWarning = auditResult.some((result) => result.status === "rejected");
