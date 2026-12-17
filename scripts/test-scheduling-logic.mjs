@@ -1037,7 +1037,7 @@ assert.equal(
 );
 assert.match(
   formatInTimeZone(new Date("2026-01-15T09:00:00.000Z"), "Africa/Nairobi", { hour: "2-digit", minute: "2-digit" }),
-  /EAT.*UTC\\+3/,
+  /EAT.*UTC[+]3/,
   "appointment time strings must include a regional abbreviation and UTC offset",
 );
 
