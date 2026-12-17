@@ -663,6 +663,7 @@ export async function getAssignedPatientClinicalContext(appointmentId: string) {
         cancellationReason: String(row.cancellationReason || ""),
         resultEnteredAt: String(row.resultEnteredAt || ""),
         reviewedAt: String(row.reviewedAt || ""),
+        cancellationReason: String(row.cancellationReason || ""),
       }));
       labOrdersReady = true;
     } catch {
