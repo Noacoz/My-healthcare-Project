@@ -154,7 +154,7 @@ async function ensureEnumElements(tableId, key, additions) {
     key,
     elements: updatedElements,
     required: column.required,
-    default: column.required ? null : (column.default ?? null),
+    xdefault: column.required ? null : (column.default ?? null),
   });
 
   for (let attempt = 0; attempt < 90; attempt += 1) {
@@ -267,7 +267,7 @@ async function ensureAppointmentOutcomes() {
     key: "status",
     elements: requiredElements,
     required: column.required,
-    default: column.required ? null : (column.default ?? null),
+    xdefault: column.required ? null : (column.default ?? null),
   });
 
   console.log(
