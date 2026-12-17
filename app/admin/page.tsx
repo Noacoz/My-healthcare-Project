@@ -11,7 +11,7 @@ import { getAdminServiceCatalog } from "@/lib/actions/catalog.actions";
 import { getMyNotifications } from "@/lib/actions/notification.actions";
 import { requireAdminWorkspace } from "@/lib/auth";
 import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
-import { appointmentStatusDataByRange, monthlyRecordChartData } from "@/lib/dashboard-analytics";
+import { appointmentStatusDataByRange, departmentServiceChartData, monthlyRecordChartData } from "@/lib/dashboard-analytics";
 import { getActiveDoctorDirectory } from "@/lib/doctor-directory";
 import { getCarePulseRolePermissions } from "@/lib/iam";
 import type { Appointment } from "@/types/appwrite.types";
@@ -40,6 +40,7 @@ const AdminPage = async () => {
   const statusChart = statusDataByRange[6];
   const appointmentTrend = monthlyRecordChartData(analyticsRows, "schedule", 24);
   const patientTrend = monthlyRecordChartData(patientAnalytics.rows as Array<{ $createdAt: string }>, "$createdAt", 24);
+  const departmentServiceChart = serviceCatalog ? departmentServiceChartData(serviceCatalog.departments as Array<{ $id: string; name: string; isActive?: boolean }>, serviceCatalog.services as Array<{ departmentId: string; isActive?: boolean }>) : [];
 
   return (
     <div className="mx-auto flex max-w-7xl flex-col space-y-14">
@@ -123,6 +124,10 @@ const AdminPage = async () => {
           secondaryTrendTitle="Patient registrations by month"
           secondaryTrendData={patientTrend}
           secondaryTrendNote={patientAnalytics.truncated ? "Registration history is limited to the first 5,000 matching patients in the 24-month window." : "Registration history uses all matching patients in the 24-month window."}
+          tertiaryTrendTitle={serviceCatalog ? "Active services by department" : undefined}
+          tertiaryTrendData={departmentServiceChart}
+          tertiaryTrendNote={serviceCatalog ? "Current active services grouped by active department; this catalogue snapshot is not date-filtered." : undefined}
+          tertiaryTrendFixed
         />
 
         <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
