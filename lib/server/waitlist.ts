@@ -264,7 +264,7 @@ export async function offerWaitlistForCancelledAppointment(appointmentId: string
         // mutex. Rechecking after acquiring it ensures only one active offer
         // exists for this released appointment.
         const currentOffers = await tablesDB.listRows({
-          databaseId: DATABASE_ID,
+          databaseId: DATABASE_ID!,
           tableId: WAITLIST_TABLE,
           queries: [
             Query.equal("offeredAppointmentId", [appointmentId]),

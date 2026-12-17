@@ -198,7 +198,7 @@ export async function respondToWaitlistOffer(entryId: string, response: "accept"
     }
     if (!entry.offerExpiresAt || new Date(String(entry.offerExpiresAt)).getTime() <= Date.now()) {
       await updateRowIfSnapshotCurrent(tablesDB, {
-        databaseId: DATABASE_ID,
+        databaseId: DATABASE_ID!,
         tableId: WAITLIST_TABLE,
         rowId: entryId,
         expectedUpdatedAt: String(entry.$updatedAt || ""),
@@ -311,8 +311,8 @@ export async function respondToWaitlistOffer(entryId: string, response: "accept"
         booking = existingAppointment;
       } else {
         booking = await tablesDB.createRow({
-          databaseId: DATABASE_ID,
-          tableId: APPOINTMENT_COLLECTION_ID,
+          databaseId: DATABASE_ID!,
+          tableId: APPOINTMENT_COLLECTION_ID!,
           rowId: appointmentId,
           transactionId,
           data: {
