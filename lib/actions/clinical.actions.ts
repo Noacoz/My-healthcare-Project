@@ -18,6 +18,7 @@ import {
   tablesDB,
 } from "@/lib/appwrite.config";
 import { requireAdmin, requireDoctor, requirePatient } from "@/lib/auth";
+import { canDoctorAccessMedicalRecord } from "@/lib/clinical-record-access";
 import {
   createCarePulseAuditEvent,
   createCarePulseNotification,
@@ -1680,18 +1681,23 @@ export async function getMedicalRecordForDownload(recordId: string) {
         rowId: String(record.patientId),
       });
 
-      const explicitlyShared =
-        record.sharingStatus === "shared" &&
-        record.sharedWithDoctorId === doctor.doctorId &&
-        String(patientRow.$id) === String(record.patientId);
+      // Only clinician-authored encounter files need an appointment lookup.
+      // Patient-uploaded files are private unless explicitly shared with this doctor.
+      const clinicianAuthored =
+        record.uploadedByRole === "doctor" ||
+        (!record.uploadedByRole && Boolean(record.doctorId));
 
-      // Patient-uploaded records are private unless the patient explicitly shares
-      // them with this exact doctor. An appointment ID alone never grants access.
-      let doctorUploadedForAssignedEncounter = false;
+      let appointmentContext:
+        | {
+            doctorId: string;
+            patientUserId: string;
+            status: string;
+            started: boolean;
+          }
+        | null = null;
 
       if (
-        (record.uploadedByRole === "doctor" ||
-          (!record.uploadedByRole && Boolean(record.doctorId))) &&
+        clinicianAuthored &&
         record.doctorId === doctor.doctorId &&
         typeof record.appointmentId === "string" &&
         record.appointmentId
@@ -1706,15 +1712,33 @@ export async function getMedicalRecordForDownload(recordId: string) {
           String(appointment.schedule)
         ).getTime();
 
-        doctorUploadedForAssignedEncounter =
-          appointment.doctorId === doctor.doctorId &&
-          appointment.userId === patientRow.userId &&
-          ["scheduled", "completed"].includes(String(appointment.status)) &&
-          Number.isFinite(appointmentStart) &&
-          appointmentStart <= Date.now();
+        appointmentContext = {
+          doctorId: String(appointment.doctorId || ""),
+          patientUserId: String(appointment.userId || ""),
+          status: String(appointment.status || ""),
+          started: Number.isFinite(appointmentStart) &&
+            appointmentStart <= Date.now(),
+        };
       }
 
-      allowed = explicitlyShared || doctorUploadedForAssignedEncounter;
+      allowed = canDoctorAccessMedicalRecord({
+        doctorId: doctor.doctorId,
+        patientUserId: String(patientRow.userId || ""),
+        recordPatientMatches: String(patientRow.$id) === String(record.patientId),
+        uploadedByRole: typeof record.uploadedByRole === "string"
+          ? record.uploadedByRole
+          : null,
+        recordDoctorId: typeof record.doctorId === "string"
+          ? record.doctorId
+          : null,
+        sharingStatus: typeof record.sharingStatus === "string"
+          ? record.sharingStatus
+          : null,
+        sharedWithDoctorId: typeof record.sharedWithDoctorId === "string"
+          ? record.sharedWithDoctorId
+          : null,
+        appointment: appointmentContext,
+      });
 
       if (allowed) {
         actorUserId = doctor.userId;
