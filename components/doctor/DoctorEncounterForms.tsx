@@ -7,6 +7,7 @@ import { MedicalRecordUploadForm } from "@/components/MedicalRecordUploadForm";
 import {
   createClinicalNote,
   createPrescription,
+  recordPatientVitalSigns,
 } from "@/lib/actions/clinical.actions";
 
 export function DoctorEncounterForms({
@@ -19,6 +20,8 @@ export function DoctorEncounterForms({
   const [prescriptionPending, setPrescriptionPending] = useState(false);
   const [noteMessage, setNoteMessage] = useState("");
   const [prescriptionMessage, setPrescriptionMessage] = useState("");
+  const [vitalPending, setVitalPending] = useState(false);
+  const [vitalMessage, setVitalMessage] = useState("");
   const [error, setError] = useState("");
 
   const submitNote = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -51,6 +54,54 @@ export function DoctorEncounterForms({
       setError("The clinical note could not be saved.");
     } finally {
       setNotePending(false);
+    }
+  };
+
+  const submitVitalSigns = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setVitalPending(true);
+    setError("");
+    setVitalMessage("");
+    const formElement = event.currentTarget;
+
+    const optionalNumber = (form: FormData, name: string) => {
+      const raw = String(form.get(name) || "").trim();
+      if (!raw) return undefined;
+      const value = Number(raw);
+      return Number.isFinite(value) ? value : undefined;
+    };
+
+    try {
+      const form = new FormData(formElement);
+      const temperatureC = optionalNumber(form, "temperatureC");
+      const weightKg = optionalNumber(form, "weightKg");
+      const heightCm = optionalNumber(form, "heightCm");
+
+      const result = await recordPatientVitalSigns({
+        appointmentId,
+        systolicMmHg: optionalNumber(form, "systolicMmHg"),
+        diastolicMmHg: optionalNumber(form, "diastolicMmHg"),
+        heartRateBpm: optionalNumber(form, "heartRateBpm"),
+        respiratoryRatePerMinute: optionalNumber(form, "respiratoryRatePerMinute"),
+        oxygenSaturationPercent: optionalNumber(form, "oxygenSaturationPercent"),
+        temperatureTenthsC: temperatureC === undefined ? undefined : Math.round(temperatureC * 10),
+        weightGrams: weightKg === undefined ? undefined : Math.round(weightKg * 1000),
+        heightMillimetres: heightCm === undefined ? undefined : Math.round(heightCm * 10),
+        notes: String(form.get("notes") || ""),
+      });
+
+      if (!result.success) {
+        setError(result.error);
+        return;
+      }
+
+      setVitalMessage(result.message);
+      formElement.reset();
+      router.refresh();
+    } catch {
+      setError("Vital signs could not be saved. Please try again.");
+    } finally {
+      setVitalPending(false);
     }
   };
 
@@ -224,6 +275,66 @@ export function DoctorEncounterForms({
             className="rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
           >
             {prescriptionPending ? "Saving..." : "Save prescription"}
+          </button>
+        </form>
+      </details>
+
+      <details className="rounded-xl border border-dark-500 bg-dark-400 p-4">
+        <summary className="cursor-pointer font-semibold">
+          Record vital signs and observations
+        </summary>
+        <form onSubmit={submitVitalSigns} className="mt-4 space-y-4">
+          <p className="text-xs leading-5 text-dark-600">
+            Enter measurements documented during this encounter. Leave unknown fields blank. Blood pressure requires both values. The system stores observations and does not interpret or diagnose them.
+          </p>
+
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <label className="block space-y-2 text-sm text-dark-700">
+              <span>Systolic blood pressure (mmHg)</span>
+              <input name="systolicMmHg" type="number" min={40} max={300} step={1} className="shad-input w-full rounded-lg border p-3" placeholder="e.g. 120" />
+            </label>
+            <label className="block space-y-2 text-sm text-dark-700">
+              <span>Diastolic blood pressure (mmHg)</span>
+              <input name="diastolicMmHg" type="number" min={20} max={200} step={1} className="shad-input w-full rounded-lg border p-3" placeholder="e.g. 80" />
+            </label>
+            <label className="block space-y-2 text-sm text-dark-700">
+              <span>Heart rate (bpm)</span>
+              <input name="heartRateBpm" type="number" min={20} max={250} step={1} className="shad-input w-full rounded-lg border p-3" placeholder="e.g. 72" />
+            </label>
+            <label className="block space-y-2 text-sm text-dark-700">
+              <span>Respiratory rate (per minute)</span>
+              <input name="respiratoryRatePerMinute" type="number" min={4} max={80} step={1} className="shad-input w-full rounded-lg border p-3" placeholder="e.g. 16" />
+            </label>
+            <label className="block space-y-2 text-sm text-dark-700">
+              <span>Oxygen saturation (%)</span>
+              <input name="oxygenSaturationPercent" type="number" min={0} max={100} step={1} className="shad-input w-full rounded-lg border p-3" placeholder="e.g. 98" />
+            </label>
+            <label className="block space-y-2 text-sm text-dark-700">
+              <span>Temperature (°C)</span>
+              <input name="temperatureC" type="number" min={20} max={50} step={0.1} className="shad-input w-full rounded-lg border p-3" placeholder="e.g. 36.8" />
+            </label>
+            <label className="block space-y-2 text-sm text-dark-700">
+              <span>Weight (kg)</span>
+              <input name="weightKg" type="number" min={0.1} max={500} step={0.1} className="shad-input w-full rounded-lg border p-3" placeholder="e.g. 68.5" />
+            </label>
+            <label className="block space-y-2 text-sm text-dark-700">
+              <span>Height (cm)</span>
+              <input name="heightCm" type="number" min={10} max={250} step={0.1} className="shad-input w-full rounded-lg border p-3" placeholder="e.g. 172.0" />
+            </label>
+          </div>
+
+          <label className="block space-y-2 text-sm text-dark-700">
+            <span>Observation notes (optional)</span>
+            <textarea name="notes" maxLength={2000} rows={3} className="shad-textArea w-full rounded-lg border p-3" placeholder="Optional context about the measurement method or conditions." />
+          </label>
+
+          {vitalMessage && <p role="status" className="text-sm text-green-400">{vitalMessage}</p>}
+          <button
+            type="submit"
+            disabled={vitalPending}
+            className="rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+          >
+            {vitalPending ? "Saving..." : "Save observations"}
           </button>
         </form>
       </details>
