@@ -399,12 +399,18 @@ export default async function PatientDashboard({
                           sharedWithDoctorName={record.sharedWithDoctorName}
                           primaryDoctorId={String((data.patient as unknown as { primaryDoctorId?: string }).primaryDoctorId || "")}
                           primaryDoctorName={String((data.patient as unknown as { primaryPhysician?: string }).primaryPhysician || "")}
+                          sharingReady={clinicalData.sharingReady}
                         />
                       </article>
                     ))}
                   </div>
                 )}
-                <MedicalRecordUploadForm allowPatientSharing />
+                {!clinicalData.sharingReady && (
+                  <p role="status" className="rounded-lg border border-amber-900/70 bg-amber-950/20 p-3 text-sm leading-5 text-amber-100/80">
+                    Document sharing is not configured yet. You can still upload private medical documents; the clinic must complete the reviewed sharing migration before you can share them with a physician.
+                  </p>
+                )}
+                <MedicalRecordUploadForm allowPatientSharing={clinicalData.sharingReady} />
               </>
             )}
           </div>
