@@ -2,11 +2,12 @@
 import { DashboardAnalytics } from "@/components/dashboard/DashboardAnalytics";
 import { PasskeyModal } from "@/components/PasskeyModal";
 import { getAdminPatientDirectory } from "@/lib/actions/admin.actions";
+import { getAdminAppointmentAnalytics, getAdminPatientRegistrationAnalytics } from "@/lib/actions/analytics.actions";
 import { getRecentAppointmentList } from "@/lib/actions/appointment.actions";
 import { getAdminAuditTrail } from "@/lib/actions/audit.actions";
 import { getAdminServiceCatalog } from "@/lib/actions/catalog.actions";
 import { requireAdminPermission } from "@/lib/auth";
-import { appointmentStatusChartData, monthlyRecordChartData } from "@/lib/dashboard-analytics";
+import { appointmentStatusDataByRange, monthlyRecordChartData } from "@/lib/dashboard-analytics";
 import { getCarePulseRolePermissions } from "@/lib/iam";
 
 export const dynamic = "force-dynamic";
@@ -19,11 +20,14 @@ export default async function AdminReportsPage() {
     documents: [], totalCount: 0, scheduledCount: 0, pendingCount: 0,
     cancelledCount: 0, completedCount: 0, noShowCount: 0, countsAreRecentSample: false,
   };
-  const [patients, appointments, auditTrail, catalog] = await Promise.all([
+  const emptyAnalytics = { ready: false as const, rows: [], total: 0, truncated: false };
+  const [patients, appointments, auditTrail, catalog, appointmentAnalytics, patientAnalytics] = await Promise.all([
     permissions.has("patients:read") ? getAdminPatientDirectory() : Promise.resolve({ total: 0, patients: [] }),
     permissions.has("appointments:read") ? getRecentAppointmentList() : Promise.resolve(emptyAppointments),
     permissions.has("audit:read") ? getAdminAuditTrail() : Promise.resolve({ ready: false, events: [], reason: "Your role does not include audit-trail access." }),
     permissions.has("departments:read") ? getAdminServiceCatalog().catch(() => null) : Promise.resolve(null),
+    permissions.has("appointments:read") ? getAdminAppointmentAnalytics(24) : Promise.resolve(emptyAnalytics),
+    permissions.has("patients:read") ? getAdminPatientRegistrationAnalytics(24) : Promise.resolve(emptyAnalytics),
   ]);
 
   const activeDepartmentCount =
@@ -37,14 +41,11 @@ export default async function AdminReportsPage() {
     schedule: Date | string;
   }>;
 
-  const statusChart = appointmentStatusChartData({
-    pending: appointments.pendingCount,
-    scheduled: appointments.scheduledCount,
-    cancelled: appointments.cancelledCount,
-    completed: appointments.completedCount,
-    no_show: appointments.noShowCount,
-  });
-  const appointmentTrend = monthlyRecordChartData(rows, "schedule");
+  const analyticsRows = appointmentAnalytics.rows as Array<{ status: string; schedule: string | Date }>;
+  const statusDataByRange = appointmentStatusDataByRange(analyticsRows);
+  const statusChart = statusDataByRange[6];
+  const appointmentTrend = monthlyRecordChartData(analyticsRows, "schedule", 24);
+  const patientTrend = monthlyRecordChartData(patientAnalytics.rows as Array<{ $createdAt: string }>, "$createdAt", 24);
 
   const upcomingInSample = rows.filter((row) => {
     return new Date(String(row.schedule)).getTime() > Date.now() &&
@@ -102,12 +103,14 @@ export default async function AdminReportsPage() {
           title="Clinic activity"
           description="A visual summary of appointment outcomes and recent appointment volume."
           statusData={statusChart}
+          statusDataByRange={statusDataByRange}
           trendTitle="Appointments by month"
           trendData={appointmentTrend}
+          trendNote={appointmentAnalytics.truncated ? "Appointment trend is limited to the first 5,000 matching records in the 24-month window." : "Appointment trend uses all matching records in the 24-month window."}
           secondaryTrendTitle="Patient registrations by month"
-          secondaryTrendData={monthlyRecordChartData(patients.patients as unknown as Array<{ $createdAt: string }>, "$createdAt")}
-          secondaryTrendNote="Calculated from the latest 100 patient records when patient-directory access is granted."
-          statusNote={!permissions.has("appointments:read") ? "Appointment status data is not included in your role." : appointments.countsAreRecentSample ? "Counts are calculated from the latest 100 appointments because full status counts are not currently available." : "Counts use Appwrite status totals across the appointment table."}
+          secondaryTrendData={patientTrend}
+          secondaryTrendNote={patientAnalytics.truncated ? "Patient registration history is limited to the first 5,000 matching records in the 24-month window." : "Patient registration history uses all matching records in the 24-month window."}
+          statusNote={!permissions.has("appointments:read") ? "Appointment status data is not included in your role." : appointmentAnalytics.truncated ? "Status distribution is limited to the first 5,000 matching records in the selected date range." : "Status distribution uses all matching records in the selected date range."}
           trendNote={permissions.has("appointments:read") ? "Trend is calculated from the latest 100 appointment records returned by the current dashboard query; it is not a full historical series." : "Appointment trend data is not included in your role."}
         />
 
