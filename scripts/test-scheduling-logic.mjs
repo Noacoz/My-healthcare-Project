@@ -922,4 +922,45 @@ assert.ok(
 
 console.log("PASS: laboratory notification TypeScript and Appwrite enum contracts.");
 
+for (const [name, migration] of [
+  ["operations", operationsMigration],
+  ["clinical", clinicalMigration],
+]) {
+  assert.ok(
+    migration.includes('"APPWRITE_MIGRATION_API_KEY"') &&
+      migration.includes(".setKey(process.env.APPWRITE_MIGRATION_API_KEY)"),
+    name + " migration must require a dedicated Appwrite migration key",
+  );
+  assert.ok(
+    !migration.includes(".setKey(process.env.API_KEY)"),
+    name + " migration must not use the normal runtime API key",
+  );
+  assert.ok(
+    !migration.includes("xdefault") &&
+      /updateEnumColumn\\(\\{[\\s\\S]*?required:[\\s\\S]*?default:/.test(migration),
+    name + " migration must send the correct required/default enum update parameters",
+  );
+}
+assert.ok(
+  clinicalMigration.includes('"patient_appt_recorded_idx"') &&
+    !clinicalMigration.includes('"patientId_appointmentId_recordedAt_idx"'),
+  "Clinical migration index names must comply with Appwrite's 36-character key limit",
+);
+
+const appwriteConfig = JSON.parse(await readFile(
+  new URL("../appwrite.config.json", import.meta.url),
+  "utf8",
+));
+assert.ok(Array.isArray(appwriteConfig.tablesDB), "Appwrite CLI config must declare TablesDB databases");
+assert.ok(Array.isArray(appwriteConfig.tables), "Appwrite CLI config must declare TablesDB tables");
+assert.ok(!Array.isArray(appwriteConfig.collections), "Appwrite CLI config must not provision legacy DocumentsDB collections");
+for (const tableId of ["consultations", "prescriptions", "medical_records", "patient_vitals", "lab_orders"]) {
+  const table = appwriteConfig.tables.find((entry) => entry.$id === tableId);
+  assert.ok(table, "Appwrite CLI config must include " + tableId);
+  assert.equal(table.rowSecurity, true, tableId + " must have row security enabled");
+  assert.deepEqual(table.$permissions, [], tableId + " must have no table-level permissions");
+}
+
+console.log("PASS: Appwrite migration key, enum, index-name and TablesDB configuration safeguards.");
+
 console.log("PASS: scheduling, timezone, UTF-8 cron-auth, reminder-claim and medical-record access assertions.");
