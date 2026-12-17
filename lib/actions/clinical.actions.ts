@@ -2844,6 +2844,8 @@ export async function updateMedicalRecordSharing(
   shareWithPrimaryDoctor: boolean,
 ) {
   let sharedWithDoctorUserId: string | undefined;
+  let transactionId: string | undefined;
+  let transactionOpen = false;
 
   try {
     const account = await requirePatient();
@@ -2872,11 +2874,31 @@ export async function updateMedicalRecordSharing(
 
     await requireMedicalRecordSharingSchema();
 
-    const record = await tablesDB.getRow({
-      databaseId: DATABASE_ID!,
-      tableId: MEDICAL_RECORD_COLLECTION_ID!,
-      rowId: recordId,
-    });
+    const transaction = await tablesDB.createTransaction({ ttl: 30 });
+    transactionId = transaction.$id;
+    transactionOpen = true;
+
+    const [record, currentPatient] = await Promise.all([
+      tablesDB.getRow({
+        databaseId: DATABASE_ID!,
+        tableId: MEDICAL_RECORD_COLLECTION_ID!,
+        rowId: recordId,
+        transactionId,
+      }),
+      tablesDB.getRow({
+        databaseId: DATABASE_ID!,
+        tableId: PATIENT_COLLECTION_ID!,
+        rowId: String(patient.$id),
+        transactionId,
+      }),
+    ]);
+
+    if (String(currentPatient.userId) !== account.$id) {
+      return {
+        success: false as const,
+        error: "Your patient profile changed. Refresh the page and try again.",
+      };
+    }
 
     if (String(record.patientId) !== String(patient.$id)) {
       return {
@@ -2901,6 +2923,7 @@ export async function updateMedicalRecordSharing(
         databaseId: DATABASE_ID!,
         tableId: DOCTOR_COLLECTION_ID,
         rowId: primaryDoctorId,
+        transactionId,
       });
 
       if (doctor.isActive !== true) {
@@ -2927,8 +2950,12 @@ export async function updateMedicalRecordSharing(
       databaseId: DATABASE_ID!,
       tableId: MEDICAL_RECORD_COLLECTION_ID!,
       rowId: recordId,
+      transactionId,
       data: updateData,
     });
+
+    await tablesDB.updateTransaction({ transactionId, commit: true });
+    transactionOpen = false;
 
     const sideEffects = await Promise.allSettled([
       createCarePulseAuditEvent({
@@ -3023,6 +3050,13 @@ export async function updateMedicalRecordSharing(
       };
     }
 
+    if (code === 409) {
+      return {
+        success: false as const,
+        error: "This document or patient profile changed in another session. Refresh before changing sharing again.",
+      };
+    }
+
     if (code === 404) {
       return {
         success: false as const,
@@ -3041,6 +3075,14 @@ export async function updateMedicalRecordSharing(
       success: false as const,
       error: "Document sharing could not be updated. Please try again.",
     };
+  } finally {
+    if (transactionOpen && transactionId) {
+      try {
+        await tablesDB.updateTransaction({ transactionId, rollback: true });
+      } catch {
+        // The transaction may have expired or already been committed.
+      }
+    }
   }
 }
 
