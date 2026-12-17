@@ -277,6 +277,13 @@ continue to work when these optional columns are not yet installed. An attempted
 share or revoke returns a clear schema-not-ready response until the reviewed
 migration has been applied and all columns are available.
 
+Run schema provisioning with a dedicated, short-lived Appwrite migration key that has
+`tables.read`, `tables.write`, `columns.read`, `columns.write`,
+`indexes.read`, `indexes.write`, `rows.read` and `rows.write` scopes.
+Do not add schema-management scopes to the normal runtime key or store a migration
+key in Vercel production environment variables. Revoke the migration key after
+the approved migration is verified.
+
 ## Failure and abuse cases addressed
 
 - Missing/expired patient or doctor session: deny the action with a safe response.
