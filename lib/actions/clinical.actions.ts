@@ -1206,6 +1206,7 @@ export async function uploadMedicalRecord(formData: FormData) {
     let appointmentId: string | undefined;
     let patientUserId: string;
     let sharedWithDoctorId: string | undefined;
+    let sharedWithDoctorUserId: string | undefined;
 
     let patientAccount: Awaited<ReturnType<typeof requirePatient>> | null = null;
 
@@ -1260,6 +1261,7 @@ export async function uploadMedicalRecord(formData: FormData) {
         }
 
         sharedWithDoctorId = primaryDoctorId;
+        sharedWithDoctorUserId = String(primaryDoctor.userId || "");
       }
 
       if (metadata.data.appointmentId) {
@@ -1357,6 +1359,17 @@ export async function uploadMedicalRecord(formData: FormData) {
             resourceId: String(row.$id),
           })]
         : []),
+      ...(uploadedByRole === "patient" && sharedWithDoctorId && sharedWithDoctorUserId
+        ? [createCarePulseNotification({
+            recipientUserId: sharedWithDoctorUserId,
+            recipientRole: "doctor",
+            type: "medical_record_uploaded",
+            title: "A patient shared a medical document",
+            message: "A patient has explicitly shared a medical document with your doctor profile.",
+            resourceType: "medical_record",
+            resourceId: String(row.$id),
+          })]
+        : []),
       createCarePulseAuditEvent({
         actorUserId: uploadedByUserId,
         actorRole: uploadedByRole,
@@ -1432,6 +1445,8 @@ export async function updateMedicalRecordSharing(
   recordId: string,
   shareWithPrimaryDoctor: boolean,
 ) {
+  let sharedWithDoctorUserId: string | undefined;
+
   try {
     const account = await requirePatient();
 
@@ -1497,6 +1512,7 @@ export async function updateMedicalRecordSharing(
         };
       }
 
+      sharedWithDoctorUserId = String(doctor.userId || "");
       updateData = {
         sharingStatus: "shared",
         sharedWithDoctorId: primaryDoctorId,
@@ -1516,19 +1532,32 @@ export async function updateMedicalRecordSharing(
       data: updateData,
     });
 
-    await createCarePulseAuditEvent({
-      actorUserId: account.$id,
-      actorRole: "patient",
-      action: shareWithPrimaryDoctor
-        ? "medical_record.shared_with_primary_doctor"
-        : "medical_record.sharing_revoked",
-      resourceType: "medical_record",
-      resourceId: recordId,
-      patientId: String(patient.$id),
-      summary: shareWithPrimaryDoctor
-        ? "Patient explicitly shared a medical document with their selected primary physician."
-        : "Patient revoked a previously granted medical document share.",
-    });
+    await Promise.all([
+      createCarePulseAuditEvent({
+        actorUserId: account.$id,
+        actorRole: "patient",
+        action: shareWithPrimaryDoctor
+          ? "medical_record.shared_with_primary_doctor"
+          : "medical_record.sharing_revoked",
+        resourceType: "medical_record",
+        resourceId: recordId,
+        patientId: String(patient.$id),
+        summary: shareWithPrimaryDoctor
+          ? "Patient explicitly shared a medical document with their selected primary physician."
+          : "Patient revoked a previously granted medical document share.",
+      }),
+      ...(shareWithPrimaryDoctor && sharedWithDoctorUserId
+        ? [createCarePulseNotification({
+            recipientUserId: sharedWithDoctorUserId,
+            recipientRole: "doctor",
+            type: "medical_record_uploaded",
+            title: "A patient shared a medical document",
+            message: "A patient has explicitly shared a medical document with your doctor profile.",
+            resourceType: "medical_record",
+            resourceId: recordId,
+          })]
+        : []),
+    ]);
 
     revalidatePath("/patients/" + account.$id + "/dashboard");
     revalidatePath("/doctor");
