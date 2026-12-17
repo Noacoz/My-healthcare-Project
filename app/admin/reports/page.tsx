@@ -6,22 +6,24 @@ import { getRecentAppointmentList } from "@/lib/actions/appointment.actions";
 import { getAdminAuditTrail } from "@/lib/actions/audit.actions";
 import { getAdminServiceCatalog } from "@/lib/actions/catalog.actions";
 import { requireAdminPermission } from "@/lib/auth";
+import { getCarePulseRolePermissions } from "@/lib/iam";
 import { appointmentStatusChartData, monthlyRecordChartData } from "@/lib/dashboard-analytics";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminReportsPage() {
-  try {
-    await requireAdminPermission("reports:read");
-  } catch {
-    return <PasskeyModal />;
-  }
-
+  const account = await requireAdminPermission("reports:read").catch(() => null);
+  if (!account) return <PasskeyModal />;
+  const permissions = getCarePulseRolePermissions(account.labels);
+  const emptyAppointments = {
+    documents: [], totalCount: 0, scheduledCount: 0, pendingCount: 0,
+    cancelledCount: 0, completedCount: 0, noShowCount: 0, countsAreRecentSample: false,
+  };
   const [patients, appointments, auditTrail, catalog] = await Promise.all([
-    getAdminPatientDirectory(),
-    getRecentAppointmentList(),
-    getAdminAuditTrail(),
-    getAdminServiceCatalog().catch(() => null),
+    permissions.has("patients:read") ? getAdminPatientDirectory() : Promise.resolve({ total: 0, patients: [] }),
+    permissions.has("appointments:read") ? getRecentAppointmentList() : Promise.resolve(emptyAppointments),
+    permissions.has("audit:read") ? getAdminAuditTrail() : Promise.resolve({ ready: false, events: [], reason: "Your role does not include audit-trail access." }),
+    permissions.has("departments:read") ? getAdminServiceCatalog().catch(() => null) : Promise.resolve(null),
   ]);
 
   const activeDepartmentCount =
@@ -63,11 +65,11 @@ export default async function AdminReportsPage() {
         <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <article className="rounded-2xl border border-dark-400 bg-dark-200 p-5">
             <p className="text-sm text-dark-700">Registered patients</p>
-            <p className="mt-3 text-3xl font-bold tabular-nums">{patients.total}</p>
+            <p className="mt-3 text-3xl font-bold tabular-nums">{permissions.has("patients:read") ? patients.total : "Restricted"}</p>
           </article>
           <article className="rounded-2xl border border-dark-400 bg-dark-200 p-5">
             <p className="text-sm text-dark-700">All appointments</p>
-            <p className="mt-3 text-3xl font-bold tabular-nums">{appointments.totalCount}</p>
+            <p className="mt-3 text-3xl font-bold tabular-nums">{permissions.has("appointments:read") ? appointments.totalCount : "Restricted"}</p>
           </article>
           <article className="rounded-2xl border border-dark-400 bg-dark-200 p-5">
             <p className="text-sm text-dark-700">Upcoming in recent sample</p>
@@ -92,7 +94,7 @@ export default async function AdminReportsPage() {
           <article className="rounded-2xl border border-dark-400 bg-dark-200 p-5">
             <p className="text-sm text-dark-700">Sample size</p>
             <p className="mt-3 text-3xl font-bold tabular-nums">{rows.length}</p>
-            <p className="mt-2 text-xs text-dark-600">Latest appointments returned</p>
+            <p className="mt-2 text-xs text-dark-600">Latest appointments returned where your role permits access</p>
           </article>
         </section>
 
@@ -104,7 +106,7 @@ export default async function AdminReportsPage() {
           trendData={appointmentTrend}
           secondaryTrendTitle="Patient registrations by month"
           secondaryTrendData={monthlyRecordChartData(patients.patients as unknown as Array<{ $createdAt: string }>, "$createdAt")}
-          secondaryTrendNote="Calculated from the latest 100 patient records returned by the admin directory query."
+          secondaryTrendNote="Calculated from the latest 100 patient records when patient-directory access is granted."
           statusNote={appointments.countsAreRecentSample ? "Counts are calculated from the latest 25 appointments because full status counts are not currently available." : "Counts use Appwrite status totals across the appointment table."}
           trendNote="Trend is calculated from the latest 25 appointment records returned by the current dashboard query; it is not a full historical series."
         />
