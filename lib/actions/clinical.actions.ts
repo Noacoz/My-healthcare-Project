@@ -843,9 +843,46 @@ export async function getPatientClinicalData() {
         );
       });
 
+    const sharedDoctorIds = Array.from(new Set(
+      records.rows
+        .filter((record) =>
+          record.sharingStatus === "shared" &&
+          typeof record.sharedWithDoctorId === "string" &&
+          record.sharedWithDoctorId
+        )
+        .map((record) => String(record.sharedWithDoctorId))
+    ));
+
+    const doctorNames = new Map<string, string>();
+    await Promise.all(sharedDoctorIds.map(async (doctorId) => {
+      try {
+        const doctor = await tablesDB.getRow({
+          databaseId: DATABASE_ID!,
+          tableId: DOCTOR_COLLECTION_ID!,
+          rowId: doctorId,
+        });
+
+        doctorNames.set(
+          doctorId,
+          doctor.isActive === true
+            ? String(doctor.name || "Primary physician")
+            : String(doctor.name || "Doctor") + " (inactive profile; access unavailable)"
+        );
+      } catch {
+        doctorNames.set(doctorId, "Unavailable doctor profile");
+      }
+    }));
+
+    const patientRecords = sortNewest([...records.rows]).map((record) => ({
+      ...record,
+      sharedWithDoctorName: typeof record.sharedWithDoctorId === "string"
+        ? doctorNames.get(record.sharedWithDoctorId) || ""
+        : "",
+    }));
+
     return parseStringify({
       ready: true as const,
-      records: sortNewest([...records.rows]),
+      records: patientRecords,
       prescriptions: sortNewest([...prescriptions.rows]),
       consultations: sortNewest([...consultations.rows]),
     });
