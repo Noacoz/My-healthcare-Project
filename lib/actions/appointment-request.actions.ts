@@ -3,6 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { Query } from "node-appwrite";
 
+import { z } from "zod";
+
+import { canApproveAppointmentChange } from "@/lib/appointment-change-request";
 import {
   APPOINTMENT_COLLECTION_ID,
   APPOINTMENT_REQUESTS_TABLE,
@@ -11,8 +14,6 @@ import {
 } from "@/lib/appwrite.config";
 import { requireAdminPermission } from "@/lib/auth";
 import { assertDoctorAvailability, assertPatientAvailability } from "@/lib/doctor-availability";
-import { canApproveAppointmentChange } from "@/lib/appointment-change-request";
-import { z } from "zod";
 import { createCarePulseAuditEvent, createCarePulseNotification } from "@/lib/server/operations";
 import { offerWaitlistForCancelledAppointment } from "@/lib/server/waitlist";
 import { parseStringify } from "@/lib/utils";
