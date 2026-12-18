@@ -22,11 +22,11 @@ export function DoctorLoginForm({ variant = "legacy" }: { variant?: "legacy" | "
     setError("");
     try {
       const result = await doctorLogin(email, password);
-      if (!result.ok) { setError("These credentials do not have an active doctor account."); return; }
+      if (!result.ok) { setError(copy.doctorInvalid); return; }
       router.replace("/doctor");
       router.refresh();
     } catch {
-      setError("Sign-in failed. Please try again.");
+      setError(copy.signInFailure);
     } finally {
       setPending(false);
     }

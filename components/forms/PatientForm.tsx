@@ -46,7 +46,7 @@ export const PatientForm = ({ variant = "legacy" }: { variant?: "legacy" | "nigh
       setOtpEmail(result.email);
       setOtp("");
     } catch {
-      setSubmissionError("We could not send your verification code. Please try again.");
+      setSubmissionError(copy.otpSendFailure);
     } finally {
       setIsLoading(false);
     }
@@ -58,7 +58,7 @@ export const PatientForm = ({ variant = "legacy" }: { variant?: "legacy" | "nigh
       return;
     }
     if (!/^\d{6}$/.test(otp)) {
-      setSubmissionError("Enter the six-digit verification code.");
+      setSubmissionError(copy.otpValidation);
       return;
     }
     setIsLoading(true);
@@ -71,7 +71,7 @@ export const PatientForm = ({ variant = "legacy" }: { variant?: "legacy" | "nigh
       }
       router.push(`/patients/${result.userId}/register`);
     } catch {
-      setSubmissionError("We could not verify your account. Please try again.");
+      setSubmissionError(copy.otpVerifyFailure);
     } finally {
       setIsLoading(false);
     }
@@ -113,7 +113,7 @@ export const PatientForm = ({ variant = "legacy" }: { variant?: "legacy" | "nigh
             <>
               <div className="authv2-code-intro"><p className="authv2-code-title">{copy.codeTitle}</p><p>{copy.codeDescription}</p><strong>{otpEmail}</strong></div>
               <label id="patient-otp-label" className="authv2-label">{copy.codeLabel}</label>
-              <div className="authv2-code-grid" role="group" aria-labelledby="patient-otp-label" aria-describedby="patient-otp-help patient-otp-error">
+              <div className="authv2-code-grid" role="group" aria-labelledby="patient-otp-label" aria-describedby={submissionError ? "patient-otp-help patient-otp-error" : "patient-otp-help"}>
                 {Array.from({ length: 6 }, (_, index) => (
                   <input key={index} ref={(element) => { otpRefs.current[index] = element; }} type="text" inputMode="numeric" autoComplete={index === 0 ? "one-time-code" : "off"} maxLength={index === 0 ? 6 : 1} value={otp[index] || ""} aria-label={`${copy.digit} ${index + 1} ${copy.of} 6`}
                     onChange={(event) => updateOtp(index, event.currentTarget.value)}

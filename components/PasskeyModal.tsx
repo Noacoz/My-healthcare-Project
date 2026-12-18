@@ -26,7 +26,7 @@ export const PasskeyModal = ({ variant = "legacy" }: { variant?: "legacy" | "nig
     const res = await adminLogin(email, password);
     setLoading(false);
     if (res.ok) router.push("/admin");
-    else setError("Invalid credentials.");
+    else setError(copy.adminInvalid);
   };
 
   if (variant === "night-ward") {

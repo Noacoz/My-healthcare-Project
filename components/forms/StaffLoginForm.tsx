@@ -22,11 +22,11 @@ export function StaffLoginForm({ variant = "legacy" }: { variant?: "legacy" | "n
     setError("");
     try {
       const result = await staffLogin(email, password);
-      if (!result.ok) { setError("The credentials are invalid or this account has no active CarePulse staff role."); return; }
+      if (!result.ok) { setError(copy.staffInvalid); return; }
       router.replace("/admin");
       router.refresh();
     } catch {
-      setError("Staff sign-in is temporarily unavailable.");
+      setError(copy.staffUnavailable);
     } finally {
       setBusy(false);
     }

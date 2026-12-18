@@ -7,11 +7,11 @@ import { useState } from "react";
 import { type Resolver, useForm } from "react-hook-form";
 import { z } from "zod";
 
+import { useAuthCopy } from "@/components/auth/AuthFrame";
 import { Form, FormControl } from "@/components/ui/form";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { SelectItem } from "@/components/ui/select";
-import { useAuthCopy } from "@/components/auth/AuthFrame";
 import { GenderOptions, IdentificationTypes, PatientFormDefaultValues } from "@/constants";
 import { registerPatient } from "@/lib/actions/patient.actions";
 import { PatientFormValidation } from "@/lib/validation";
@@ -319,7 +319,7 @@ const RegisterForm = ({
             {IdentificationTypes.map((type, i) => <SelectItem key={type + i} value={type}>{type}</SelectItem>)}
           </CustomFormField>
           <CustomFormField fieldType={FormFieldType.INPUT} control={form.control} name="identificationNumber" label="Identification Number" placeholder="Identification number" />
-          <CustomFormField fieldType={FormFieldType.SKELETON} control={form.control} name="identificationDocument" label="Scanned Copy of Identification Document" renderSkeleton={(field) => <FormControl><FileUploader files={field.value} onChange={field.onChange} /></FormControl>} />
+          <CustomFormField fieldType={FormFieldType.SKELETON} control={form.control} name="identificationDocument" label="Scanned Copy of Identification Document" renderSkeleton={(field) => <FormControl><FileUploader files={field.value} onChange={field.onChange} labels={{ browse: copy.uploadBrowse, dragDrop: copy.uploadDragDrop, restrictions: copy.uploadRestrictions, pdfSelected: copy.pdfSelected, uploadAlt: copy.uploadAlt, selectedDocumentAlt: copy.selectedDocumentAlt, fileTooLarge: copy.fileTooLarge, fileTypeInvalid: copy.fileTypeInvalid }} /></FormControl>} />
         </section>
         <section className="space-y-6">
           <div className="mb-9 space-y-1"><h2 className="sub-header">Consent and Privacy</h2></div>
