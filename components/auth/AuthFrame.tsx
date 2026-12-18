@@ -30,7 +30,7 @@ export function AuthFrame({ mode, children, wide = false }: { mode: AuthMode; ch
 
   return (
     <AuthUIContext.Provider value={{ copy, language }}>
-      <div className="auth-v2" data-theme={resolvedTheme} data-mode={mode}>
+      <div className="auth-v2" lang={language} data-theme={resolvedTheme} data-mode={mode}>
         <header className="authv2-header">
           <Link className="authv2-brand" href="/" aria-label="CarePulse home">
             <span className="authv2-brand-mark" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M4 21h9l4-8 6 16 5-10h8" /></svg></span>
