@@ -1,0 +1,81 @@
+"use client";
+
+import Link from "next/link";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+
+import { AUTH_UI_COPY, type AuthLanguage, type AuthMode } from "@/lib/auth-ui-copy";
+
+type AuthContextValue = { copy: (typeof AUTH_UI_COPY)["en"]; language: AuthLanguage };
+const AuthUIContext = createContext<AuthContextValue>({ copy: AUTH_UI_COPY.en, language: "en" });
+
+export function useAuthCopy() {
+  return useContext(AuthUIContext).copy;
+}
+
+export function AuthFrame({ mode, children, wide = false }: { mode: AuthMode; children: ReactNode; wide?: boolean }) {
+  const [language, setLanguage] = useState<AuthLanguage>("en");
+  const [theme, setTheme] = useState<"system" | "light" | "dark">("system");
+  const [systemTheme, setSystemTheme] = useState<"light" | "dark">("dark");
+  const copy = AUTH_UI_COPY[language];
+  const content = copy.modes[mode];
+  const resolvedTheme = theme === "system" ? systemTheme : theme;
+
+  useEffect(() => {
+    const preference = window.matchMedia("(prefers-color-scheme: light)");
+    const updatePreference = () => setSystemTheme(preference.matches ? "light" : "dark");
+    updatePreference();
+    preference.addEventListener("change", updatePreference);
+    return () => preference.removeEventListener("change", updatePreference);
+  }, []);
+
+  return (
+    <AuthUIContext.Provider value={{ copy, language }}>
+      <div className="auth-v2" data-theme={resolvedTheme} data-mode={mode}>
+        <header className="authv2-header">
+          <Link className="authv2-brand" href="/" aria-label="CarePulse home">
+            <span className="authv2-brand-mark" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M4 21h9l4-8 6 16 5-10h8" /></svg></span>
+            <span>CarePulse</span>
+          </Link>
+          <div className="authv2-header-actions">
+            <span className="authv2-concept-label">{content.portalLabel}</span>
+            <button className="authv2-utility" type="button" onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}>
+              {resolvedTheme === "dark" ? copy.useLightMode : copy.useDarkMode}
+            </button>
+            <button className="authv2-utility authv2-language" type="button" aria-label={copy.accountAccess} onClick={() => setLanguage(language === "en" ? "sw" : "en")}>
+              {language === "en" ? "Kiswahili" : "English"}
+            </button>
+          </div>
+        </header>
+        <main className={wide ? "authv2-main authv2-main-wide" : "authv2-main"}>
+          <section className="authv2-intro" aria-labelledby="authv2-hero">
+            <p className="authv2-eyebrow">{content.eyebrow}</p>
+            <h1 id="authv2-hero">{content.heroTitle}</h1>
+            <p className="authv2-intro-copy">{content.heroDescription}</p>
+            <div className="authv2-pulse-panel" aria-hidden="true">
+              <svg viewBox="0 0 640 80" preserveAspectRatio="none">
+                <path className="authv2-pulse-track" d="M4 40H168L190 40L210 18L234 62L258 27L278 40H370L392 40L412 14L434 66L458 40H636" />
+                <path className="authv2-pulse-signal" d="M4 40H168L190 40L210 18L234 62L258 27L278 40H370L392 40L412 14L434 66L458 40H636" />
+              </svg>
+            </div>
+          </section>
+          <section className="authv2-card" aria-labelledby="authv2-card-title">
+            <div className="authv2-card-top"><span>{content.portalLabel}</span><span className="authv2-progress-mark" aria-hidden="true"><i /><i /></span></div>
+            <div className="authv2-card-heading"><h2 id="authv2-card-title">{content.cardTitle}</h2><p>{content.cardDescription}</p></div>
+            {children}
+            <nav className="authv2-route-links" aria-label={copy.language}>
+              {mode === "patient" && <><Link href="/doctor/login">{copy.doctorAlternative}</Link><Link href="/?admin=true">{copy.adminAlternative}</Link></>}
+              {mode === "doctor" && <Link href="/">{copy.returnPatient}</Link>}
+              {mode === "staff" && <Link href="/?admin=true">{copy.adminAlternative}</Link>}
+              {mode === "admin" && <><Link href="/admin/staff-login">{copy.staffAlternative}</Link><Link href="/">{copy.returnPatient}</Link></>}
+            </nav>
+            <div className="authv2-security-note">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5.5 6v5.3c0 4.4 2.7 7.7 6.5 9.7 3.8-2 6.5-5.3 6.5-9.7V6L12 3Z" /><path d="m9 12 2 2 4-4" /></svg>
+              <p>{copy.secureNote}</p>
+            </div>
+          </section>
+        </main>
+        <footer className="authv2-footer"><span>© {new Date().getFullYear()} CarePulse</span><span>{copy.footer}</span></footer>
+      </div>
+    </AuthUIContext.Provider>
+  );
+}

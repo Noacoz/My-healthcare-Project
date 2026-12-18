@@ -1,8 +1,12 @@
 import Link from "next/link";
 
+import { AuthFrame } from "@/components/auth/AuthFrame";
 import { StaffLoginForm } from "@/components/forms/StaffLoginForm";
 
 export default function StaffLoginPage() {
+  if (process.env.NEXT_PUBLIC_AUTH_UI_V2 === "true") {
+    return <AuthFrame mode="staff"><StaffLoginForm variant="night-ward" /></AuthFrame>;
+  }
   return (
     <main className="flex min-h-screen items-center justify-center bg-dark-300 px-5 py-12 text-white">
       <section className="w-full max-w-md rounded-2xl border border-dark-400 bg-dark-200 p-7 shadow-xl md:p-9">

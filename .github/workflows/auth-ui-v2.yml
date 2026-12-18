@@ -1,0 +1,85 @@
+name: CarePulse auth UI v2 verification
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "app/page.tsx"
+      - "app/layout.tsx"
+      - "app/globals.css"
+      - "app/doctor/login/**"
+      - "app/admin/staff-login/**"
+      - "app/patients/**/register/**"
+      - "components/auth/**"
+      - "components/forms/PatientForm.tsx"
+      - "components/forms/RegisterForm.tsx"
+      - "components/forms/DoctorLoginForm.tsx"
+      - "components/forms/StaffLoginForm.tsx"
+      - "components/PasskeyModal.tsx"
+      - "tests/auth-ui-v2/**"
+      - ".github/workflows/auth-ui-v2.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: auth-ui-v2-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify-auth-ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      NEXT_PUBLIC_AUTH_UI_V2: "true"
+      AUTH_UI_BASE_URL: "http://127.0.0.1:3000"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Install temporary browser verification tools
+        run: npm install --no-save --no-package-lock playwright lighthouse
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Type-check
+        run: npx tsc --noEmit
+      - name: Lint
+        run: npm run lint
+      - name: Build with auth UI flag enabled in CI only
+        run: npm run build
+      - name: Start the production build
+        run: |
+          npm run start -- --hostname 127.0.0.1 > /tmp/carepulse-auth-ui.log 2>&1 &
+          for attempt in $(seq 1 45); do
+            if curl --silent --fail http://127.0.0.1:3000/ > /dev/null; then exit 0; fi
+            sleep 2
+          done
+          cat /tmp/carepulse-auth-ui.log
+          exit 1
+      - name: Run Playwright auth page checks
+        run: node tests/auth-ui-v2/smoke.mjs
+      - name: Generate mobile Lighthouse reports
+        run: |
+          mkdir -p artifacts/lighthouse
+          export CHROME_PATH="$(node -e "process.stdout.write(require('playwright').chromium.executablePath())")"
+          npx lighthouse "http://127.0.0.1:3000/" --only-categories=performance,accessibility --form-factor=mobile --throttling-method=simulate --chrome-flags="--headless --no-sandbox" --output=json --output-path=artifacts/lighthouse/patient.json --quiet
+          npx lighthouse "http://127.0.0.1:3000/doctor/login" --only-categories=performance,accessibility --form-factor=mobile --throttling-method=simulate --chrome-flags="--headless --no-sandbox" --output=json --output-path=artifacts/lighthouse/doctor.json --quiet
+          npx lighthouse "http://127.0.0.1:3000/admin/staff-login" --only-categories=performance,accessibility --form-factor=mobile --throttling-method=simulate --chrome-flags="--headless --no-sandbox" --output=json --output-path=artifacts/lighthouse/staff.json --quiet
+          npx lighthouse "http://127.0.0.1:3000/?admin=true" --only-categories=performance,accessibility --form-factor=mobile --throttling-method=simulate --chrome-flags="--headless --no-sandbox" --output=json --output-path=artifacts/lighthouse/admin.json --quiet
+      - name: Enforce Lighthouse targets
+        run: node tests/auth-ui-v2/check-lighthouse.mjs artifacts/lighthouse
+      - name: Upload screenshots and reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: carepulse-auth-ui-v2-evidence
+          path: artifacts/
+          if-no-files-found: warn
+          retention-days: 14
