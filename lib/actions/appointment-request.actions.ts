@@ -2,7 +2,6 @@
 
 import { revalidatePath } from "next/cache";
 import { Query } from "node-appwrite";
-
 import { z } from "zod";
 
 import { canApproveAppointmentChange } from "@/lib/appointment-change-request";

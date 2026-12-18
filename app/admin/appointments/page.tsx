@@ -3,8 +3,8 @@ import { AdminAppointmentsTable } from "@/components/admin/AdminAppointmentsTabl
 import { ClinicWorkloadPanel } from "@/components/admin/ClinicWorkloadPanel";
 import { AppointmentCalendar } from "@/components/appointments/AppointmentCalendar";
 import { PasskeyModal } from "@/components/PasskeyModal";
-import { getAdminAppointmentCalendar, getRecentAppointmentList } from "@/lib/actions/appointment.actions";
 import { getAdminAppointmentChangeRequests } from "@/lib/actions/appointment-request.actions";
+import { getAdminAppointmentCalendar, getRecentAppointmentList } from "@/lib/actions/appointment.actions";
 import { getAdminServiceCatalog } from "@/lib/actions/catalog.actions";
 import { requireAdminPermission } from "@/lib/auth";
 import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
