@@ -1196,7 +1196,8 @@ assert.ok(patientAuthSource.includes('import { E164_PHONE_REGEX } from "@/lib/e1
 assert.ok(patientAuthSource.includes("phone: z.string().trim().regex(E164_PHONE_REGEX)"));
 assert.ok(patientAuthSource.includes("!E164_PHONE_REGEX.test(normalizedPhone)"));
 assert.ok(validationSource.includes('import { E164_PHONE_REGEX } from "@/lib/e164-phone";'));
-assert.equal((validationSource.match(/\\.regex\\(E164_PHONE_REGEX/g) || []).length, 3,
+assert.ok(!validationSource.includes("10,15"), "legacy loose phone regex must not remain in shared validation");
+assert.equal(validationSource.split(".regex(E164_PHONE_REGEX").length - 1, 3,
   "sign-in, patient registration and emergency contact schemas must share the same E.164 rule");
 assert.ok(patientOtpFormSource.includes("UserFormValidation") && patientOtpFormSource.includes("FormFieldType.PHONE_INPUT"),
   "OTP sign-in form must use the shared E.164 schema");

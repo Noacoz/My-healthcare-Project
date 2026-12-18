@@ -22,7 +22,8 @@ export const PatientFormValidation = z.object({
   email: z.string().email("Invalid email address"),
   phone: z
     .string()
-    .refine((phone) => /^\+\d{10,15}$/.test(phone), "Invalid phone number"),
+    .trim()
+    .regex(E164_PHONE_REGEX, "Invalid phone number"),
   birthDate: z.coerce.date<Date>(),
   gender: z.enum(["Male", "Female", "Other"]),
   address: z
