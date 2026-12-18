@@ -17,6 +17,7 @@ async function loadTypeScriptModule(relativePath) {
 const { generateBookableSlots } = await loadTypeScriptModule("lib/availability-slots.ts");
 const { parseDateTimeLocalInTimeZone, formatInTimeZone, getSupportedTimeZones, getTimeZoneOffsetLabel } = await loadTypeScriptModule("lib/timezone.ts");
 const { buildOtpRateLimitRowId, evaluateOtpRateLimit, evaluateOtpVerificationAttempt } = await loadTypeScriptModule("lib/otp-rate-limit.ts");
+const { isE164PhoneNumber } = await loadTypeScriptModule("lib/e164-phone.ts");
 const { isAuthorizedCronRequest } = await loadTypeScriptModule("lib/cron-auth.ts");
 const { getReminderAppointmentWindow, decideReminderClaim, getReminderRunHealth } = await loadTypeScriptModule("lib/reminder-scheduler-logic.ts");
 const { canDoctorAccessMedicalRecord, decideMedicalRecordSharingTransition } = await loadTypeScriptModule("lib/clinical-record-access.ts");
@@ -48,6 +49,26 @@ assert.equal(
   "ordinary Appwrite column types must still match exactly",
 );
 
+
+for (const number of [
+  "+254712345678",
+  "+14155552671",
+  "+442079460123",
+  "+1234567",
+  "+123456789012345",
+]) {
+  assert.equal(isE164PhoneNumber(number), true, "valid E.164 number should be accepted: " + number);
+}
+for (const number of [
+  "",
+  "letters",
+  "254712345678",
+  "+0123456789",
+  "+254712345678901234",
+  "+254 712 345 678",
+]) {
+  assert.equal(isE164PhoneNumber(number), false, "invalid E.164 number should be rejected: " + number);
+}
 
 const now = Date.parse("2026-12-16T08:00:00.000Z");
 const rules = {
@@ -1159,6 +1180,28 @@ const patientAuthSource = await readFile(
   new URL("../lib/actions/patient-auth.actions.ts", import.meta.url),
   "utf8",
 );
+const validationSource = await readFile(
+  new URL("../lib/validation.ts", import.meta.url),
+  "utf8",
+);
+const patientOtpFormSource = await readFile(
+  new URL("../components/forms/PatientForm.tsx", import.meta.url),
+  "utf8",
+);
+const patientRegistrationFormSource = await readFile(
+  new URL("../components/forms/RegisterForm.tsx", import.meta.url),
+  "utf8",
+);
+assert.ok(patientAuthSource.includes('import { E164_PHONE_REGEX } from "@/lib/e164-phone";'));
+assert.ok(patientAuthSource.includes("phone: z.string().trim().regex(E164_PHONE_REGEX)"));
+assert.ok(patientAuthSource.includes("!E164_PHONE_REGEX.test(normalizedPhone)"));
+assert.ok(validationSource.includes('import { E164_PHONE_REGEX } from "@/lib/e164-phone";'));
+assert.equal((validationSource.match(/\\.regex\\(E164_PHONE_REGEX/g) || []).length, 3,
+  "sign-in, patient registration and emergency contact schemas must share the same E.164 rule");
+assert.ok(patientOtpFormSource.includes("UserFormValidation") && patientOtpFormSource.includes("FormFieldType.PHONE_INPUT"),
+  "OTP sign-in form must use the shared E.164 schema");
+assert.ok(patientRegistrationFormSource.includes("PatientFormValidation") && patientRegistrationFormSource.includes("FormFieldType.PHONE_INPUT"),
+  "registration form must use the shared E.164 schema");
 assert.ok(patientAuthSource.includes('const OTP_EMAIL_REQUEST_LIMIT = 3'));
 assert.ok(patientAuthSource.includes('const OTP_IP_REQUEST_LIMIT = 10'));
 assert.ok(patientAuthSource.includes('requestHeaders.get("x-real-ip")'));

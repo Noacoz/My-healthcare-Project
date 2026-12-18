@@ -20,6 +20,7 @@ import {
   SESSION_COOKIE,
   isCrossRoleAccount,
 } from "@/lib/auth";
+import { E164_PHONE_REGEX } from "@/lib/e164-phone";
 import {
   buildOtpRateLimitRowId,
   evaluateOtpRateLimit,
@@ -74,7 +75,7 @@ type VerifyOtpParams = {
 const requestOtpSchema = z.object({
   name: z.string().trim().min(2).max(100),
   email: z.string().trim().email().max(255),
-  phone: z.string().trim().regex(/^\\+[1-9]\\d{6,14}$/),
+  phone: z.string().trim().regex(E164_PHONE_REGEX),
 }).strict();
 
 const OTP_EMAIL_REQUEST_LIMIT = 3;
@@ -276,7 +277,7 @@ export async function verifyPatientOtp({
       !/^\d{6}$/.test(normalizedCode) ||
       normalizedName.length < 2 ||
       normalizedName.length > 100 ||
-      !/^\+[1-9]\d{6,14}$/.test(normalizedPhone)
+      !E164_PHONE_REGEX.test(normalizedPhone)
     ) {
       return {
         success: false as const,
