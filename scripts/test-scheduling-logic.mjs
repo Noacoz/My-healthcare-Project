@@ -1003,10 +1003,6 @@ assert.ok(
   "Clinical migration index names must comply with Appwrite's 36-character key limit",
 );
 
-const appwriteConfig = JSON.parse(await readFile(
-  new URL("../appwrite.config.json", import.meta.url),
-  "utf8",
-));
 assert.ok(Array.isArray(appwriteConfig.tablesDB), "Appwrite CLI config must declare TablesDB databases");
 assert.ok(Array.isArray(appwriteConfig.tables), "Appwrite CLI config must declare TablesDB tables");
 assert.ok(!Array.isArray(appwriteConfig.collections), "Appwrite CLI config must not provision legacy DocumentsDB collections");
