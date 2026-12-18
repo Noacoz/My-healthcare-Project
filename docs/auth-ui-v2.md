@@ -2,6 +2,8 @@
 
 **Status:** Draft implementation, default-off feature flag.
 **Design selection:** Night Ward with an animated pulse signal.
+
+The owner-selected visual reference is represented by a cyan waveform inside a quiet outlined panel. The signal travels across a static pulse track using CSS only and becomes static when reduced motion is requested.
 **Branch:** `feature/auth-ui-v2`.
 
 ## Included
