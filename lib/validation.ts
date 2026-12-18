@@ -42,8 +42,7 @@ export const PatientFormValidation = z.object({
     .string()
     .trim()
     .regex(E164_PHONE_REGEX, "Invalid phone number"),
-      "Invalid phone number"
-    ),
+
   primaryPhysician: z.string().min(2, "Select at least one doctor"),
   insuranceProvider: z
     .string()
