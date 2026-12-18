@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+
 import { Client, TablesDB } from "node-appwrite";
 
 const REQUIRED_ENV = [
