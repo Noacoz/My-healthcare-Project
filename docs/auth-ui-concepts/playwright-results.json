@@ -1,0 +1,21 @@
+{
+  "status": "PASS",
+  "screenshots": 18,
+  "viewportWidths": [375, 768, 1440],
+  "themes": ["light", "dark"],
+  "concepts": ["clinical-calm", "night-ward", "guided-journey"],
+  "checks": [
+    {"name":"all concept/theme/viewport combinations render","result":"PASS"},
+    {"name":"landmark and labelled email input exist","result":"PASS"},
+    {"name":"email step advances to code step","result":"PASS"},
+    {"name":"paste of 123456 fills all six cells","result":"PASS"},
+    {"name":"back navigation returns to email","result":"PASS"},
+    {"name":"keyboard theme toggle","result":"PASS"},
+    {"name":"prefers-reduced-motion emulation","result":"PASS"}
+  ],
+  "lighthouse": {
+    "measured": false,
+    "reason": "Static concept prototype, not integrated Next.js authentication pages. Measure actual routes after the approved Phase B build."
+  },
+  "privacy": "No network requests, auth APIs, cookies, persistent storage, analytics, trackers, third-party scripts, or real patient data."
+}
