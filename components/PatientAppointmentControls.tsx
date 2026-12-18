@@ -19,6 +19,7 @@ export function PatientAppointmentControls({
   const [mode, setMode] = useState<ActionMode>("closed");
   const [schedule, setSchedule] = useState("");
   const [reason, setReason] = useState("");
+  const [rescheduleReason, setRescheduleReason] = useState("");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
 
@@ -43,10 +44,12 @@ export function PatientAppointmentControls({
         appointmentId,
         type: "reschedule",
         schedule: selectedDate,
+        reason: rescheduleReason,
       });
 
       setMode("closed");
       setSchedule("");
+      setRescheduleReason("");
       router.refresh();
     } catch (submitError) {
       setError(
@@ -101,14 +104,14 @@ export function PatientAppointmentControls({
             onClick={() => setMode("cancel")}
             className="rounded-lg border border-red-900 px-3 py-2 text-sm font-medium text-red-300 transition hover:bg-red-950"
           >
-            Cancel
+            Request cancellation
           </button>
         </div>
       )}
 
       {mode === "reschedule" && (
         <form onSubmit={submitReschedule} className="space-y-3 rounded-xl border border-dark-500 bg-dark-400 p-4">
-          <p className="text-xs leading-5 text-dark-700">This sends a change request to your doctor. Your current appointment remains unchanged until the doctor confirms the new time.</p>
+          <p className="text-xs leading-5 text-dark-700">This sends a change request to the clinic. Your current appointment remains unchanged until an administrator approves the new time.</p>
           <label className="block space-y-2 text-sm text-dark-700">
             <span>Preferred date and time ({timezone})</span>
             <input
@@ -119,14 +122,20 @@ export function PatientAppointmentControls({
               className="shad-input w-full rounded-md border p-3"
             />
           </label>
+          <label className="block space-y-2 text-sm text-dark-700">
+            <span>Reason for requesting a new time</span>
+            <textarea required minLength={2} maxLength={500} value={rescheduleReason}
+              onChange={(event) => setRescheduleReason(event.target.value)}
+              className="shad-textArea min-h-20 w-full rounded-md border p-3" />
+          </label>
           {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
           <div className="flex gap-2">
             <button
               type="submit"
-              disabled={pending}
+              disabled={pending || rescheduleReason.trim().length < 2}
               className="rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
             >
-              {pending ? "Sending request..." : "Send time request"}
+              {pending ? "Submitting request..." : "Submit time-change request"}
             </button>
             <button
               type="button"
@@ -143,7 +152,7 @@ export function PatientAppointmentControls({
       {mode === "cancel" && (
         <form onSubmit={submitCancellation} className="space-y-3 rounded-xl border border-dark-500 bg-dark-400 p-4">
           <label className="block space-y-2 text-sm text-dark-700">
-            <span>Reason for cancellation</span>
+            <span>Reason for cancellation request</span>
             <textarea
               required
               minLength={2}
@@ -161,7 +170,7 @@ export function PatientAppointmentControls({
               disabled={pending}
               className="rounded-lg bg-red-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
             >
-              {pending ? "Cancelling..." : "Confirm cancellation"}
+              {pending ? "Submitting request..." : "Submit cancellation request"}
             </button>
             <button
               type="button"

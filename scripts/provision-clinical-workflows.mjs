@@ -988,7 +988,7 @@ async function main() {
     "lab_order_cancelled",
     "lab_result_available",
   ]);
-  await ensureEnumElements(tableIds.notifications, "resourceType", ["lab_order"]);
+  await ensureEnumElements(tableIds.notifications, "resourceType", ["lab_order", "appointment_change_request"]);
   await ensureAppointmentDuration();
 
   await ensureIndex(tableIds.consultations, "doctorId_patientId_idx", "key", [

@@ -913,6 +913,14 @@ const notificationContracts = await readFile(
   new URL("../lib/server/operations.ts", import.meta.url),
   "utf8",
 );
+const notificationResourceProvisioner = await readFile(
+  new URL("../scripts/provision-notification-resource-type.mjs", import.meta.url),
+  "utf8",
+);
+const appwriteConfig = JSON.parse(await readFile(
+  new URL("../appwrite.config.json", import.meta.url),
+  "utf8",
+));
 for (const notificationType of [
   "lab_order_created",
   "lab_result_ready",
@@ -932,20 +940,42 @@ for (const notificationType of [
     "Clinical workflow migration must provision notification type " + notificationType,
   );
 }
+for (const resourceType of ["lab_order", "appointment_change_request"]) {
+  assert.ok(
+    notificationContracts.includes('| "' + resourceType + '"'),
+    "TypeScript notification resource contract must include " + resourceType,
+  );
+}
 assert.ok(
-  operationsMigration.includes('ensureEnumElements(notifications, "resourceType", ["lab_order"])'),
-  "Operations migration must add the lab_order notification resource type to existing installations",
+  operationsMigration.includes('ensureEnumElements(notifications, "resourceType", ["lab_order", "appointment_change_request"])'),
+  "Operations migration must add both the laboratory and appointment-change resource types",
 );
 assert.ok(
-  clinicalMigration.includes('ensureEnumElements(tableIds.notifications, "resourceType", ["lab_order"])'),
-  "Clinical workflow migration must add the lab_order notification resource type to existing installations",
+  clinicalMigration.includes('ensureEnumElements(tableIds.notifications, "resourceType", ["lab_order", "appointment_change_request"])'),
+  "Clinical migration must add both the laboratory and appointment-change resource types",
+);
+const notificationTable = appwriteConfig.tables.find((table) => table.$id === "notifications");
+const resourceTypeColumn = notificationTable?.columns.find((column) => column.key === "resourceType");
+assert.equal(resourceTypeColumn?.type, "string");
+assert.equal(resourceTypeColumn?.format, "enum");
+assert.equal(resourceTypeColumn?.required, true);
+assert.ok(resourceTypeColumn.elements.includes("lab_order"));
+assert.ok(resourceTypeColumn.elements.includes("appointment_change_request"));
+assert.ok(
+  notificationResourceProvisioner.includes("tablesDB.updateEnumColumn") &&
+  notificationResourceProvisioner.includes("APPWRITE_TEST_PROJECT_ID") &&
+  notificationResourceProvisioner.includes("CAREPULSE_ALLOW_NOTIFICATION_RESOURCE_TYPE_SCHEMA_CHANGE"),
+  "The dedicated migration must be guarded and use the enum update API on a test-only project",
 );
 assert.ok(
-  notificationContracts.includes('| "lab_order";'),
-  "TypeScript notification resource contract must include lab_order",
+  notificationResourceProvisioner.includes("new Set([...existingElements, newElement])") &&
+  !notificationResourceProvisioner.includes("deleteColumn") &&
+  !notificationResourceProvisioner.includes("deleteTable") &&
+  !notificationResourceProvisioner.includes("updateStringColumn"),
+  "The dedicated migration may add an enum element only; it must not remove values or retype schema",
 );
 
-console.log("PASS: laboratory notification TypeScript and Appwrite enum contracts.");
+console.log("PASS: notification resource-type TypeScript, schema and additive migration contracts.");
 
 for (const [name, migration] of [
   ["operations", operationsMigration],
@@ -973,10 +1003,6 @@ assert.ok(
   "Clinical migration index names must comply with Appwrite's 36-character key limit",
 );
 
-const appwriteConfig = JSON.parse(await readFile(
-  new URL("../appwrite.config.json", import.meta.url),
-  "utf8",
-));
 assert.ok(Array.isArray(appwriteConfig.tablesDB), "Appwrite CLI config must declare TablesDB databases");
 assert.ok(Array.isArray(appwriteConfig.tables), "Appwrite CLI config must declare TablesDB tables");
 assert.ok(!Array.isArray(appwriteConfig.collections), "Appwrite CLI config must not provision legacy DocumentsDB collections");
@@ -1063,4 +1089,43 @@ assert.ok(operationsMigration.includes("await seedHealthDepartments();"), "opera
 assert.ok(operationsMigration.includes('"DEPARTMENT_COLLECTION_ID"'), "department migration must require the configured department table");
 
 
+
+const { isValidPatientAppointmentChange, isValidAppointmentChangeReview, canApproveAppointmentChange } = await loadTypeScriptModule("lib/appointment-change-request.ts");
+assert.equal(isValidPatientAppointmentChange({ appointmentId: "appt-1", type: "cancel", cancellationReason: "No longer available" }), true);
+assert.equal(isValidPatientAppointmentChange({ appointmentId: "appt-1", type: "reschedule", schedule: new Date("2027-01-20T09:00:00.000Z"), reason: "Need a later time" }), true);
+assert.equal(isValidPatientAppointmentChange({ appointmentId: "appt-1", type: "reschedule", schedule: "bad-date", reason: "Need a later time" }), false);
+assert.equal(isValidPatientAppointmentChange({ appointmentId: "appt-1", type: "cancel", cancellationReason: "OK", patientId: "forged" }), false);
+assert.equal(isValidAppointmentChangeReview({ requestId: "req-1", decision: "reject" }), false,
+  "a rejection requires a reason");
+assert.equal(isValidAppointmentChangeReview({ requestId: "req-1", decision: "approve" }), true);
+const requestSnapshot = {
+  appointmentUpdatedAt: "2026-12-18T08:00:00.000Z",
+  requestSnapshot: "2026-12-18T08:00:00.000Z",
+  appointmentUserId: "user-a",
+  requestPatientUserId: "user-a",
+  appointmentStatus: "scheduled",
+  requestOriginalStatus: "scheduled",
+  appointmentSchedule: "2027-01-20T09:00:00.000Z",
+  requestOriginalSchedule: "2027-01-20T09:00:00.000Z",
+};
+assert.equal(canApproveAppointmentChange(requestSnapshot), true);
+assert.equal(canApproveAppointmentChange({ ...requestSnapshot, appointmentUpdatedAt: "2026-12-18T08:01:00.000Z" }), false,
+  "approval must fail when the appointment changed after request submission");
+assert.equal(canApproveAppointmentChange({ ...requestSnapshot, appointmentUserId: "user-b" }), false,
+  "approval must fail if appointment ownership does not match the request");
+
+const patientChangeAction = await readFile(new URL("../lib/actions/patient-appointment.actions.ts", import.meta.url), "utf8");
+assert.ok(patientChangeAction.includes('process.env.APPOINTMENT_REQUESTS_ENABLED === "true"'));
+assert.ok(patientChangeAction.includes("tablesDB.createRow("));
+assert.ok(!patientChangeAction.includes("tablesDB.updateRow("), "patients must never update appointment rows directly");
+const adminChangeAction = await readFile(new URL("../lib/actions/appointment-request.actions.ts", import.meta.url), "utf8");
+assert.ok(adminChangeAction.includes('requireAdminPermission("appointments:manage")'));
+assert.ok(adminChangeAction.includes("tablesDB.createTransaction("));
+assert.ok(adminChangeAction.includes("canApproveAppointmentChange"));
+assert.ok(adminChangeAction.includes('status: values.decision === "approve" ? "approved" : "rejected"'));
+const appointmentRequestMigration = await readFile(new URL("../scripts/provision-appointment-requests.mjs", import.meta.url), "utf8");
+assert.ok(appointmentRequestMigration.includes('process.argv.includes("--apply")'));
+assert.ok(appointmentRequestMigration.includes('CAREPULSE_ALLOW_APPOINTMENT_REQUESTS_SCHEMA_CHANGE !== "true"'));
+assert.ok(appointmentRequestMigration.includes("rowSecurity: true"));
+console.log("PASS: patient appointment change requests, admin approval transactions and guarded schema migration.");
 console.log("PASS: scheduling, timezone, UTF-8 cron-auth, reminder-claim and medical-record access assertions.");

@@ -338,7 +338,7 @@ async function main() {
     { key: "recipientUserId_isRead_idx", columns: ["recipientUserId", "isRead"] },
   ]);
   await ensureEnumElements(notifications, "type", ["appointment_reminder", "lab_order_created", "lab_result_ready", "lab_order_cancelled", "lab_result_available"]);
-  await ensureEnumElements(notifications, "resourceType", ["lab_order"]);
+  await ensureEnumElements(notifications, "resourceType", ["lab_order", "appointment_change_request"]);
 
   const availability = "doctor_availability";
   await provisionTable(availability, "Doctor Availability", [

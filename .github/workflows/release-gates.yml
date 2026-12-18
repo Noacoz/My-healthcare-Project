@@ -1,0 +1,51 @@
+name: CarePulse sequential release gates
+
+on:
+  push:
+    branches:
+      - main
+      - feature/appointment-change-requests
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      NEXT_PUBLIC_ENDPOINT: https://fra.cloud.appwrite.io/v1
+      PROJECT_ID: build-placeholder
+      API_KEY: build-placeholder
+      DATABASE_ID: carepulse
+      PATIENT_COLLECTION_ID: patients
+      DOCTOR_COLLECTION_ID: doctors
+      APPOINTMENT_COLLECTION_ID: appointments
+      NEXT_PUBLIC_BUCKET_ID: patient-documents
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Type-check
+        run: npx tsc --noEmit
+
+      - name: Run ESLint
+        run: npm run lint
+
+      - name: Build Next.js application
+        run: npm run build
+
+      - name: Run all unit and worker tests
+        run: |
+          node --check scripts/provision-notification-resource-type.mjs
+          npm run test:unit

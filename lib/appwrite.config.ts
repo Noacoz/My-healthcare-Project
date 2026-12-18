@@ -24,6 +24,7 @@ export const AUDIT_LOG_COLLECTION_ID = "audit_logs";
 export const AVAILABILITY_COLLECTION_ID = "doctor_availability";
 export const DEPARTMENT_COLLECTION_ID = "departments";
 export const SERVICE_COLLECTION_ID = "services";
+export const APPOINTMENT_REQUESTS_TABLE = "appointment_requests";
 
 const client = new sdk.Client();
 
