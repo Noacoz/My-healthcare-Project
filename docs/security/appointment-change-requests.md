@@ -29,8 +29,10 @@ Patient cancellation and rescheduling are requests, not direct appointment mutat
 - `APPOINTMENT_REQUESTS_ENABLED` is server-only and defaults to false.
 - When the flag is false or the table is missing, patient request actions fail closed. They never fall back to direct appointment updates.
 - Provision the private `appointment_requests` table only after a confirmed backup/export.
-- The migration script is dry-run by default and requires `--apply` plus `CAREPULSE_ALLOW_APPOINTMENT_REQUESTS_SCHEMA_CHANGE=true`.
-- This repository change does not execute the migration or modify production data.
+- The `appointment_requests` migration is dry-run by default and requires `--apply` plus `CAREPULSE_ALLOW_APPOINTMENT_REQUESTS_SCHEMA_CHANGE=true`.
+- Patient request notifications use the `appointment_change_request` resource type. Appwrite currently stores `notifications.resourceType` as a required enum. The dedicated `scripts/provision-notification-resource-type.mjs` migration is strictly additive, requires `APPWRITE_TEST_*` variables, refuses the project ID configured by this repository, and requires `--apply` plus `CAREPULSE_ALLOW_NOTIFICATION_RESOURCE_TYPE_SCHEMA_CHANGE=true`.
+- Run the notification enum migration only against a separate test Appwrite project first. No test project is currently connected, so do not run this migration against production; request owner approval and test-project access before any schema mutation.
+- This repository change does not execute either migration or modify production data.
 
 ## Known limitations
 

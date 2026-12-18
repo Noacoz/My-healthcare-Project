@@ -913,6 +913,14 @@ const notificationContracts = await readFile(
   new URL("../lib/server/operations.ts", import.meta.url),
   "utf8",
 );
+const notificationResourceProvisioner = await readFile(
+  new URL("../scripts/provision-notification-resource-type.mjs", import.meta.url),
+  "utf8",
+);
+const appwriteConfig = JSON.parse(await readFile(
+  new URL("../appwrite.config.json", import.meta.url),
+  "utf8",
+));
 for (const notificationType of [
   "lab_order_created",
   "lab_result_ready",
@@ -932,20 +940,42 @@ for (const notificationType of [
     "Clinical workflow migration must provision notification type " + notificationType,
   );
 }
+for (const resourceType of ["lab_order", "appointment_change_request"]) {
+  assert.ok(
+    notificationContracts.includes('| "' + resourceType + '"'),
+    "TypeScript notification resource contract must include " + resourceType,
+  );
+}
 assert.ok(
-  operationsMigration.includes('ensureEnumElements(notifications, "resourceType", ["lab_order"])'),
-  "Operations migration must add the lab_order notification resource type to existing installations",
+  operationsMigration.includes('ensureEnumElements(notifications, "resourceType", ["lab_order", "appointment_change_request"])'),
+  "Operations migration must add both the laboratory and appointment-change resource types",
 );
 assert.ok(
-  clinicalMigration.includes('ensureEnumElements(tableIds.notifications, "resourceType", ["lab_order"])'),
-  "Clinical workflow migration must add the lab_order notification resource type to existing installations",
+  clinicalMigration.includes('ensureEnumElements(tableIds.notifications, "resourceType", ["lab_order", "appointment_change_request"])'),
+  "Clinical migration must add both the laboratory and appointment-change resource types",
+);
+const notificationTable = appwriteConfig.tables.find((table) => table.$id === "notifications");
+const resourceTypeColumn = notificationTable?.columns.find((column) => column.key === "resourceType");
+assert.equal(resourceTypeColumn?.type, "string");
+assert.equal(resourceTypeColumn?.format, "enum");
+assert.equal(resourceTypeColumn?.required, true);
+assert.ok(resourceTypeColumn.elements.includes("lab_order"));
+assert.ok(resourceTypeColumn.elements.includes("appointment_change_request"));
+assert.ok(
+  notificationResourceProvisioner.includes("tablesDB.updateEnumColumn") &&
+  notificationResourceProvisioner.includes("APPWRITE_TEST_PROJECT_ID") &&
+  notificationResourceProvisioner.includes("CAREPULSE_ALLOW_NOTIFICATION_RESOURCE_TYPE_SCHEMA_CHANGE"),
+  "The dedicated migration must be guarded and use the enum update API on a test-only project",
 );
 assert.ok(
-  notificationContracts.includes('| "lab_order";'),
-  "TypeScript notification resource contract must include lab_order",
+  notificationResourceProvisioner.includes("new Set([...existingElements, newElement])") &&
+  !notificationResourceProvisioner.includes("deleteColumn") &&
+  !notificationResourceProvisioner.includes("deleteTable") &&
+  !notificationResourceProvisioner.includes("updateStringColumn"),
+  "The dedicated migration may add an enum element only; it must not remove values or retype schema",
 );
 
-console.log("PASS: laboratory notification TypeScript and Appwrite enum contracts.");
+console.log("PASS: notification resource-type TypeScript, schema and additive migration contracts.");
 
 for (const [name, migration] of [
   ["operations", operationsMigration],

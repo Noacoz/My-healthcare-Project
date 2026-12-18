@@ -31,7 +31,8 @@ export type NotificationResourceType =
   | "consultation"
   | "prescription"
   | "medical_record"
-  | "lab_order";
+  | "lab_order"
+  | "appointment_change_request";
 
 type NotificationInput = {
   recipientUserId: string;

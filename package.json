@@ -15,7 +15,8 @@
     "appwrite:provision-appointment-negotiation": "node --env-file=.env.local scripts/provision-appointment-negotiation.mjs",
     "appwrite:provision-operations": "node --env-file=.env.local scripts/provision-operations-suite.mjs",
     "test:unit": "node scripts/test-scheduling-logic.mjs && node --test scheduler/cloudflare/test/worker.test.mjs",
-    "appwrite:provision-appointment-requests": "node --env-file=.env.local scripts/provision-appointment-requests.mjs"
+    "appwrite:provision-appointment-requests": "node --env-file=.env.local scripts/provision-appointment-requests.mjs",
+    "appwrite:provision-notification-resource-type": "node scripts/provision-notification-resource-type.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.4.0",

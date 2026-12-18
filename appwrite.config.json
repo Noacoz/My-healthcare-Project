@@ -768,7 +768,9 @@
                         "appointment",
                         "consultation",
                         "prescription",
-                        "medical_record"
+                        "medical_record",
+                        "lab_order",
+                        "appointment_change_request"
                     ],
                     "format": "enum"
                 },
