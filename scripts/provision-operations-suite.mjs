@@ -1,9 +1,13 @@
 import { Client, ID, Query, TablesDB } from "node-appwrite";
 
 const fullSuiteArgs = new Set(process.argv.slice(2));
-if (!fullSuiteArgs.has("--full-operations-suite") || !fullSuiteArgs.has("--apply")) {
+if (
+  !fullSuiteArgs.has("--full-operations-suite") ||
+  !fullSuiteArgs.has("--apply") ||
+  !fullSuiteArgs.has("--backup-confirmed")
+) {
   throw new Error(
-    "The full operations-suite provisioner is disabled by default. Use npm run appwrite:provision-operations for the schedule-lock-only dry run. The full suite requires separate owner authorization and explicit --full-operations-suite --apply flags.",
+    "The full operations-suite provisioner is disabled by default. Use npm run appwrite:provision-operations for the schedule-lock-only dry run. The full suite requires separate owner authorization, a confirmed backup, and explicit --full-operations-suite --apply --backup-confirmed flags.",
   );
 }
 
