@@ -84,7 +84,7 @@ try {
   await admin.close();
   record("Administrator password reveal control");
 
-  assert.equal(externalRequests.size, 0, "No third-party requests are expected from auth pages");
+  assert.deepEqual([...externalRequests].sort(), [], "Unexpected external request origins from auth pages: " + [...externalRequests].sort().join(", "));
   record("No external network origins from auth pages");
 
   const output = {
