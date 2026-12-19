@@ -80,6 +80,7 @@ const requestOtpSchema = z.object({
 
 const OTP_EMAIL_REQUEST_LIMIT = 3;
 const OTP_IP_REQUEST_LIMIT = 10;
+const OTP_VERIFICATION_IP_LIMIT = 20;
 const OTP_REQUEST_WINDOW_MS = 15 * 60 * 1000;
 
 async function getTrustedClientIp() {
@@ -88,7 +89,7 @@ async function getTrustedClientIp() {
   return value && isIP(value) ? value : null;
 }
 
-async function consumeOtpRequestRateLimit(scope: "email" | "ip", identifier: string, limit: number) {
+async function consumeOtpRequestRateLimit(scope: "email" | "ip" | "verify-ip", identifier: string, limit: number) {
   if (!DATABASE_ID || !API_KEY) throw new Error("OTP_RATE_LIMIT_STORAGE_NOT_CONFIGURED");
   const rowId = buildOtpRateLimitRowId(scope, identifier, API_KEY);
   const transaction = await tablesDB.createTransaction({ ttl: 20 });
@@ -272,8 +273,8 @@ export async function verifyPatientOtp({
     const normalizedPhone = phone.trim();
 
     if (
-      !tokenId ||
-      tokenId.length > 128 ||
+      typeof tokenId !== "string" ||
+      !/^[A-Za-z0-9][A-Za-z0-9._-]{0,35}$/.test(tokenId) ||
       !/^\d{6}$/.test(normalizedCode) ||
       normalizedName.length < 2 ||
       normalizedName.length > 100 ||
@@ -282,6 +283,26 @@ export async function verifyPatientOtp({
       return {
         success: false as const,
         error: "Please enter the six-digit code and check your details.",
+      };
+    }
+
+    const clientIp = await getTrustedClientIp();
+    if (!clientIp) {
+      return {
+        success: false as const,
+        error: "We could not verify your code right now. Please try again.",
+      };
+    }
+
+    const verificationIpAllowed = await consumeOtpRequestRateLimit(
+      "verify-ip",
+      clientIp,
+      OTP_VERIFICATION_IP_LIMIT,
+    );
+    if (!verificationIpAllowed) {
+      return {
+        success: false as const,
+        error: "Too many verification attempts. Please wait before trying again.",
       };
     }
 
