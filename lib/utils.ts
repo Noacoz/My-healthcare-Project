@@ -1,6 +1,8 @@
 import { type ClassValue, clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
 
+import { getTimeZoneDisplayLabel } from "@/lib/timezone";
+
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
@@ -11,7 +13,11 @@ export const parseStringify = <T>(value: T): T =>
 export const convertFileToUrl = (file: File) => URL.createObjectURL(file);
 
 // FORMAT DATE TIME
-export const formatDateTime = (dateString: Date | string, timeZone: string = Intl.DateTimeFormat().resolvedOptions().timeZone) => {
+export const formatDateTime = (dateString: Date | string, timeZone = "Africa/Nairobi") => {
+  const date = new Date(dateString);
+  if (!Number.isFinite(date.getTime())) {
+    return { dateTime: "Time unavailable", dateDay: "Date unavailable", dateOnly: "Date unavailable", timeOnly: "Time unavailable" };
+  }
   const dateTimeOptions: Intl.DateTimeFormatOptions = {
     // weekday: "short", // abbreviated weekday name (e.g., 'Mon')
     month: "short", // abbreviated month name (e.g., 'Oct')
@@ -45,10 +51,11 @@ export const formatDateTime = (dateString: Date | string, timeZone: string = Int
     timeZone: timeZone, // use the provided timezone
   };
 
+  const zoneLabel = getTimeZoneDisplayLabel(date, timeZone);
   const formattedDateTime: string = new Date(dateString).toLocaleString(
     "en-US",
     dateTimeOptions
-  );
+  ) + " " + zoneLabel;
 
   const formattedDateDay: string = new Date(dateString).toLocaleString(
     "en-US",
@@ -63,7 +70,7 @@ export const formatDateTime = (dateString: Date | string, timeZone: string = Int
   const formattedTime: string = new Date(dateString).toLocaleString(
     "en-US",
     timeOptions
-  );
+  ) + " " + zoneLabel;
 
   return {
     dateTime: formattedDateTime,

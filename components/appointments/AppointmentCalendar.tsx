@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
-import { parseDateTimeLocalInTimeZone } from "@/lib/timezone";
+import { formatInTimeZone, parseDateTimeLocalInTimeZone } from "@/lib/timezone";
 
 type CalendarAppointment = {
   $id: string;
@@ -56,10 +56,7 @@ function mondayOf(date: Date, timezone: string) {
 }
 
 function formatTime(value: string | Date, timezone: string) {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? "Invalid time"
-    : date.toLocaleTimeString([], { timeZone: timezone, hour: "2-digit", minute: "2-digit" });
+  return formatInTimeZone(value, timezone, { hour: "2-digit", minute: "2-digit" });
 }
 
 function formatDate(date: Date, timezone: string, options: Intl.DateTimeFormatOptions) {
