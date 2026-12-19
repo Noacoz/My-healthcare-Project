@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
-import { DATABASE_ID, tablesDB } from "@/lib/appwrite.config";
+import { isClinicTimezoneChangeAllowed } from "@/lib/appointment-schedule-lock-logic";
+import { APPOINTMENT_SCHEDULE_LOCK_SECRET, DATABASE_ID, tablesDB } from "@/lib/appwrite.config";
 import { requireAdminPermission } from "@/lib/auth";
 import { DEFAULT_CLINIC_RULES, getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import { createCarePulseAuditEvent } from "@/lib/server/operations";
@@ -38,13 +39,37 @@ export async function saveClinicSchedulingRules(input: unknown) {
 
   try {
     let exists = true;
+    let currentRules: Record<string, unknown> | null = null;
     try {
-      await tablesDB.getRow({ databaseId: DATABASE_ID, tableId, rowId: "default" });
+      currentRules = await tablesDB.getRow({ databaseId: DATABASE_ID, tableId, rowId: "default" });
     } catch (error) {
       const appwriteError = error as { code?: number };
       if (appwriteError?.code === 404) exists = false;
       else throw error;
     }
+
+    const currentTimezone = typeof currentRules?.timezone === "string"
+      ? currentRules.timezone
+      : DEFAULT_CLINIC_RULES.timezone;
+    if (currentTimezone !== parsed.data.timezone) {
+      let scheduleLocksProvisioned = true;
+      try {
+        await tablesDB.getTable({ databaseId: DATABASE_ID, tableId: "appointment_schedule_locks" });
+      } catch (error) {
+        const appwriteError = error as { code?: number };
+        if (appwriteError?.code === 404) scheduleLocksProvisioned = false;
+        else throw error;
+      }
+
+      const scheduleLocksActive = Boolean(APPOINTMENT_SCHEDULE_LOCK_SECRET) || scheduleLocksProvisioned;
+      if (!isClinicTimezoneChangeAllowed(currentTimezone, parsed.data.timezone, scheduleLocksActive)) {
+        return {
+          success: false as const,
+          error: "Clinic timezone cannot be changed while scheduling locks are active. Contact the platform owner for a controlled timezone migration.",
+        };
+      }
+    }
+
     const saved = exists
       ? await tablesDB.updateRow({ databaseId: DATABASE_ID, tableId, rowId: "default", data: parsed.data })
       : await tablesDB.createRow({ databaseId: DATABASE_ID, tableId, rowId: "default", data: parsed.data });

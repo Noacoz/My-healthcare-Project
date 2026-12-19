@@ -27,8 +27,33 @@ const { CAREPULSE_ROLES, getCarePulseRolePermissions, hasCarePulsePermission } =
 const { matchesAppwriteColumnType } = await loadTypeScriptModule("lib/appwrite-schema.ts");
 const { buildOtpRateLimitRowId, evaluateOtpRateLimit, evaluateOtpVerificationAttempt } = await loadTypeScriptModule("lib/otp-rate-limit.ts");
 const { isE164PhoneNumber } = await loadTypeScriptModule("lib/e164-phone.ts");
-const { getClinicDatesCovered, deriveScheduleLockRowId, buildAppointmentScheduleLocks, buildWaitlistMembershipLock } = await loadTypeScriptModule("lib/appointment-schedule-lock-logic.ts");
+const { getClinicDatesCovered, deriveScheduleLockRowId, buildAppointmentScheduleLocks, buildWaitlistMembershipLock, isClinicTimezoneChangeAllowed } = await loadTypeScriptModule("lib/appointment-schedule-lock-logic.ts");
 const { hasActiveWaitlistOfferOverlap, resolveWaitlistAppointmentReason } = await loadTypeScriptModule("lib/waitlist-scheduling-logic.ts");
+assert.equal(
+  isClinicTimezoneChangeAllowed("Africa/Nairobi", "Africa/Nairobi", true),
+  true,
+  "saving unchanged timezone while locks are active is allowed",
+);
+assert.equal(
+  isClinicTimezoneChangeAllowed("Africa/Nairobi", "UTC", false),
+  true,
+  "timezone can be set before scheduling locks are activated",
+);
+assert.equal(
+  isClinicTimezoneChangeAllowed("Africa/Nairobi", "UTC", true),
+  false,
+  "timezone changes must be blocked after schedule locks are active",
+);
+const schedulingRulesActionSource = await readFile(
+  new URL("../lib/actions/scheduling-rules.actions.ts", import.meta.url),
+  "utf8",
+);
+assert.ok(
+  schedulingRulesActionSource.includes('tablesDB.getTable({ databaseId: DATABASE_ID, tableId: "appointment_schedule_locks" })') &&
+    schedulingRulesActionSource.includes("Boolean(APPOINTMENT_SCHEDULE_LOCK_SECRET)"),
+  "timezone changes must be blocked when the lock table or dedicated lock secret is present",
+);
+
 const { reserveAppointmentScheduleLocks } = await loadTypeScriptModule("lib/appointment-schedule-lock-transaction.ts");
 const { updateRowIfSnapshotCurrent } = await loadTypeScriptModule("lib/transactional-row.ts");
 
