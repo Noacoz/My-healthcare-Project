@@ -8,6 +8,7 @@ import {
   type FieldValues,
 } from "react-hook-form";
 import PhoneInput from "react-phone-number-input";
+import flags from "react-phone-number-input/flags";
 
 import { Checkbox } from "./ui/checkbox";
 import {
@@ -98,6 +99,7 @@ const RenderInput = <
       return (
         <FormControl>
           <PhoneInput
+            flags={flags}
             defaultCountry="US"
             placeholder={props.placeholder}
             international
