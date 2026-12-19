@@ -3,10 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
+import { isClinicTimezoneChangeAllowed } from "@/lib/appointment-schedule-lock-logic";
 import { APPOINTMENT_SCHEDULE_LOCK_SECRET, DATABASE_ID, tablesDB } from "@/lib/appwrite.config";
 import { requireAdminPermission } from "@/lib/auth";
 import { DEFAULT_CLINIC_RULES, getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
-import { isClinicTimezoneChangeAllowed } from "@/lib/appointment-schedule-lock-logic";
 import { createCarePulseAuditEvent } from "@/lib/server/operations";
 
 const schema = z.object({
