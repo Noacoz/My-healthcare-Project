@@ -152,7 +152,7 @@ The waitlist reason disclosure described in CRITICAL-01 must be fixed before ena
 - Lighthouse accessibility: 100 for admin, doctor, patient and staff.
 - Lighthouse performance: admin 96, doctor 98, patient 92, staff 96.
 - The automated UI tests do not replace manual assistive-technology testing or a complete OTP/registration/upload acceptance test.
-- Production Vercel flag state was not independently inspected.
+- Production Vercel flag state was checked read-only: `NEXT_PUBLIC_AUTH_UI_V2` is absent, and the live login surfaces render the legacy UI. The V2 flag is therefore off in Production.
 
 ## 7. Security scans and dependency review
 
@@ -166,12 +166,20 @@ The waitlist reason disclosure described in CRITICAL-01 must be fixed before ena
 - Test fixtures reviewed are synthetic; no actual patient records were identified.
 - No TODO/FIXME/HACK markers were found in the 64 changed files.
 
-### Not completed — do not treat as passed
+### Follow-up scans — completed
 
-- Gitleaks or equivalent full-tree and full-history secret scan was not run. A local repository mirror could not be obtained in this environment, and the GitHub secret-scanning alert endpoint was unavailable through the connected interface.
-- No CodeQL workflow or ESLint security plugin/ruleset is configured. Existing ESLint is general project linting, not a security-specific static analysis scan.
-- The full-history secret scan and an appropriate static security scan remain required gates.
-- A full-tree `NEXT_PUBLIC_` secret scan was not independently completed; the reviewed changed files contained only the public configuration values listed above.
+- Full-history Gitleaks scan: **PASS**, run `50500004629` on main commit `b157c772b2855281f0d541b0025513fe5c52bbd9`. The workflow checks out full Git history (`fetch-depth: 0`).
+- CodeQL JavaScript/TypeScript security-extended analysis: **PASS**, run `50500004629`.
+- Main quality checks after the scan workflow merge: **PASS**, run `50500004624`.
+- Read-only Vercel environment inventory was inspected without decrypting values. It contains 11 variables. The only `NEXT_PUBLIC_` variables are `NEXT_PUBLIC_BUCKET_ID` and `NEXT_PUBLIC_ENDPOINT`, both classified as public configuration (not secrets). No `NEXT_PUBLIC_*` secret variable was present, and Vercel reported no environment security issues.
+- `CAREPULSE_SCHEDULE_LOCK_SECRET`, `APPOINTMENT_REQUESTS_ENABLED` and `NEXT_PUBLIC_AUTH_UI_V2` are absent from the current Vercel environment inventory. The lock secret absence is consistent with the owner's stated production state; the feature flags remain off by default.
+- The full-history scan supersedes the initial review's outstanding Gitleaks/CodeQL gate. No secret values were decrypted or copied into this report.
+
+### Remaining limitations — do not treat as passed
+
+- The production Appwrite schema was not independently queried or modified. The owner-supplied state says the schedule lock table is absent.
+- The scoped provisioner's production dry-run has not been executed because the execution environment does not have `APPWRITE_MIGRATION_API_KEY`. Do not share its value in chat. The owner can run the dry-run from PR #29's branch using the local `.env.local`.
+- No production backup/export has yet been confirmed.
 
 ## 8. CSP, uploads, downloads and cron
 
@@ -209,3 +217,38 @@ The waitlist reason disclosure described in CRITICAL-01 must be fixed before ena
 ## 11. Actions explicitly not performed
 
 No merge, deployment, manual production deployment, Vercel environment change, API key scope change, key rotation, admin password change, data deletion, production schema change, or force-push was performed during this review.
+
+
+## 12. Post-review remediation and production verification
+
+### 12.1 Remediation PRs
+
+| PR | Finding | Status | Main commit / evidence |
+|---|---|---|---|
+| #23 | CRITICAL-01 waitlist reason disclosure | Merged; CI and production smoke passed | `f3f736f5b2ba65117640e9f1806bde199d9dbff5`; main CI `50498479577` |
+| #27 | HIGH-01 OTP verification IP abuse | Merged; CI and production smoke passed | `8fd828527445665d064fe84fec2b23f10f1044b8`; main CI `50499123314` |
+| #28 | HIGH-02 timezone lock namespace race | Merged; CI and production smoke passed | `c6550f026041a01daadaef912e5014e141fccb55`; main CI `50499522502` |
+| #29 | HIGH-03 unsafe broad provisioning | Open; PR CI passed; awaiting owner production prerequisites | `fix/scoped-schedule-lock-provisioner-after-main`; PR CI `50499487757` |
+| #30 | Full-history Gitleaks and CodeQL gates | Merged; both security scans and main CI passed | `b157c772b2855281f0d541b0025513fe5c52bbd9`; scan run `50500004629` |
+
+PRs #24, #25 and #26 were closed as superseded after their changes were reapplied on current main. No force-push was used.
+
+### 12.2 Latest production deployment and smoke test
+
+Latest reviewed main after PR #30: `b157c772b2855281f0d541b0025513fe5c52bbd9`.
+
+- Vercel deployment: `dpl_81bnU1enbdi3EMMWH43trpdxUWtc` — **READY**.
+- Main CI: `50500004624` — **SUCCESS**.
+- Gitleaks full-history scan: `50500004629` — **SUCCESS**.
+- CodeQL JavaScript/TypeScript: `50500004629` — **SUCCESS**.
+- Signed-out production checks: home page loaded; `/admin` and synthetic `/patients/**` routes revealed no patient data; staff/doctor routes showed login surfaces only.
+- CSP included Appwrite HTTPS and WSS origins. CSS, JavaScript and logo assets returned HTTP 200.
+- No Vercel environment variable or project setting was changed.
+
+### 12.3 Current production blockers
+
+- Vercel Production does not currently contain `CAREPULSE_SCHEDULE_LOCK_SECRET`.
+- The owner has not confirmed a production backup/export.
+- The owner has not supplied a secure execution context containing `APPWRITE_MIGRATION_API_KEY`; its value must never be sent in chat.
+- PR #29 is ready for review and has passed CI, but remains unmerged pending the owner's backup and lock-secret sequence. Its dry-run plan is limited to the single `appointment_schedule_locks` table and its four columns.
+- Do not merge #14, #20 or any scheduling-dependent PR until the owner confirms the production lock table and secret readiness.
