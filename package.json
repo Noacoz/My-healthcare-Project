@@ -13,7 +13,8 @@
     "appwrite:provision-doctors": "node --env-file=.env.local scripts/provision-doctor-registry.mjs",
     "appwrite:provision-clinical": "node --env-file=.env.local scripts/provision-clinical-workflows.mjs",
     "appwrite:provision-appointment-negotiation": "node --env-file=.env.local scripts/provision-appointment-negotiation.mjs",
-    "appwrite:provision-operations": "node --env-file=.env.local scripts/provision-operations-suite.mjs",
+    "appwrite:provision-operations": "node --env-file=.env.local scripts/provision-appointment-schedule-locks.mjs --dry-run",
+    "appwrite:apply-schedule-locks": "node --env-file=.env.local scripts/provision-appointment-schedule-locks.mjs --apply",
     "test:unit": "node scripts/test-scheduling-logic.mjs && node --test scheduler/cloudflare/test/worker.test.mjs && node scripts/test-ai-egress-gate.mjs"
   },
   "dependencies": {
