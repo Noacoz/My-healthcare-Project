@@ -2023,3 +2023,14 @@ for (const header of ["Strict-Transport-Security", "X-Content-Type-Options", "X-
   assert.ok(securityConfig.includes(header), "Missing security header " + header);
 }
 console.log("PASS: Sentry PII scrubbers, span filtering, Replay removal, nonce CSP and HTTP security headers.");
+
+const { hasAdminPatientRoleConflict } = await loadTypeScriptModule("lib/auth-role-boundaries.ts");
+assert.equal(hasAdminPatientRoleConflict(["admin", "patient"]), true, "accounts carrying both admin and patient labels are rejected");
+assert.equal(hasAdminPatientRoleConflict(["admin"]), false, "admin-only accounts do not trigger the conflicting-label guard");
+assert.equal(hasAdminPatientRoleConflict(["patient"]), false, "patient-only accounts do not trigger the conflicting-label guard");
+assert.equal(hasAdminPatientRoleConflict(["admin", "doctor"]), false, "admin and doctor labels remain governed by the existing role policy");
+
+const adminAuthGuardSource = await readFile(new URL("../lib/auth.ts", import.meta.url), "utf8");
+const adminLoginSource = await readFile(new URL("../lib/actions/auth.actions.ts", import.meta.url), "utf8");
+assert.match(adminAuthGuardSource, /hasAdminPatientRoleConflict\(user\.labels\)/, "admin authorization guards must enforce the conflicting-label policy");
+assert.match(adminLoginSource, /role === "admin" && hasAdminPatientRoleConflict\(account\.labels\)/, "administrator login must reject conflicting labels before setting administrator session cookies");
