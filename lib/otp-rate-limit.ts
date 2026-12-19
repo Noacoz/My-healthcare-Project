@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 
-export type OtpRateLimitScope = "email" | "ip";
+export type OtpRateLimitScope = "email" | "ip" | "verify-ip";
 
 export type OtpRateLimitRecord = {
   failures?: unknown;
@@ -21,7 +21,7 @@ export function buildOtpRateLimitRowId(
   if (!identifier || !secret) throw new Error("OTP_RATE_LIMIT_IDENTIFIER_REQUIRED");
   // Keep row IDs within Appwrite's 36-character limit while retaining
   // 120 bits of keyed digest output for collision resistance.
-  const prefix = scope === "email" ? "otp-e-" : "otp-i-";
+  const prefix = scope === "email" ? "otp-e-" : scope === "ip" ? "otp-i-" : "otp-v-";
   const digest = createHmac("sha256", secret).update(identifier).digest("hex");
   return prefix + digest.slice(0, 36 - prefix.length);
 }
