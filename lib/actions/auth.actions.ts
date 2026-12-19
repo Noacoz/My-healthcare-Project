@@ -14,6 +14,7 @@ import {
   SESSION_COOKIE,
   isCrossRoleAccount,
 } from "@/lib/auth";
+import { hasAdminPatientRoleConflict } from "@/lib/auth-role-boundaries";
 import { hasCarePulsePermission } from "@/lib/iam";
 
 type LoginResult = { ok: true } | { ok: false };
@@ -99,6 +100,13 @@ async function createRoleSession(
     const account = await new Account(
       createSessionClient(session.secret)
     ).get();
+
+    if (role === "admin" && hasAdminPatientRoleConflict(account.labels)) {
+      await new Account(createSessionClient(session.secret))
+        .deleteSession("current")
+        .catch(() => undefined);
+      return { ok: false };
+    }
 
     const hasRole = account.labels.includes(role);
     const conflictingRole = role === "admin" ? "doctor" : "admin";
