@@ -68,6 +68,7 @@ export async function requireDoctor() {
 export async function requireAdminWorkspace() {
   const user = await getAccountFromCookie(SESSION_COOKIE);
   if (
+    hasAdminPatientRoleConflict(user.labels) ||
     (!isCrossRoleAccount(user) && (user.labels.includes("doctor") || user.labels.includes("patient"))) ||
     !hasCarePulsePermission(user.labels, "dashboard:admin:read")
   ) {
