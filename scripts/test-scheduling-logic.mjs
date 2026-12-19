@@ -80,7 +80,7 @@ assert.throws(
   /row security must be enabled/,
 );
 assert.throws(
-  () => buildAppointmentScheduleLockProvisioningPlan({ enabled: true, rowSecurity: true, $permissions: ["read(\\"any\\")"] }, []),
+  () => buildAppointmentScheduleLockProvisioningPlan({ enabled: true, rowSecurity: true, $permissions: ["read:any"] }, []),
   /permissions must be empty/,
 );
 assert.throws(
