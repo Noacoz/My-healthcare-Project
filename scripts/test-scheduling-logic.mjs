@@ -1239,3 +1239,9 @@ assert.ok(otpCleanupScript.includes("MAX_ROWS_PER_RUN = 500"), "OTP cleanup must
 console.log("PASS: OTP per-email/IP HMAC rate-limit logic and guarded expiry cleanup assertions.");
 
 console.log("PASS: scheduling, timezone, UTF-8 cron-auth, reminder-claim and medical-record access assertions.");
+
+const { hasAdminPatientRoleConflict } = await loadTypeScriptModule("lib/auth-role-boundaries.ts");
+assert.equal(hasAdminPatientRoleConflict(["admin", "patient"]), true, "accounts carrying both admin and patient labels are rejected");
+assert.equal(hasAdminPatientRoleConflict(["admin"]), false, "admin-only accounts do not trigger the conflicting-label guard");
+assert.equal(hasAdminPatientRoleConflict(["patient"]), false, "patient-only accounts do not trigger the conflicting-label guard");
+assert.equal(hasAdminPatientRoleConflict(["admin", "doctor"]), false, "admin and doctor labels remain governed by the existing role policy");
