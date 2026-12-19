@@ -408,6 +408,9 @@ export async function setDoctorAppointmentOutcome(
   appointmentId: string,
   outcome: "completed" | "no_show"
 ) {
+  let transactionId: string | undefined;
+  let transactionOpen = false;
+
   try {
     if (
       typeof appointmentId !== "string" ||
@@ -421,10 +424,15 @@ export async function setDoctorAppointmentOutcome(
     }
 
     const doctor = await getDoctorContext();
+    const transaction = await tablesDB.createTransaction({ ttl: 30 });
+    transactionId = transaction.$id;
+    transactionOpen = true;
+
     const appointment = await tablesDB.getRow({
       databaseId: DATABASE_ID!,
       tableId: APPOINTMENT_COLLECTION_ID!,
       rowId: appointmentId,
+      transactionId,
     });
 
     if (
@@ -450,8 +458,12 @@ export async function setDoctorAppointmentOutcome(
       databaseId: DATABASE_ID!,
       tableId: APPOINTMENT_COLLECTION_ID!,
       rowId: appointmentId,
+      transactionId,
       data: { status: outcome },
     });
+
+    await tablesDB.updateTransaction({ transactionId, commit: true });
+    transactionOpen = false;
 
     const sideEffects = await Promise.allSettled([
       createCarePulseNotification({
@@ -541,9 +553,16 @@ export async function setDoctorAppointmentOutcome(
       success: false as const,
       error: "The appointment outcome could not be saved.",
     };
+  } finally {
+    if (transactionOpen && transactionId) {
+      try {
+        await tablesDB.updateTransaction({ transactionId, rollback: true });
+      } catch {
+        // The transaction may have expired or already been finalized.
+      }
+    }
   }
 }
-
 export async function getAssignedPatientClinicalContext(appointmentId: string) {
   try {
     if (
