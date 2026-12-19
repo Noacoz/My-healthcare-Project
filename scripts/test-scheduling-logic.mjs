@@ -2034,3 +2034,7 @@ const adminAuthGuardSource = await readFile(new URL("../lib/auth.ts", import.met
 const adminLoginSource = await readFile(new URL("../lib/actions/auth.actions.ts", import.meta.url), "utf8");
 assert.match(adminAuthGuardSource, /hasAdminPatientRoleConflict\(user\.labels\)/, "admin authorization guards must enforce the conflicting-label policy");
 assert.match(adminLoginSource, /role === "admin" && hasAdminPatientRoleConflict\(account\.labels\)/, "administrator login must reject conflicting labels before setting administrator session cookies");
+
+const patientActionsSource = await readFile(new URL("../lib/actions/patient.actions.ts", import.meta.url), "utf8");
+assert.doesNotMatch(patientActionsSource, /export\s+(?:const|async function|function)\s+createUser\b/, "unused patient account-creation action must not be exported");
+assert.doesNotMatch(patientActionsSource, /\busers\.create\s*\(/, "patient actions must not expose an unguarded account-creation path");
