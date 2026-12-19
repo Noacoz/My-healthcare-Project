@@ -17,6 +17,7 @@ jobs:
       NEXT_PUBLIC_ENDPOINT: https://fra.cloud.appwrite.io/v1
       PROJECT_ID: build-placeholder
       API_KEY: build-placeholder
+      CAREPULSE_SCHEDULE_LOCK_SECRET: build-placeholder-build-placeholder
       DATABASE_ID: carepulse
       PATIENT_COLLECTION_ID: patients
       DOCTOR_COLLECTION_ID: doctors
