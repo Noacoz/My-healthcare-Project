@@ -2053,3 +2053,13 @@ assert.ok(nextOfferFailureLog, "waitlist follow-up failure must retain a structu
 assert.doesNotMatch(nextOfferFailureLog[0], /error\.message|message:/, "waitlist follow-up logs must not include raw exception text");
 assert.match(nextOfferFailureLog[0], /code: appwriteError\?\.code/);
 assert.match(nextOfferFailureLog[0], /type: appwriteError\?\.type/);
+
+const doctorOutcomeSource = await readFile(new URL("../lib/actions/clinical.actions.ts", import.meta.url), "utf8");
+const doctorOutcomeStart = doctorOutcomeSource.indexOf("export async function setDoctorAppointmentOutcome(");
+const doctorOutcomeEnd = doctorOutcomeSource.indexOf("\nexport async function ", doctorOutcomeStart + 1);
+const doctorOutcome = doctorOutcomeSource.slice(doctorOutcomeStart, doctorOutcomeEnd);
+assert.match(doctorOutcome, /tablesDB\.createTransaction\(\{\s*ttl:\s*30\s*\}\)/, "doctor appointment outcomes must start a short Appwrite transaction");
+assert.match(doctorOutcome, /tablesDB\.getRow\(\{[\s\S]*?transactionId,[\s\S]*?\}\)/, "doctor appointment snapshot must be read inside the transaction");
+assert.match(doctorOutcome, /tablesDB\.updateRow\(\{[\s\S]*?transactionId,[\s\S]*?data:\s*\{\s*status:\s*outcome\s*\}/, "doctor outcome update must use the same transaction as its snapshot");
+assert.ok(doctorOutcome.indexOf("transactionId, commit: true") < doctorOutcome.indexOf("const sideEffects"), "appointment outcome transaction must commit before notification and audit side effects");
+assert.match(doctorOutcome, /transactionId, rollback: true/, "failed doctor outcome requests must roll back an open transaction");
