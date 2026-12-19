@@ -1642,10 +1642,14 @@ const otpRateNow = Date.parse("2026-12-18T09:00:00.000Z");
 const emailRateId = buildOtpRateLimitRowId("email", "patient@example.test", "unit-test-secret");
 const sameEmailRateId = buildOtpRateLimitRowId("email", "patient@example.test", "unit-test-secret");
 const ipRateId = buildOtpRateLimitRowId("ip", "192.0.2.10", "unit-test-secret");
+const verificationIpRateId = buildOtpRateLimitRowId("verify-ip", "192.0.2.10", "unit-test-secret");
 assert.equal(emailRateId, sameEmailRateId, "email HMAC identifiers must be deterministic");
 assert.equal(emailRateId.length, 36, "Appwrite rate-limit row IDs must fit the 36-character limit");
 assert.ok(emailRateId.startsWith("otp-e-"));
 assert.ok(ipRateId.startsWith("otp-i-"));
+assert.ok(verificationIpRateId.startsWith("otp-v-"));
+assert.equal(verificationIpRateId.length, 36);
+assert.notEqual(verificationIpRateId, ipRateId, "verification IP limits must use a distinct HMAC namespace");
 assert.equal(emailRateId.slice("otp-e-".length).length, 30, "email row IDs retain 120 bits of HMAC output");
 assert.equal(ipRateId.slice("otp-i-".length).length, 30, "IP row IDs retain 120 bits of HMAC output");
 assert.notEqual(emailRateId, ipRateId, "email and IP scopes must never collide");
@@ -1757,6 +1761,15 @@ assert.ok(patientOtpFormSource.includes("UserFormValidation") && patientOtpFormS
 assert.ok(patientRegistrationFormSource.includes("PatientFormValidation") && patientRegistrationFormSource.includes("FormFieldType.PHONE_INPUT"),
   "registration form must use the shared E.164 schema");
 assert.ok(patientAuthSource.includes('const OTP_EMAIL_REQUEST_LIMIT = 3'));
+assert.ok(patientAuthSource.includes('const OTP_VERIFICATION_IP_LIMIT = 20'));
+assert.ok(
+  patientAuthSource.indexOf('consumeOtpRequestRateLimit("verify-ip"') <
+    patientAuthSource.indexOf("reservePatientOtpVerificationAttempt(tokenId)"),
+  "trusted-IP verification rate limiting must happen before token reservation",
+);
+assert.ok(patientAuthSource.includes('typeof tokenId !== "string"'));
+assert.ok(patientAuthSource.includes("{0,35}"),
+  "caller-supplied Appwrite user IDs must be validated to a maximum of 36 characters");
 assert.ok(patientAuthSource.includes('const OTP_IP_REQUEST_LIMIT = 10'));
 assert.ok(patientAuthSource.includes('requestHeaders.get("x-real-ip")'));
 assert.ok(patientAuthSource.includes('requestOtpSchema.safeParse(input)'));
