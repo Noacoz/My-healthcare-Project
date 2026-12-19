@@ -2038,3 +2038,11 @@ assert.match(adminLoginSource, /role === "admin" && hasAdminPatientRoleConflict\
 const patientActionsSource = await readFile(new URL("../lib/actions/patient.actions.ts", import.meta.url), "utf8");
 assert.doesNotMatch(patientActionsSource, /export\s+(?:const|async function|function)\s+createUser\b/, "unused patient account-creation action must not be exported");
 assert.doesNotMatch(patientActionsSource, /\busers\.create\s*\(/, "patient actions must not expose an unguarded account-creation path");
+
+const medicalRecordDownloadSource = await readFile(new URL("../lib/actions/clinical.actions.ts", import.meta.url), "utf8");
+const medicalRecordAuditGate = medicalRecordDownloadSource.indexOf("if (!auditRecorded) {", medicalRecordDownloadSource.indexOf("export async function getMedicalRecordForDownload"));
+const medicalRecordAuditWrite = medicalRecordDownloadSource.indexOf('action: "medical_record.downloaded"', medicalRecordDownloadSource.indexOf("export async function getMedicalRecordForDownload"));
+const medicalRecordFileRead = medicalRecordDownloadSource.indexOf("storage.getFileDownload(", medicalRecordDownloadSource.indexOf("export async function getMedicalRecordForDownload"));
+assert.ok(medicalRecordAuditWrite >= 0 && medicalRecordAuditGate > medicalRecordAuditWrite, "medical-record download must check the audit write result");
+assert.ok(medicalRecordAuditGate < medicalRecordFileRead, "medical-record download must fail closed before reading file bytes when the audit write fails");
+assert.match(medicalRecordDownloadSource.slice(medicalRecordAuditGate, medicalRecordFileRead), /throw new Error\("MEDICAL_RECORD_AUDIT_UNAVAILABLE"\)/, "audit failure must stop the download with a safe internal error");

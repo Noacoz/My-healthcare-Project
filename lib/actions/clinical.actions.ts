@@ -3313,6 +3313,22 @@ export async function getMedicalRecordForDownload(recordId: string) {
     throw new Error("RECORD_NOT_FOUND");
   }
 
+  const auditRecorded = actorUserId && actorRole
+    ? await createCarePulseAuditEvent({
+        actorUserId,
+        actorRole,
+        action: "medical_record.downloaded",
+        resourceType: "medical_record",
+        resourceId: recordId,
+        patientId: String(record.patientId),
+        summary: "An authorised user downloaded a protected medical document.",
+      })
+    : false;
+
+  if (!auditRecorded) {
+    throw new Error("MEDICAL_RECORD_AUDIT_UNAVAILABLE");
+  }
+
   const file = await storage.getFile({
     bucketId: BUCKET_ID,
     fileId: record.fileId,
@@ -3322,18 +3338,6 @@ export async function getMedicalRecordForDownload(recordId: string) {
     bucketId: BUCKET_ID,
     fileId: record.fileId,
   });
-
-  if (actorUserId && actorRole) {
-    await createCarePulseAuditEvent({
-      actorUserId,
-      actorRole,
-      action: "medical_record.downloaded",
-      resourceType: "medical_record",
-      resourceId: recordId,
-      patientId: String(record.patientId),
-      summary: "An authorised user downloaded a protected medical document.",
-    });
-  }
 
   return {
     content,
