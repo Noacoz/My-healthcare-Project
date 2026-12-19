@@ -1810,3 +1810,70 @@ assert.ok(!idDocumentRoute.includes("identificationDocumentUrl"), "legacy public
 console.log("PASS: admin-only ID-document route authorization, headers and audit-gate assertions.");
 
 console.log("PASS: scheduling, timezone, UTF-8 cron-auth, reminder-claim and medical-record access assertions.");
+
+const { scrubSentryEvent, scrubSentrySpan } = await loadTypeScriptModule("lib/sentry-scrub.ts");
+const { buildContentSecurityPolicy } = await loadTypeScriptModule("lib/security-headers.ts");
+const sentryEvent = {
+  user: { id: "patient-id", email: "patient@example.test", username: "Patient Name" },
+  request: { url: "https://carepulse.test/patients/private-user/dashboard?email=patient%40example.test", data: { diagnosis: "secret" }, headers: { cookie: "session" } },
+  contexts: { custom: { prescription: "private medication" } },
+  extra: { labResult: "confidential" },
+  tags: { patientId: "sensitive" },
+  fingerprint: ["patient-id"],
+  transaction: "/patients/private-user/dashboard",
+  message: "Patient Name diagnosis leaked",
+  breadcrumbs: [{ message: "secret body", data: { phone: "+254700000000" } }],
+  exception: { values: [{ type: "Error", value: "Patient diagnosis and phone", mechanism: { type: "generic", data: { patient: "name" } }, stacktrace: { frames: [{ filename: "app/page.tsx", function: "render", lineno: 12, vars: { patient: "name" }, context_line: "sensitive source" }] } }] },
+};
+const scrubbedEvent = scrubSentryEvent(sentryEvent);
+assert.equal(scrubbedEvent.user, undefined);
+assert.equal(scrubbedEvent.request, undefined);
+assert.equal(scrubbedEvent.contexts, undefined);
+assert.equal(scrubbedEvent.extra, undefined);
+assert.equal(scrubbedEvent.tags, undefined);
+assert.equal(scrubbedEvent.fingerprint, undefined);
+assert.equal(scrubbedEvent.transaction, undefined);
+assert.deepEqual(scrubbedEvent.breadcrumbs, []);
+assert.equal(scrubbedEvent.message, "Redacted application error");
+assert.equal(scrubbedEvent.exception.values[0].value, "[redacted]");
+assert.deepEqual(scrubbedEvent.exception.values[0].mechanism, { type: "generic" });
+assert.deepEqual(scrubbedEvent.exception.values[0].stacktrace.frames[0], { filename: "app/page.tsx", function: "render", lineno: 12 });
+const scrubbedSpan = scrubSentrySpan({ op: "http.server", name: "GET /patients/private-user?email=patient", description: "PHI URL", data: { query: "patient@example.test" }, attributes: { diagnosis: "secret" }, origin: "auto.http.node" });
+assert.equal(scrubbedSpan.name, "http.server");
+assert.equal(scrubbedSpan.description, undefined);
+assert.equal(scrubbedSpan.data, undefined);
+assert.equal(scrubbedSpan.attributes, undefined);
+assert.equal(scrubbedSpan.origin, undefined);
+const productionCsp = buildContentSecurityPolicy("nonce-value_123", false);
+assert.ok(productionCsp.includes("'nonce-nonce-value_123'"));
+assert.ok(productionCsp.includes("'strict-dynamic'"));
+assert.ok(productionCsp.includes("https://fra.cloud.appwrite.io"));
+assert.ok(productionCsp.includes("https://o4508324611883008.ingest.us.sentry.io"));
+assert.ok(productionCsp.includes("frame-ancestors 'none'"));
+assert.ok(!productionCsp.includes("'unsafe-eval'"));
+assert.ok(!productionCsp.includes("script-src 'self' 'unsafe-inline'"));
+assert.throws(() => buildContentSecurityPolicy("", false));
+const developmentCsp = buildContentSecurityPolicy("dev-nonce", true);
+assert.ok(developmentCsp.includes("'unsafe-eval'"));
+const clientSentryConfig = await readFile(new URL("../instrumentation-client.ts", import.meta.url), "utf8");
+assert.ok(clientSentryConfig.includes("tracesSampleRate: 0.1"));
+assert.ok(!clientSentryConfig.includes("replayIntegration"));
+assert.ok(!clientSentryConfig.includes("replaysSessionSampleRate"));
+const sentryConfigFiles = ["instrumentation-client.ts", "sentry.server.config.ts", "sentry.edge.config.ts"];
+for (const path of sentryConfigFiles) {
+  const source = await readFile(new URL("../" + path, import.meta.url), "utf8");
+  assert.ok(source.includes("beforeSend: scrubSentryEvent"), path + " must scrub events before sending");
+  assert.ok(source.includes("beforeSendSpan: scrubSentrySpan"), path + " must scrub streamed spans before sending");
+  assert.ok(source.includes("tracesSampleRate: 0.1"), path + " tracing rate must not exceed 0.1");
+  assert.ok(source.includes("beforeBreadcrumb: () => null"), path + " must drop potentially sensitive breadcrumbs");
+}
+const proxySource = await readFile(new URL("../proxy.ts", import.meta.url), "utf8");
+assert.ok(proxySource.includes("Content-Security-Policy"));
+assert.ok(proxySource.includes("NextResponse.next({"));
+assert.ok(proxySource.includes("request: { headers: requestHeaders }"));
+assert.ok(proxySource.includes("response.headers.set("));
+const securityConfig = await readFile(new URL("../next.config.mjs", import.meta.url), "utf8");
+for (const header of ["Strict-Transport-Security", "X-Content-Type-Options", "X-Frame-Options", "Referrer-Policy", "Permissions-Policy"]) {
+  assert.ok(securityConfig.includes(header), "Missing security header " + header);
+}
+console.log("PASS: Sentry PII scrubbers, span filtering, Replay removal, nonce CSP and HTTP security headers.");
