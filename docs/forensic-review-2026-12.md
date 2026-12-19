@@ -1,0 +1,211 @@
+# CarePulse Forensic Review — 2026-12
+
+**Review date:** 2026-12-19  
+**Repository:** `Noacoz/My-Healthcare-Project`  
+**Baseline:** `2a1380781d90a2e66fafec4fb2068e4d2c607801`  
+**Reviewed main:** `205223cf1987b15f654b185bc68552172d2c361f`  
+**Scope:** Main-branch history, all 64 files changed since baseline, scheduling/authentication/clinical-record paths, Appwrite configuration, CI evidence and security controls.
+
+This document contains no patient information, credentials, API keys or secret values.
+
+## 1. Executive summary
+
+- Main is seven commits ahead of the baseline and zero commits behind it.
+- Seven requested PRs are present: #13, #15, #16, #17, #18, #19 and #21.
+- The latest main CI run passed.
+- No production schema changes, deployments, environment changes, key rotations, data deletions, force-pushes or merges were performed during this review.
+- Current production lock state (supplied by the owner): `CAREPULSE_SCHEDULE_LOCK_SECRET` is unset and `appointment_schedule_locks` is absent.
+- Scheduling mutations fail closed in that state. Read-only availability can still display slots, and several mutation paths return generic rather than configuration-specific messages.
+- Stage 2 must not begin while the Critical/High findings and scan/backup gates below remain open.
+
+## 2. Main history audit
+
+### 2.1 Commits in main order
+
+All seven main commits have author **Noah Mutharimi** (GitHub account `Noacoz`) and committer **GitHub**.
+
+| Order | PR | Commit | Commit date (UTC) |
+|---:|---:|---|---|
+| 1 | #13 | `f4b4309f2373f16fa5c45f1d353a69bb70f8b5b6` | 2026-12-19 12:40:26 |
+| 2 | #15 | `5029385f9568c3493282f435ede7e484be2d45c7` | 2026-12-19 12:40:31 |
+| 3 | #21 | `3ff88ee43f7d1e40f4675fb0abce5468dd7e5255` | 2026-12-19 12:42:50 |
+| 4 | #18 | `878fba6ddf5400b2c68383cc7f772cf8341f53fc` | 2026-12-19 12:45:41 |
+| 5 | #16 | `b5069081042b68324db8bd3f58cb30399f41ff51` | 2026-12-19 12:48:48 |
+| 6 | #17 | `1d4b42c588f0c3ba853e5626d4dd61f12364983c` | 2026-12-19 12:53:21 |
+| 7 | #19 | `205223cf1987b15f654b185bc68552172d2c361f` | 2026-12-19 12:54:20 |
+
+GitHub compare reports **7 commits ahead, 0 behind, 64 changed files**.
+
+### 2.2 CI evidence
+
+The PR-head CI runs were queried by their exact PR head SHA. The corresponding main push runs were also checked by exact merge commit SHA.
+
+| PR | PR head SHA (short) | PR-head run | Main push run | Result |
+|---|---|---:|---:|---|
+| #13 | `da24765` | 50170156172 | 50488543447 | PASS |
+| #15 | `a8d78d5` | 50394260552 | 50488553286 | PASS |
+| #21 | `b1e5f2a` | 50488285986 | 50488775308 | PASS |
+| #18 | `abc705a` | 50488865253 | 50489046399 | PASS |
+| #16 | `8c617b9` | 50489201445 | 50489337839 | PASS |
+| #17 | `f5f685c` | 50489479921 | 50489760296 | PASS |
+| #19 | `53a3dd4` | 50489669142 | 50489848975 | PASS |
+
+PR #21 also passed its dedicated authentication UI workflow: run `50488285920`.
+
+The seven integrations are squash-style commits. PR timelines contained commit and merged events; no `head_ref_force_pushed` event was found. This is not a complete repository-wide audit-log guarantee. Comparison of the current combined tree and PR-specific changes found no evidence that the requested PR files were dropped.
+
+### 2.3 Latest main CI
+
+Latest main commit: `205223cf1987b15f654b185bc68552172d2c361f`  
+Run: `50489848975`  
+Result: **SUCCESS**
+
+TypeScript, ESLint, production dependency audit, tests and production build completed successfully.
+
+## 3. Critical and High findings
+
+### CRITICAL-01 — Cross-patient clinical reason disclosure
+
+**File:** `lib/actions/waitlist.actions.ts`, `respondToWaitlistOffer()`, around line 452.
+
+When a waitlist patient accepts a released slot, the new appointment is populated using `currentSlotAppointment.reason`. That is the reason from the cancelled appointment and may belong to a different patient.
+
+**Impact:** Potential disclosure of another patient's clinical reason to the waitlist patient and their clinician.
+
+The current production lock configuration prevents the protected acceptance path from completing. The code must nevertheless be fixed before the lock table/secret is enabled.
+
+**Required fix:** Use the accepting patient's own `entry.reason`, with a generic static fallback. Add a regression test proving that the cancelled appointment's reason never enters the new appointment.
+
+### HIGH-01 — OTP verification can create unbounded attempt rows
+
+**File:** `lib/actions/patient-auth.actions.ts`, `verifyPatientOtp()` and `reservePatientOtpVerificationAttempt()`.
+
+The public verification action reserves an Appwrite attempt row from the caller-supplied token ID before attempting Appwrite session creation. It does not apply an IP verification limit before this write. Distinct fabricated IDs can therefore create distinct rows. Cleanup retains these rows until they are at least 24 hours old.
+
+**Impact:** Unauthenticated storage and transaction exhaustion.
+
+**Required fix:** Add a transactional IP-based verification limit before reservation; fail closed if the trusted client IP is unavailable; validate Appwrite-compatible token ID length; add repeated-invalid-ID and concurrent-attempt regression tests. Preserve the existing per-token lockout.
+
+### HIGH-02 — Timezone changes can split the scheduling mutex namespace
+
+**Files:** `lib/actions/scheduling-rules.actions.ts`, `lib/clinic-scheduling-rules.ts`, `lib/appointment-schedule-lock-logic.ts`.
+
+Lock identifiers use clinic-local dates. `saveClinicSchedulingRules()` can change the timezone without acquiring a mutex shared with booking mutations. A booking using the old timezone and another using the new timezone near midnight can derive different clinic-day lock IDs. Their availability reads can race before either appointment commits.
+
+**Impact:** Potential concurrent double-booking during a timezone configuration change.
+
+**Required fix:** Serialize timezone/rules changes against booking mutations with a shared configuration mutex or a controlled maintenance/migration procedure. Add a regression test racing a timezone change against bookings at the old/new clinic-day boundary.
+
+### HIGH-03 — Production provisioning script exceeds the authorized scope
+
+**File:** `scripts/provision-operations-suite.mjs`.
+
+The script has no dry-run or explicit apply guard. It provisions notifications, doctor availability, waitlist, schedule locks, reminders and clinic rules; adds notification and appointment-status enum values; creates indexes; can delete a legacy reminder index; creates default scheduling rules; and seeds department rows.
+
+The owner authorized only additive creation of `appointment_schedule_locks`, after backup confirmation. Running this script unchanged would exceed that authorization.
+
+**Required fix:** Add a narrowly scoped schedule-lock-only mode with a genuine dry-run/plan output and explicit apply guard. It must verify the target table's row security and empty table permissions, and must not modify other tables, enums, indexes or rows.
+
+## 4. Medium findings and follow-up work
+
+| ID | File / location | Finding and recommended action |
+|---|---|---|
+| M-01 | `lib/server/waitlist.ts:398` | Raw exception message is logged outside PR #19 redaction coverage. Log only safe error code/type. |
+| M-02 | `lib/actions/clinical.actions.ts:3335` | Medical-record download ignores the audit-event result and can return the file when audit creation fails. Fail closed or provide an explicitly approved auditable fallback. |
+| M-03 | `lib/auth.ts:86–94`; `lib/actions/auth.actions.ts` | Admin/doctor role checks do not consistently reject mixed patient labels, unlike `requireAdminWorkspace`. Align role checks and login conflict checks. |
+| M-04 | `lib/actions/clinical.actions.ts:449` | Doctor appointment outcome uses a direct row update; a concurrent cancellation can be overwritten. Use snapshot-guarded state transition. |
+| M-05 | `appwrite.config.json` notifications resourceType | Config enum omits `lab_order`, while provisioning adds it and application code uses it. Reconcile schema source and migration. |
+| M-06 | `lib/actions/patient.actions.ts` | Exported `createUser()` has no runtime schema or authorization guard and has no in-repository caller. Remove or retire it; do not leave a latent account-creation action. |
+| M-07 | `lib/sentry-scrub.ts` | Top-level `culprit` remains after scrubbing. Verify it cannot contain patient-specific route/URL data or remove it. |
+| M-08 | `app/api/medical-records/[recordId]/download/route.ts`; patient routes | Record and patient identifiers occur in protected URL paths. Treat them as linkable identifiers in access-log and telemetry policy. |
+| M-09 | `lib/actions/availability.actions.ts` | Availability lookup can still show slots while lock configuration is absent; booking then fails. Return a clear temporary-unavailability state. |
+| M-10 | Scheduling mutation actions | Missing-lock failures are generally surfaced as generic errors rather than a clear clinic-scheduling-unavailable message. Add safe error mapping. |
+| M-11 | `app/api/ai/assistant/route.ts` | If external AI is enabled, the public endpoint has no application-level request throttle or technical PHI detection. Keep the flag off until approved controls and vendor review are complete. |
+| M-12 | `lib/actions/doctor-profile.actions.ts` | An active doctor can update license/specialty details without renewed administrator review. Consider review-required changes. |
+| M-13 | `lib/actions/auth.actions.ts` | Admin/staff/doctor cookie expiry follows Appwrite session expiry; unlike patient OTP, there is no application-level shorter cap. Review intended session lifetime. |
+| M-14 | `scripts/provision-operations-suite.mjs` | Its opening “schema-only” statement is incomplete: it seeds clinic rules and departments and can delete a legacy index. Correct documentation with the scoped migration. |
+| M-15 | `.github/workflows/auth-ui-v2.yml` | Playwright and Lighthouse are installed without pinned versions in CI. Pin test-tool versions for reproducibility. |
+
+No confirmed IDOR, mass-assignment, or query-injection exploit was found in the reviewed patient, doctor, appointment, waitlist and clinical-record actions. Appwrite queries use structured query builders; action writes generally use validated fields rather than spreading client objects into database rows.
+
+## 5. Scheduling behavior with current production configuration
+
+Based on the production state supplied by the owner:
+
+- `CAREPULSE_SCHEDULE_LOCK_SECRET` is unset.
+- `appointment_schedule_locks` is absent.
+
+**Booking mutations fail closed** because the shared lock wrapper requires the dedicated secret and lock table. The reviewed patient booking, administrator scheduling, doctor acceptance, patient acceptance, availability mutations, waitlist join and waitlist acceptance paths do not silently bypass the lock.
+
+Cancellations and non-booking proposal/request metadata can still be saved. Those do not reserve a new slot. Subsequent waitlist allocation fails closed.
+
+Read-only availability may still display slots, and some mutation paths return generic errors. This is a usability gap, not a confirmed fail-open booking path.
+
+The waitlist reason disclosure described in CRITICAL-01 must be fixed before enabling waitlist acceptance.
+
+## 6. Authentication UI #21
+
+- Feature flag: `NEXT_PUBLIC_AUTH_UI_V2`, code default off.
+- Affected surfaces when enabled: `/`, `/?admin=true`, `/doctor/login`, `/admin/staff-login`, and `/patients/[userId]/register`.
+- No server-action, cookie implementation, or validation module was changed by PR #21.
+- Server-side authentication action error strings were not changed; client-side UI copy is new.
+- Lighthouse accessibility: 100 for admin, doctor, patient and staff.
+- Lighthouse performance: admin 96, doctor 98, patient 92, staff 96.
+- The automated UI tests do not replace manual assistive-technology testing or a complete OTP/registration/upload acceptance test.
+- Production Vercel flag state was not independently inspected.
+
+## 7. Security scans and dependency review
+
+### Completed evidence
+
+- Production dependency audit: latest main CI passed `npm audit --omit=dev --audit-level=high`.
+- No production dependency was added or removed between baseline and reviewed main; package changes are script-level.
+- Lockfile remains the installation source for resolved dependency versions.
+- Reviewed `NEXT_PUBLIC_` declarations are the Appwrite endpoint, bucket identifier and authentication UI flag. No secret was found among those reviewed declarations.
+- No committed `.env` file was found in the repository tree listing.
+- Test fixtures reviewed are synthetic; no actual patient records were identified.
+- No TODO/FIXME/HACK markers were found in the 64 changed files.
+
+### Not completed — do not treat as passed
+
+- Gitleaks or equivalent full-tree and full-history secret scan was not run. A local repository mirror could not be obtained in this environment, and the GitHub secret-scanning alert endpoint was unavailable through the connected interface.
+- No CodeQL workflow or ESLint security plugin/ruleset is configured. Existing ESLint is general project linting, not a security-specific static analysis scan.
+- The full-history secret scan and an appropriate static security scan remain required gates.
+- A full-tree `NEXT_PUBLIC_` secret scan was not independently completed; the reviewed changed files contained only the public configuration values listed above.
+
+## 8. CSP, uploads, downloads and cron
+
+- CSP uses nonce-based script execution, no production `unsafe-inline` script allowance, and explicit Appwrite/Sentry origins. Style attributes retain `unsafe-inline`; this appears tied to UI needs. Live Appwrite/asset behavior still requires production smoke testing.
+- Patient identification-document uploads enforce an allowlist, 10 MB limit and file-signature checks. The Appwrite bucket is configured with file security and no public permissions.
+- Clinical-record uploads enforce file type/signature and size checks; downloads sanitize filenames, use attachment disposition, no-store and nosniff headers.
+- Identification-document downloads fail closed if their audit event cannot be recorded.
+- Clinical-record downloads currently do not enforce the same audit-failure behavior.
+- Cron authorization fails closed when the secret is missing and compares equal-length bearer secrets with `timingSafeEqual`. GET is denied with 405. Cloudflare dispatch uses HTTPS, manual redirect handling and does not log response bodies.
+
+## 9. Appwrite schema authorization boundary
+
+- `appwrite.config.json` contains `appointment_schedule_locks` with row security enabled and empty table permissions.
+- The production table is absent according to the owner.
+- `appointment_requests` is absent from the reviewed schema.
+- `appointment_change_request` is absent from the notification enum.
+- No production creation or enum modification was performed.
+- The owner has not authorized production creation of `appointment_requests` or the `appointment_change_request` enum element.
+
+## 10. Required order before Stage 2
+
+1. Fix CRITICAL-01 in its own PR with regression test.
+2. Fix HIGH-01 in its own PR with regression tests.
+3. Fix HIGH-02 in its own PR with timezone/configuration concurrency tests.
+4. Fix HIGH-03 in its own PR; provide a scoped dry-run/apply script that touches only the authorized lock table.
+5. Run all gates for each PR and merge only after successful evidence.
+6. Complete full-history Gitleaks (or equivalent) and security-focused static analysis; record results.
+7. Obtain owner confirmation that a production backup/export exists.
+8. Run the scoped lock-table provisioner in dry-run mode and report the exact plan. Do not apply without the required backup confirmation.
+9. Owner sets `CAREPULSE_SCHEDULE_LOCK_SECRET` in Vercel Production as an independent random value of at least 32 bytes (not the Appwrite API key), then confirms completion. Do not request or record its value in chat.
+10. Only then consider #14 and #20, one merge at a time, preserving locks, rate limiting and redaction.
+11. Do not create `appointment_requests` or add `appointment_change_request` in production until the owner explicitly authorizes both.
+12. After each merge, wait for its production deployment to become READY and perform the signed-out production smoke test before continuing.
+
+## 11. Actions explicitly not performed
+
+No merge, deployment, manual production deployment, Vercel environment change, API key scope change, key rotation, admin password change, data deletion, production schema change, or force-push was performed during this review.
