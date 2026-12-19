@@ -16,7 +16,6 @@ import {
   PATIENT_COLLECTION_ID,
   storage,
   tablesDB,
-  users,
 } from "../appwrite.config";
 import { parseStringify } from "../utils";
 import { PatientRegistrationValidation } from "../validation";
@@ -35,52 +34,6 @@ const patientClinicalHistoryUpdateSchema = z.object({
   pastMedicalHistory: z.string().trim().max(8000),
   familyMedicalHistory: z.string().trim().max(8000),
 }).strict();
-
-// CREATE APPWRITE USER
-export const createUser = async (user: CreateUserParams) => {
-  try {
-    const newUser = await users.create(
-      ID.unique(),
-      user.email.trim().toLowerCase(),
-      user.phone,
-      undefined,
-      user.name.trim()
-    );
-
-    return {
-      success: true as const,
-      user: {
-        $id: newUser.$id,
-        name: newUser.name,
-        email: newUser.email,
-        phone: newUser.phone,
-      },
-    };
-  } catch (error: unknown) {
-    const appwriteError = error as {
-      code?: number;
-      type?: string;
-    };
-
-    if (appwriteError?.code === 409) {
-      return {
-        success: false as const,
-        error:
-          "An account using this email address or phone number already exists.",
-      };
-    }
-
-    console.error("Appwrite user creation failed:", {
-      code: appwriteError?.code,
-      type: appwriteError?.type,
-    });
-
-    return {
-      success: false as const,
-      error: "We could not create your account. Please try again later.",
-    };
-  }
-};
 
 // REGISTER PATIENT
 export const registerPatient = async ({
