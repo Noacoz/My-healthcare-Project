@@ -1,3 +1,5 @@
+import { Client, ID, Query, TablesDB } from "node-appwrite";
+
 const fullSuiteArgs = new Set(process.argv.slice(2));
 if (!fullSuiteArgs.has("--full-operations-suite") || !fullSuiteArgs.has("--apply")) {
   throw new Error(
@@ -5,7 +7,6 @@ if (!fullSuiteArgs.has("--full-operations-suite") || !fullSuiteArgs.has("--apply
   );
 }
 
-import { Client, ID, Query, TablesDB } from "node-appwrite";
 
 const required = ["NEXT_PUBLIC_ENDPOINT", "PROJECT_ID", "APPWRITE_MIGRATION_API_KEY", "DATABASE_ID", "APPOINTMENT_COLLECTION_ID", "DOCTOR_COLLECTION_ID", "DEPARTMENT_COLLECTION_ID"];
 for (const key of required) if (!process.env[key]) throw new Error("Missing required environment variable: " + key);
