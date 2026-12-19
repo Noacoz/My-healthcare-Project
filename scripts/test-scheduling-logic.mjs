@@ -3,6 +3,11 @@ import { readFile } from "node:fs/promises";
 
 import ts from "typescript";
 
+import {
+  APPOINTMENT_SCHEDULE_LOCK_TABLE_ID,
+  buildAppointmentScheduleLockProvisioningPlan,
+} from "../lib/schedule-lock-provisioning-plan.mjs";
+
 async function loadTypeScriptModule(relativePath) {
   const source = await readFile(new URL("../" + relativePath, import.meta.url), "utf8");
   const compiled = ts.transpileModule(source, {
