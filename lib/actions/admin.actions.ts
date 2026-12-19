@@ -59,6 +59,7 @@ export async function getAdminPatientDirectory() {
             "email",
             "phone",
             "primaryPhysician",
+            "identificationDocumentId",
           ]),
         ],
       });
@@ -77,14 +78,23 @@ export async function getAdminPatientDirectory() {
             "email",
             "phone",
             "primaryPhysician",
+            "identificationDocumentId",
           ]),
         ],
       });
     }
 
+    const patients = result.rows.map((row) => {
+      const { identificationDocumentId, ...safePatient } = row;
+      return {
+        ...safePatient,
+        hasIdentificationDocument: typeof identificationDocumentId === "string" && identificationDocumentId.length > 0,
+      };
+    });
+
     return parseStringify({
       ready: true as const,
-      patients: result.rows,
+      patients,
       total: result.total,
       limit: 100,
     });
