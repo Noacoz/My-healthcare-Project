@@ -415,7 +415,11 @@ export async function declineDoctorAppointment(appointmentId: string) {
       summary: "Doctor declined a pending appointment request and released its time.",
     }),
     offerWaitlistForCancelledAppointment(appointmentId).catch(error => {
-      console.error("Waitlist offer after doctor decline failed:", error instanceof Error ? error.message : "UNKNOWN");
+      const waitlistError = error as { code?: number; type?: string };
+      console.error("Waitlist offer after doctor decline failed:", {
+        code: waitlistError?.code,
+        type: waitlistError?.type,
+      });
       return { offered: false as const, reason: "OFFER_FAILED" };
     }),
   ]);
