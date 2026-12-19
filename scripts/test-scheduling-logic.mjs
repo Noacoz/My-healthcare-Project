@@ -2036,5 +2036,5 @@ assert.match(adminAuthGuardSource, /hasAdminPatientRoleConflict\(user\.labels\)/
 assert.match(adminLoginSource, /role === "admin" && hasAdminPatientRoleConflict\(account\.labels\)/, "administrator login must reject conflicting labels before setting administrator session cookies");
 
 const patientActionsSource = await readFile(new URL("../lib/actions/patient.actions.ts", import.meta.url), "utf8");
-assert.doesNotMatch(patientActionsSource, /export\\s+(?:const|async function|function)\\s+createUser\\b/, "unused patient account-creation action must not be exported");
-assert.doesNotMatch(patientActionsSource, /\\busers\\.create\\s*\\(/, "patient actions must not expose an unguarded account-creation path");
+assert.doesNotMatch(patientActionsSource, /export\s+(?:const|async function|function)\s+createUser\b/, "unused patient account-creation action must not be exported");
+assert.doesNotMatch(patientActionsSource, /\busers\.create\s*\(/, "patient actions must not expose an unguarded account-creation path");
