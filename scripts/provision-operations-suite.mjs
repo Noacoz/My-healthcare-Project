@@ -1,3 +1,10 @@
+const fullSuiteArgs = new Set(process.argv.slice(2));
+if (!fullSuiteArgs.has("--full-operations-suite") || !fullSuiteArgs.has("--apply")) {
+  throw new Error(
+    "The full operations-suite provisioner is disabled by default. Use npm run appwrite:provision-operations for the schedule-lock-only dry run. The full suite requires separate owner authorization and explicit --full-operations-suite --apply flags.",
+  );
+}
+
 import { Client, ID, Query, TablesDB } from "node-appwrite";
 
 const required = ["NEXT_PUBLIC_ENDPOINT", "PROJECT_ID", "APPWRITE_MIGRATION_API_KEY", "DATABASE_ID", "APPOINTMENT_COLLECTION_ID", "DOCTOR_COLLECTION_ID", "DEPARTMENT_COLLECTION_ID"];
