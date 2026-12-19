@@ -1,7 +1,10 @@
 "use server";
 
-import { cookies } from "next/headers";
+import { isIP } from "node:net";
+
+import { cookies, headers } from "next/headers";
 import { Account, Client, ID } from "node-appwrite";
+import { z } from "zod";
 
 import {
   API_KEY,
@@ -17,6 +20,12 @@ import {
   SESSION_COOKIE,
   isCrossRoleAccount,
 } from "@/lib/auth";
+import { E164_PHONE_REGEX } from "@/lib/e164-phone";
+import {
+  buildOtpRateLimitRowId,
+  evaluateOtpRateLimit,
+  evaluateOtpVerificationAttempt,
+} from "@/lib/otp-rate-limit";
 
 async function clearOtherRoleSessions() {
   const cookieStore = await cookies();
@@ -56,12 +65,6 @@ const createPublicClient = () =>
 const createKeyClient = () =>
   new Client().setEndpoint(ENDPOINT!).setProject(PROJECT_ID!).setKey(API_KEY!);
 
-type RequestOtpParams = {
-  name: string;
-  email: string;
-  phone: string;
-};
-
 type VerifyOtpParams = {
   tokenId: string;
   code: string;
@@ -69,50 +72,185 @@ type VerifyOtpParams = {
   phone: string;
 };
 
-export async function requestPatientOtp({
-  name,
-  email,
-  phone,
-}: RequestOtpParams) {
-  try {
-    const normalizedName = name.trim();
-    const normalizedEmail = email.trim().toLowerCase();
-    const normalizedPhone = phone.trim();
+const requestOtpSchema = z.object({
+  name: z.string().trim().min(2).max(100),
+  email: z.string().trim().email().max(255),
+  phone: z.string().trim().regex(E164_PHONE_REGEX),
+}).strict();
 
-    if (
-      normalizedName.length < 2 ||
-      normalizedName.length > 100 ||
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail) ||
-      !/^\+[1-9]\d{6,14}$/.test(normalizedPhone)
-    ) {
+const OTP_EMAIL_REQUEST_LIMIT = 3;
+const OTP_IP_REQUEST_LIMIT = 10;
+const OTP_REQUEST_WINDOW_MS = 15 * 60 * 1000;
+
+async function getTrustedClientIp() {
+  const requestHeaders = await headers();
+  const value = requestHeaders.get("x-real-ip")?.trim();
+  return value && isIP(value) ? value : null;
+}
+
+async function consumeOtpRequestRateLimit(scope: "email" | "ip", identifier: string, limit: number) {
+  if (!DATABASE_ID || !API_KEY) throw new Error("OTP_RATE_LIMIT_STORAGE_NOT_CONFIGURED");
+  const rowId = buildOtpRateLimitRowId(scope, identifier, API_KEY);
+  const transaction = await tablesDB.createTransaction({ ttl: 20 });
+  let transactionOpen = true;
+
+  try {
+    let existing: Record<string, unknown> | null = null;
+    try {
+      existing = await tablesDB.getRow({
+        databaseId: DATABASE_ID,
+        tableId: "otp_attempts",
+        rowId,
+        transactionId: transaction.$id,
+      });
+    } catch (error: unknown) {
+      if ((error as { code?: number })?.code !== 404) throw error;
+    }
+
+    const decision = evaluateOtpRateLimit(existing, Date.now(), limit, OTP_REQUEST_WINDOW_MS);
+    if (!decision.allowed) {
+      await tablesDB.updateTransaction({ transactionId: transaction.$id, rollback: true });
+      transactionOpen = false;
+      return false;
+    }
+
+    const data = { failures: decision.failures, lockedUntil: decision.lockedUntil };
+    if (existing) {
+      await tablesDB.updateRow({
+        databaseId: DATABASE_ID,
+        tableId: "otp_attempts",
+        rowId,
+        transactionId: transaction.$id,
+        data,
+      });
+    } else {
+      await tablesDB.createRow({
+        databaseId: DATABASE_ID,
+        tableId: "otp_attempts",
+        rowId,
+        transactionId: transaction.$id,
+        data,
+      });
+    }
+
+    await tablesDB.updateTransaction({ transactionId: transaction.$id, commit: true });
+    transactionOpen = false;
+    return true;
+  } catch (error: unknown) {
+    if (transactionOpen) {
+      await tablesDB.updateTransaction({ transactionId: transaction.$id, rollback: true }).catch(() => undefined);
+    }
+    if ((error as { code?: number })?.code === 409) return false;
+    throw error;
+  }
+}
+
+async function reservePatientOtpVerificationAttempt(tokenId: string) {
+  if (!DATABASE_ID || !API_KEY) throw new Error("OTP_ATTEMPT_STORAGE_NOT_CONFIGURED");
+
+  const transaction = await tablesDB.createTransaction({ ttl: 20 });
+  let transactionOpen = true;
+
+  try {
+    let existing: Record<string, unknown> | null = null;
+    try {
+      existing = await tablesDB.getRow({
+        databaseId: DATABASE_ID,
+        tableId: "otp_attempts",
+        rowId: tokenId,
+        transactionId: transaction.$id,
+      });
+    } catch (error: unknown) {
+      if ((error as { code?: number })?.code !== 404) throw error;
+    }
+
+    const decision = evaluateOtpVerificationAttempt(existing, Date.now(), 5, OTP_REQUEST_WINDOW_MS);
+    if (!decision.allowed) {
+      await tablesDB.updateTransaction({ transactionId: transaction.$id, rollback: true });
+      transactionOpen = false;
+      return false;
+    }
+
+    const data = {
+      failures: decision.failures,
+      lockedUntil: decision.lockedUntil,
+    };
+    if (existing) {
+      await tablesDB.updateRow({
+        databaseId: DATABASE_ID,
+        tableId: "otp_attempts",
+        rowId: tokenId,
+        transactionId: transaction.$id,
+        data,
+      });
+    } else {
+      await tablesDB.createRow({
+        databaseId: DATABASE_ID,
+        tableId: "otp_attempts",
+        rowId: tokenId,
+        transactionId: transaction.$id,
+        data,
+      });
+    }
+
+    await tablesDB.updateTransaction({ transactionId: transaction.$id, commit: true });
+    transactionOpen = false;
+    return true;
+  } catch (error: unknown) {
+    if (transactionOpen) {
+      await tablesDB.updateTransaction({ transactionId: transaction.$id, rollback: true }).catch(() => undefined);
+    }
+    // A concurrent reservation loses the transaction conflict and is denied.
+    if ((error as { code?: number })?.code === 409) return false;
+    throw error;
+  }
+}
+
+export async function requestPatientOtp(input: unknown) {
+  const parsed = requestOtpSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      success: false as const,
+      error: "Please provide a valid name, email address, and phone number.",
+    };
+  }
+
+  try {
+    const normalizedEmail = parsed.data.email.toLowerCase();
+    const clientIp = await getTrustedClientIp();
+
+    if (!clientIp) {
       return {
         success: false as const,
-        error: "Please provide a valid name, email address, and phone number.",
+        error: "We could not send your verification code. Please try again.",
+      };
+    }
+
+    const [emailAllowed, ipAllowed] = await Promise.all([
+      consumeOtpRequestRateLimit("email", normalizedEmail, OTP_EMAIL_REQUEST_LIMIT),
+      consumeOtpRequestRateLimit("ip", clientIp, OTP_IP_REQUEST_LIMIT),
+    ]);
+
+    if (!emailAllowed || !ipAllowed) {
+      return {
+        success: false as const,
+        error: "Too many verification requests. Please wait before trying again.",
       };
     }
 
     const account = new Account(createPublicClient());
-    const token = await account.createEmailToken(
-      ID.unique(),
-      normalizedEmail
-    );
-
+    const token = await account.createEmailToken(ID.unique(), normalizedEmail);
     return {
       success: true as const,
       tokenId: token.userId,
       email: normalizedEmail,
     };
   } catch (error: unknown) {
-    const appwriteError = error as {
-      code?: number;
-      type?: string;
-    };
-
+    const appwriteError = error as { code?: number; type?: string };
     console.error("Patient OTP request failed:", {
       code: appwriteError?.code,
       type: appwriteError?.type,
     });
-
     return {
       success: false as const,
       error: "We could not send your verification code. Please try again.",
@@ -139,7 +277,7 @@ export async function verifyPatientOtp({
       !/^\d{6}$/.test(normalizedCode) ||
       normalizedName.length < 2 ||
       normalizedName.length > 100 ||
-      !/^\+[1-9]\d{6,14}$/.test(normalizedPhone)
+      !E164_PHONE_REGEX.test(normalizedPhone)
     ) {
       return {
         success: false as const,
@@ -147,74 +285,15 @@ export async function verifyPatientOtp({
       };
     }
 
-    const attemptsTable = {
-      databaseId: DATABASE_ID!,
-      tableId: "otp_attempts",
-    };
-
-    let failures = 0;
-    let attemptsRowExists = false;
-
-    try {
-      const attemptsRow = await tablesDB.getRow({
-        ...attemptsTable,
-        rowId: tokenId,
-      });
-      attemptsRowExists = true;
-      failures = Number(attemptsRow.failures) || 0;
-
-      if (
-        attemptsRow.lockedUntil &&
-        new Date(String(attemptsRow.lockedUntil)).getTime() > Date.now()
-      ) {
-        return {
-          success: false as const,
-          error: "Too many incorrect attempts. Request a new code and try again.",
-        };
-      }
-    } catch (readError: unknown) {
-      if ((readError as { code?: number })?.code !== 404) {
-        console.error(
-          "OTP attempt lookup failed:",
-          (readError as { type?: string })?.type
-        );
-      }
+    const attemptReserved = await reservePatientOtpVerificationAttempt(tokenId);
+    if (!attemptReserved) {
+      return {
+        success: false as const,
+        error: "Too many incorrect attempts. Request a new code and try again.",
+      };
     }
 
-    const session = await new Account(createKeyClient())
-      .createSession(tokenId, normalizedCode)
-      .catch(async (exchangeError: unknown) => {
-        failures += 1;
-        const data = {
-          failures,
-          ...(failures >= 5
-            ? { lockedUntil: new Date(Date.now() + 15 * 60 * 1000).toISOString() }
-            : {}),
-        };
-
-        try {
-          if (attemptsRowExists) {
-            await tablesDB.updateRow({
-              ...attemptsTable,
-              rowId: tokenId,
-              data,
-            });
-          } else {
-            await tablesDB.createRow({
-              ...attemptsTable,
-              rowId: tokenId,
-              data,
-            });
-          }
-        } catch (recordError: unknown) {
-          console.error(
-            "OTP attempt record failed:",
-            (recordError as { type?: string })?.type
-          );
-        }
-
-        throw exchangeError;
-      });
+    const session = await new Account(createKeyClient()).createSession(tokenId, normalizedCode);
 
     createdSessionSecret = session.secret;
 
@@ -229,6 +308,14 @@ export async function verifyPatientOtp({
 
     const authenticatedAccount = new Account(sessionClient);
     const currentUser = await authenticatedAccount.get();
+
+    // Clear the reserved attempt row only after Appwrite has accepted the code
+    // and the authenticated account can be read. Failure revokes the new session.
+    await tablesDB.deleteRow({
+      databaseId: DATABASE_ID!,
+      tableId: "otp_attempts",
+      rowId: tokenId,
+    });
 
     const crossRoleAccess = isCrossRoleAccount(currentUser);
 
@@ -264,13 +351,6 @@ export async function verifyPatientOtp({
           type: appwriteError?.type,
         });
       }
-    }
-
-    if (attemptsRowExists) {
-      await tablesDB.deleteRow({
-        ...attemptsTable,
-        rowId: tokenId,
-      }).catch(() => undefined);
     }
 
     const expiresAt = new Date(
@@ -320,14 +400,10 @@ export async function verifyPatientOtp({
       type?: string;
     };
 
-    console.error(
-      "Patient OTP verification failed:",
-      error instanceof Error ? error.message : "",
-      {
-        code: appwriteError?.code,
-        type: appwriteError?.type,
-      }
-    );
+    console.error("Patient OTP verification failed:", {
+      code: appwriteError?.code,
+      type: appwriteError?.type,
+    });
 
     return {
       success: false as const,
