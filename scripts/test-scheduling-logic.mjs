@@ -2053,4 +2053,3 @@ assert.ok(nextOfferFailureLog, "waitlist follow-up failure must retain a structu
 assert.doesNotMatch(nextOfferFailureLog[0], /error\.message|message:/, "waitlist follow-up logs must not include raw exception text");
 assert.match(nextOfferFailureLog[0], /code: appwriteError\?\.code/);
 assert.match(nextOfferFailureLog[0], /type: appwriteError\?\.type/);
-assert.match(nextOfferFailureLog[0], /type: appwriteError\\?\.type/);
