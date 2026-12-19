@@ -395,7 +395,11 @@ export async function expireWaitlistOffers() {
 
     if (typeof claimedOffer.offeredAppointmentId === "string") {
       await offerWaitlistForCancelledAppointment(claimedOffer.offeredAppointmentId).catch(error => {
-        console.error("Next waitlist offer failed:", error instanceof Error ? error.message : "UNKNOWN");
+        const appwriteError = error as { code?: number; type?: string };
+        console.error("Next waitlist offer failed:", {
+          code: appwriteError?.code,
+          type: appwriteError?.type,
+        });
       });
     }
     expired += 1;
