@@ -1791,4 +1791,22 @@ assert.ok(otpCleanupScript.includes('process.env.CAREPULSE_ALLOW_OTP_ATTEMPT_CLE
 assert.ok(otpCleanupScript.includes("MAX_ROWS_PER_RUN = 500"), "OTP cleanup must bound each run");
 console.log("PASS: OTP per-email/IP HMAC rate-limit logic and guarded expiry cleanup assertions.");
 
+const idDocumentRoute = await readFile(
+  new URL("../app/api/admin/patients/[patientId]/identification-document/route.ts", import.meta.url),
+  "utf8",
+);
+const idAdminGuard = idDocumentRoute.indexOf("await requireAdmin()");
+const idPatientRead = idDocumentRoute.indexOf("tablesDB.getRow(");
+const idFileDownload = idDocumentRoute.indexOf("storage.getFileDownload(");
+assert.ok(idAdminGuard >= 0 && idAdminGuard < idPatientRead, "identity-document route must authorize full admin before reading patient metadata");
+assert.ok(idPatientRead < idFileDownload, "identity-document file must be resolved from the authenticated patient's private profile");
+assert.ok(idDocumentRoute.includes('"Content-Type": mimeType'));
+assert.ok(idDocumentRoute.includes('"Content-Disposition":'));
+assert.ok(idDocumentRoute.includes('"Cache-Control": "private, no-store, max-age=0"'));
+assert.ok(idDocumentRoute.includes("createCarePulseAuditEvent("));
+assert.ok(idDocumentRoute.includes("if (!auditRecorded)"), "identity document must not be released without an audit record");
+assert.ok(!idDocumentRoute.includes("identificationDocumentUrl"), "legacy public URL field must not be used");
+
+console.log("PASS: admin-only ID-document route authorization, headers and audit-gate assertions.");
+
 console.log("PASS: scheduling, timezone, UTF-8 cron-auth, reminder-claim and medical-record access assertions.");
