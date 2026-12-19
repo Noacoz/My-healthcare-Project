@@ -165,3 +165,16 @@ export function buildWaitlistMembershipLock(
     rowId: deriveScheduleLockRowId("waitlist", resourceId, clinicDate, secret),
   };
 }
+
+
+/**
+ * A clinic timezone change alters clinic-day lock identifiers. Once schedule
+ * locks are active, timezone changes require a controlled maintenance migration.
+ */
+export function isClinicTimezoneChangeAllowed(
+  currentTimezone: string,
+  nextTimezone: string,
+  scheduleLocksActive: boolean,
+): boolean {
+  return !scheduleLocksActive || currentTimezone === nextTimezone;
+}
