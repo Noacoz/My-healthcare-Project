@@ -59,7 +59,7 @@ assert.equal(scheduleLockPlan[0].rowSecurity, true);
 assert.deepEqual(scheduleLockPlan[0].permissions, []);
 assert.ok(scheduleLockPlan.every(operation => operation.tableId === "appointment_schedule_locks"));
 
-const existingScheduleLockTable = { rowSecurity: true, $permissions: [] };
+const existingScheduleLockTable = { enabled: true, rowSecurity: true, $permissions: [] };
 const existingScheduleLockColumns = [
   { key: "resourceType", type: "string", format: "enum", status: "available", required: true, elements: ["doctor", "patient", "waitlist"] },
   { key: "resourceId", type: "string", format: "varchar", status: "available", required: true, size: 36 },
@@ -76,11 +76,11 @@ assert.throws(
   /table must be enabled/,
 );
 assert.throws(
-  () => buildAppointmentScheduleLockProvisioningPlan({ rowSecurity: false, $permissions: [] }, []),
+  () => buildAppointmentScheduleLockProvisioningPlan({ enabled: true, rowSecurity: false, $permissions: [] }, []),
   /row security must be enabled/,
 );
 assert.throws(
-  () => buildAppointmentScheduleLockProvisioningPlan({ rowSecurity: true, $permissions: ["read(\\"any\\")"] }, []),
+  () => buildAppointmentScheduleLockProvisioningPlan({ enabled: true, rowSecurity: true, $permissions: ["read(\\"any\\")"] }, []),
   /permissions must be empty/,
 );
 assert.throws(
