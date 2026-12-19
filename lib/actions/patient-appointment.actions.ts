@@ -18,6 +18,7 @@ import {
   createCarePulseNotification,
 } from "@/lib/server/operations";
 import { offerWaitlistForCancelledAppointment } from "@/lib/server/waitlist";
+import { updateRowIfSnapshotCurrent } from "@/lib/transactional-row";
 import { parseStringify } from "@/lib/utils";
 
 const updateSchema = z.discriminatedUnion("type", [
@@ -177,9 +178,10 @@ export async function updatePatientAppointment(
         : "Patient cancelled their appointment.";
     }
 
-    const updated = await tablesDB.updateRow({
+    const updated = await updateRowIfSnapshotCurrent(tablesDB, {
       ...config,
       rowId: values.appointmentId,
+      expectedUpdatedAt: String(existing.$updatedAt || ""),
       data,
     });
 
@@ -250,6 +252,10 @@ export async function updatePatientAppointment(
 
     if (error instanceof Error && error.message === "NOT_FOUND") {
       throw new Error("That appointment could not be found.");
+    }
+
+    if (error instanceof Error && error.message === "APPOINTMENT_STATE_CONFLICT") {
+      throw new Error("This appointment was changed by someone else. Refresh your appointments and review the latest status.");
     }
 
     if (

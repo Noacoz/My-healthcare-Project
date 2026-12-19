@@ -16,8 +16,6 @@ async function loadTypeScriptModule(relativePath) {
 
 const { generateBookableSlots } = await loadTypeScriptModule("lib/availability-slots.ts");
 const { parseDateTimeLocalInTimeZone, formatInTimeZone, getSupportedTimeZones, getTimeZoneOffsetLabel } = await loadTypeScriptModule("lib/timezone.ts");
-const { buildOtpRateLimitRowId, evaluateOtpRateLimit, evaluateOtpVerificationAttempt } = await loadTypeScriptModule("lib/otp-rate-limit.ts");
-const { isE164PhoneNumber } = await loadTypeScriptModule("lib/e164-phone.ts");
 const { isAuthorizedCronRequest } = await loadTypeScriptModule("lib/cron-auth.ts");
 const { getReminderAppointmentWindow, decideReminderClaim, getReminderRunHealth } = await loadTypeScriptModule("lib/reminder-scheduler-logic.ts");
 const { canDoctorAccessMedicalRecord, decideMedicalRecordSharingTransition } = await loadTypeScriptModule("lib/clinical-record-access.ts");
@@ -27,6 +25,12 @@ const { decideLabOrderProgress, canPatientViewLabResult, canDoctorReviewLabResul
 const { appointmentStatusChartData, appointmentStatusFromRows, appointmentStatusDataByRange, weekdayAppointmentDataByRange, departmentServiceChartData, monthlyRecordChartData } = await loadTypeScriptModule("lib/dashboard-analytics.ts");
 const { CAREPULSE_ROLES, getCarePulseRolePermissions, hasCarePulsePermission } = await loadTypeScriptModule("lib/iam.ts");
 const { matchesAppwriteColumnType } = await loadTypeScriptModule("lib/appwrite-schema.ts");
+const { buildOtpRateLimitRowId, evaluateOtpRateLimit, evaluateOtpVerificationAttempt } = await loadTypeScriptModule("lib/otp-rate-limit.ts");
+const { isE164PhoneNumber } = await loadTypeScriptModule("lib/e164-phone.ts");
+const { getClinicDatesCovered, deriveScheduleLockRowId, buildAppointmentScheduleLocks, buildWaitlistMembershipLock } = await loadTypeScriptModule("lib/appointment-schedule-lock-logic.ts");
+const { hasActiveWaitlistOfferOverlap } = await loadTypeScriptModule("lib/waitlist-scheduling-logic.ts");
+const { reserveAppointmentScheduleLocks } = await loadTypeScriptModule("lib/appointment-schedule-lock-transaction.ts");
+const { updateRowIfSnapshotCurrent } = await loadTypeScriptModule("lib/transactional-row.ts");
 
 assert.equal(
   matchesAppwriteColumnType({ type: "string", format: "enum" }, "enum"),
@@ -49,26 +53,6 @@ assert.equal(
   "ordinary Appwrite column types must still match exactly",
 );
 
-
-for (const number of [
-  "+254712345678",
-  "+14155552671",
-  "+442079460123",
-  "+1234567",
-  "+123456789012345",
-]) {
-  assert.equal(isE164PhoneNumber(number), true, "valid E.164 number should be accepted: " + number);
-}
-for (const number of [
-  "",
-  "letters",
-  "254712345678",
-  "+0123456789",
-  "+254712345678901234",
-  "+254 712 345 678",
-]) {
-  assert.equal(isE164PhoneNumber(number), false, "invalid E.164 number should be rejected: " + number);
-}
 
 const now = Date.parse("2026-12-16T08:00:00.000Z");
 const rules = {
@@ -923,6 +907,120 @@ assert.equal(
 console.log("PASS: laboratory cancellation, terminal-state and review-metadata edge cases.");
 
 
+const appointmentMutationSources = await Promise.all([
+  readFile(new URL("../lib/actions/patient-appointment.actions.ts", import.meta.url), "utf8"),
+  readFile(new URL("../lib/actions/doctor-appointment.actions.ts", import.meta.url), "utf8"),
+  readFile(new URL("../lib/actions/appointment.actions.ts", import.meta.url), "utf8"),
+  readFile(new URL("../lib/actions/waitlist.actions.ts", import.meta.url), "utf8"),
+]);
+const scheduleLockSources = await Promise.all([
+  readFile(new URL("../lib/server/appointment-schedule-locks.ts", import.meta.url), "utf8"),
+  readFile(new URL("../lib/doctor-availability.ts", import.meta.url), "utf8"),
+  readFile(new URL("../lib/server/waitlist.ts", import.meta.url), "utf8"),
+  readFile(new URL("../lib/appwrite.config.ts", import.meta.url), "utf8"),
+]);
+assert.ok(
+  scheduleLockSources[0].includes("APPOINTMENT_SCHEDULE_LOCK_SECRET") &&
+    !scheduleLockSources[0].includes("API_KEY"),
+  "schedule locks must use a dedicated stable secret, not the rotating Appwrite API key",
+);
+assert.ok(
+  scheduleLockSources[1].includes('Query.equal("status", ["offered"])') &&
+    scheduleLockSources[1].includes("offerExpiresAt") &&
+    scheduleLockSources[1].includes("activeOffersOnClinicDay"),
+  "unexpired waitlist offers must be treated as availability and daily-capacity holds",
+);
+assert.ok(
+  scheduleLockSources[2].includes("withAppointmentScheduleLocks") &&
+    scheduleLockSources[2].includes("claimWaitlistCandidate"),
+  "waitlist offer allocation must be serialized with appointment booking",
+);
+assert.ok(
+  scheduleLockSources[3].includes("CAREPULSE_SCHEDULE_LOCK_SECRET: APPOINTMENT_SCHEDULE_LOCK_SECRET"),
+  "the dedicated stable lock secret must be wired from server environment",
+);
+const waitlistAvailabilityLogicSource = await readFile(
+  new URL("../lib/waitlist-scheduling-logic.ts", import.meta.url),
+  "utf8",
+);
+assert.ok(
+  waitlistAvailabilityLogicSource.includes("hasActiveWaitlistOfferOverlap"),
+  "waitlist offer interval occupancy remains isolated in a pure tested helper",
+);
+const availabilityMutationSource = await readFile(
+  new URL("../lib/actions/availability.actions.ts", import.meta.url),
+  "utf8",
+);
+const availabilityMutationBlocks = [
+  availabilityMutationSource.slice(
+    availabilityMutationSource.indexOf("export async function createDoctorAvailability"),
+    availabilityMutationSource.indexOf("export async function cancelDoctorAvailability"),
+  ),
+  availabilityMutationSource.slice(
+    availabilityMutationSource.indexOf("export async function cancelDoctorAvailability"),
+    availabilityMutationSource.indexOf("export async function blockDoctorAvailability"),
+  ),
+  availabilityMutationSource.slice(
+    availabilityMutationSource.indexOf("export async function blockDoctorAvailability"),
+    availabilityMutationSource.indexOf("export async function getDoctorBookableAvailability"),
+  ),
+];
+for (const [index, source] of availabilityMutationBlocks.entries()) {
+  assert.ok(
+    source.includes("withAppointmentScheduleLocks") && source.includes("transactionId"),
+    "doctor availability create, cancel and block must share the provider mutex transaction (" + index + ")",
+  );
+  assert.ok(
+    !source.includes("patientUserId:"),
+    "provider availability changes must use a doctor-only mutex, not a synthetic patient lock (" + index + ")",
+  );
+  if (index > 0) {
+    assert.ok(
+      source.includes("hasActiveWaitlistOfferOverlap") &&
+        source.includes('Query.equal("status", ["offered"])'),
+      "availability cancellation and block preserve active waitlist holds (" + index + ")",
+    );
+  }
+}
+const scheduleMutationSources = await Promise.all([
+  readFile(new URL("../lib/actions/doctor-appointment.actions.ts", import.meta.url), "utf8"),
+  readFile(new URL("../lib/actions/appointment.actions.ts", import.meta.url), "utf8"),
+  readFile(new URL("../lib/actions/waitlist.actions.ts", import.meta.url), "utf8"),
+]);
+assert.ok(
+  scheduleMutationSources.every(source => source.includes("withAppointmentScheduleLocks")),
+  "doctor, admin/patient-booking and waitlist-accept scheduling writes must share the same mutex",
+);
+assert.ok(
+  scheduleMutationSources[2].includes("currentSlotAppointment.status !== \"cancelled\"") &&
+    scheduleMutationSources[2].includes("rowId: String(entry.offeredAppointmentId),\n        transactionId,"),
+  "waitlist acceptance must revalidate the released appointment inside the reservation transaction",
+);
+assert.ok(
+  scheduleMutationSources[2].includes("WAITLIST_SOURCE_APPOINTMENT_CHANGED") &&
+    scheduleMutationSources[2].includes("currentAppointment.status !== \"cancelled\"") &&
+    scheduleMutationSources[2].includes("doctorId: waitlistDoctorId"),
+  "waitlist joining must revalidate the cancelled source appointment under doctor-day and membership locks",
+);
+assert.ok(
+  scheduleMutationSources[2].includes("durationMinutes,\n        appointmentId,\n        entryId,"),
+  "waitlist acceptance must exclude its deterministic appointment row and its own offer during final validation",
+);
+for (const [index, source] of appointmentMutationSources.entries()) {
+  assert.ok(
+    source.includes("updateRowIfSnapshotCurrent"),
+    "patient, doctor, admin and waitlist state transitions use snapshot-checked transactions (" + index + ")",
+  );
+}
+assert.ok(
+  appointmentMutationSources[1].includes('expectedUpdatedAt: String(existing.$updatedAt || "")'),
+  "doctor appointment transitions compare the original appointment version",
+);
+assert.ok(
+  appointmentMutationSources[2].includes('expectedUpdatedAt: String(existing.$updatedAt || "")'),
+  "administrator appointment transitions compare the original appointment version",
+);
+
 const operationsMigration = await readFile(
   new URL("../scripts/provision-operations-suite.mjs", import.meta.url),
   "utf8",
@@ -1001,6 +1099,21 @@ const appwriteConfig = JSON.parse(await readFile(
 ));
 assert.ok(Array.isArray(appwriteConfig.tablesDB), "Appwrite CLI config must declare TablesDB databases");
 assert.ok(Array.isArray(appwriteConfig.tables), "Appwrite CLI config must declare TablesDB tables");
+const scheduleLockTable = appwriteConfig.tables.find((table) => table.$id === "appointment_schedule_locks");
+assert.ok(scheduleLockTable, "Appwrite config must declare the appointment schedule-lock table");
+assert.equal(scheduleLockTable.rowSecurity, true, "schedule locks must have row security enabled");
+assert.deepEqual(
+  scheduleLockTable.columns.find(column => column.key === "resourceType")?.elements,
+  ["doctor", "patient", "waitlist"],
+  "the lock resource enum must include the global waitlist membership lock",
+);
+assert.deepEqual(scheduleLockTable.$permissions, [], "schedule locks must have no table-level permissions");
+assert.deepEqual(
+  scheduleLockTable.columns.map((column) => column.key),
+  ["resourceType", "resourceId", "clinicDate", "revision"],
+  "schedule locks store only resource type, opaque resource ID, clinic-local date and revision",
+);
+assert.deepEqual(scheduleLockTable.indexes, [], "deterministic schedule-lock row IDs do not require public lookup indexes");
 assert.ok(!Array.isArray(appwriteConfig.collections), "Appwrite CLI config must not provision legacy DocumentsDB collections");
 for (const tableId of ["consultations", "prescriptions", "medical_records", "patient_vitals", "lab_orders"]) {
   const table = appwriteConfig.tables.find((entry) => entry.$id === tableId);
@@ -1082,8 +1195,448 @@ const departmentSlugs = departmentNames.map((name) => name.toLowerCase().replace
 assert.ok(departmentNames.length >= 100, "the catalogue must include comprehensive healthcare departments");
 assert.equal(new Set(departmentSlugs).size, departmentSlugs.length, "department slugs must be unique");
 assert.ok(operationsMigration.includes("await seedHealthDepartments();"), "operations migration must seed departments idempotently");
+assert.ok(
+  operationsMigration.includes('const scheduleLocks = "appointment_schedule_locks";') &&
+    operationsMigration.includes('await provisionTable(scheduleLocks, "Appointment Schedule Locks"'),
+  "operations migration must idempotently provision the private schedule-lock table",
+);
+assert.ok(
+  operationsMigration.includes('columnCreators.enum(scheduleLocks, "resourceType", ["doctor", "patient", "waitlist"], true)') &&
+    operationsMigration.includes('ensureEnumElements(scheduleLocks, "resourceType", ["waitlist"])') &&
+    operationsMigration.includes('columnCreators.integer(scheduleLocks, "revision", true, 1, 2147483647)'),
+  "schedule-lock migration must enforce resource type and a positive bounded revision",
+);
 assert.ok(operationsMigration.includes('"DEPARTMENT_COLLECTION_ID"'), "department migration must require the configured department table");
 
+
+function createTransactionalRowDouble(initialRow, options = {}) {
+  let nextTransaction = 0;
+  const row = { ...initialRow };
+  const transactions = new Map();
+  const calls = [];
+
+  const api = {
+    async createTransaction({ ttl }) {
+      const $id = "tx-" + (++nextTransaction);
+      transactions.set($id, { ttl, snapshot: null, staged: null, rolledBack: false, committed: false });
+      calls.push(["createTransaction", $id]);
+      return { $id };
+    },
+    async getRow({ transactionId }) {
+      const transaction = transactions.get(transactionId);
+      if (!transaction) return { ...row };
+      if (!transaction.snapshot) transaction.snapshot = { ...row };
+      return { ...transaction.snapshot, ...(transaction.staged || {}) };
+    },
+    async updateRow({ rowId, data, transactionId }) {
+      const transaction = transactions.get(transactionId);
+      if (!transaction?.snapshot) throw new Error("TRANSACTION_READ_REQUIRED");
+      transaction.staged = { ...data };
+      calls.push(["updateRow", rowId, transactionId]);
+      if (options.mutateBeforeCommit) {
+        row.status = "cancelled";
+        row.$updatedAt = "external-commit";
+      }
+      return { ...transaction.snapshot, ...transaction.staged };
+    },
+    async updateTransaction({ transactionId, commit, rollback }) {
+      const transaction = transactions.get(transactionId);
+      if (!transaction) throw new Error("TRANSACTION_NOT_FOUND");
+      if (rollback) {
+        transaction.rolledBack = true;
+        calls.push(["rollback", transactionId]);
+        return;
+      }
+      if (commit) {
+        if (row.$updatedAt !== transaction.snapshot?.$updatedAt) {
+          const error = new Error("Concurrent update");
+          error.code = 409;
+          throw error;
+        }
+        Object.assign(row, transaction.staged || {}, { $updatedAt: "committed-" + transactionId });
+        transaction.committed = true;
+        calls.push(["commit", transactionId]);
+      }
+    },
+  };
+
+  return { api, row, transactions, calls };
+}
+
+const snapshotDouble = createTransactionalRowDouble({
+  $id: "appointment-1",
+  $updatedAt: "version-1",
+  status: "pending",
+});
+const committedRow = await updateRowIfSnapshotCurrent(snapshotDouble.api, {
+  databaseId: "carepulse",
+  tableId: "appointments",
+  rowId: "appointment-1",
+  expectedUpdatedAt: "version-1",
+  data: { status: "scheduled" },
+});
+assert.equal(committedRow.status, "scheduled");
+assert.equal(snapshotDouble.row.status, "scheduled");
+assert.equal([...snapshotDouble.transactions.values()][0].committed, true);
+assert.equal(snapshotDouble.calls.some(([name]) => name === "rollback"), false);
+
+const staleSnapshotDouble = createTransactionalRowDouble({
+  $id: "appointment-2",
+  $updatedAt: "version-2",
+  status: "cancelled",
+});
+await assert.rejects(
+  () => updateRowIfSnapshotCurrent(staleSnapshotDouble.api, {
+    databaseId: "carepulse",
+    tableId: "appointments",
+    rowId: "appointment-2",
+    expectedUpdatedAt: "version-1",
+    data: { status: "scheduled" },
+  }),
+  /APPOINTMENT_STATE_CONFLICT/,
+);
+assert.equal(staleSnapshotDouble.row.status, "cancelled");
+assert.equal([...staleSnapshotDouble.transactions.values()][0].rolledBack, true);
+
+const commitConflictDouble = createTransactionalRowDouble({
+  $id: "appointment-3",
+  $updatedAt: "version-3",
+  status: "pending",
+}, { mutateBeforeCommit: true });
+await assert.rejects(
+  () => updateRowIfSnapshotCurrent(commitConflictDouble.api, {
+    databaseId: "carepulse",
+    tableId: "appointments",
+    rowId: "appointment-3",
+    expectedUpdatedAt: "version-3",
+    data: { status: "scheduled" },
+  }),
+  /APPOINTMENT_STATE_CONFLICT/,
+);
+assert.equal(commitConflictDouble.row.status, "cancelled");
+assert.equal([...commitConflictDouble.transactions.values()][0].rolledBack, true);
+const membershipTestSecret = "unit-test-lock-secret-0123456789abcdef";
+const membershipLockA = buildWaitlistMembershipLock("patient-user-1", "doctor-profile-1", membershipTestSecret);
+const membershipLockRepeat = buildWaitlistMembershipLock("patient-user-1", "doctor-profile-1", membershipTestSecret);
+const membershipLockOtherDoctor = buildWaitlistMembershipLock("patient-user-1", "doctor-profile-2", membershipTestSecret);
+const membershipLockOtherPatient = buildWaitlistMembershipLock("patient-user-2", "doctor-profile-1", membershipTestSecret);
+assert.throws(
+  () => buildWaitlistMembershipLock("patient-user-1", "doctor-profile-1", "short-secret"),
+  /INVALID_WAITLIST_MEMBERSHIP_LOCK/,
+  "waitlist membership mutexes reject weak secrets",
+);
+assert.deepEqual(membershipLockA, membershipLockRepeat);
+assert.equal(membershipLockA.resourceType, "waitlist");
+assert.equal(membershipLockA.clinicDate, "membership");
+assert.equal(membershipLockA.resourceId.length, 36);
+assert.equal(membershipLockA.rowId.length, 36);
+assert.notEqual(membershipLockA.rowId, membershipLockOtherDoctor.rowId);
+assert.notEqual(membershipLockA.rowId, membershipLockOtherPatient.rowId);
+assert.ok(!membershipLockA.resourceId.includes("patient-user-1") && !membershipLockA.rowId.includes("doctor-profile-1"));
+
+const sameDayLocks = buildAppointmentScheduleLocks({
+  doctorId: "doctor-profile-1",
+  patientUserId: "patient-user-1",
+  schedule: "2026-12-17T10:00:00.000Z",
+  durationMinutes: 30,
+  timeZone: "Africa/Nairobi",
+  doctorBufferMinutes: 0,
+}, "unit-test-lock-secret");
+assert.equal(sameDayLocks.length, 2);
+assert.deepEqual(sameDayLocks.map(lock => lock.resourceType).sort(), ["doctor", "patient"]);
+assert.ok(sameDayLocks.every(lock => lock.rowId.length === 36));
+assert.notEqual(
+  deriveScheduleLockRowId("doctor", "doctor-profile-1", "2026-12-17", "unit-test-lock-secret"),
+  deriveScheduleLockRowId("patient", "doctor-profile-1", "2026-12-17", "unit-test-lock-secret"),
+);
+assert.notEqual(
+  deriveScheduleLockRowId("doctor", "doctor-profile-1", "2026-12-17", "unit-test-lock-secret"),
+  deriveScheduleLockRowId("doctor", "doctor-profile-1", "2026-12-18", "unit-test-lock-secret"),
+);
+assert.deepEqual(
+  getClinicDatesCovered(Date.parse("2026-12-17T20:30:00.000Z"), Date.parse("2026-12-17T22:30:00.000Z"), "Africa/Nairobi"),
+  ["2026-12-17", "2026-12-18"],
+  "a booking crossing clinic midnight reserves both clinic dates",
+);
+assert.equal(
+  getClinicDatesCovered(Date.parse("2026-03-08T06:30:00.000Z"), Date.parse("2026-03-08T07:30:00.000Z"), "America/New_York").length,
+  1,
+  "DST spring-forward does not create a phantom clinic date",
+);
+const bufferedLocks = buildAppointmentScheduleLocks({
+  doctorId: "doctor-profile-1",
+  patientUserId: "patient-user-1",
+  schedule: "2026-12-17T20:30:00.000Z",
+  durationMinutes: 30,
+  timeZone: "Africa/Nairobi",
+  doctorBufferMinutes: 60,
+}, "unit-test-lock-secret");
+assert.ok(bufferedLocks.some(lock => lock.resourceType === "doctor" && lock.clinicDate === "2026-12-18"));
+assert.ok(!bufferedLocks.some(lock => lock.resourceType === "patient" && lock.clinicDate === "2026-12-18"),
+  "doctor buffers extend only provider occupancy");
+const unassignedLocks = buildAppointmentScheduleLocks({
+  doctorId: null,
+  patientUserId: "patient-user-2",
+  schedule: "2026-12-17T10:00:00.000Z",
+  durationMinutes: 30,
+  timeZone: "Africa/Nairobi",
+  doctorBufferMinutes: 0,
+}, "unit-test-lock-secret");
+assert.equal(unassignedLocks.length, 1, "a patient request without a verified doctor still reserves patient availability");
+assert.equal(unassignedLocks[0].resourceType, "patient");
+
+const activeOfferOccupancyNow = Date.parse("2026-12-17T08:00:00.000Z");
+const activeOfferOccupancy = {
+  status: "offered",
+  offeredSchedule: "2026-12-17T10:00:00.000Z",
+  offerExpiresAt: "2026-12-17T12:00:00.000Z",
+  durationMinutes: 30,
+};
+assert.equal(
+  hasActiveWaitlistOfferOverlap(
+    [activeOfferOccupancy],
+    Date.parse("2026-12-17T10:15:00.000Z"),
+    Date.parse("2026-12-17T11:00:00.000Z"),
+    0,
+    activeOfferOccupancyNow,
+  ),
+  true,
+  "an active waitlist offer blocks an overlapping availability edit",
+);
+assert.equal(
+  hasActiveWaitlistOfferOverlap(
+    [activeOfferOccupancy],
+    Date.parse("2026-12-17T10:00:00.000Z"),
+    Date.parse("2026-12-17T11:00:00.000Z"),
+    0,
+    Date.parse("2026-12-17T12:00:00.000Z"),
+  ),
+  false,
+  "a waitlist offer stops holding the interval at expiry",
+);
+assert.equal(
+  hasActiveWaitlistOfferOverlap(
+    [{ ...activeOfferOccupancy, status: "declined" }],
+    Date.parse("2026-12-17T10:00:00.000Z"),
+    Date.parse("2026-12-17T11:00:00.000Z"),
+    0,
+    activeOfferOccupancyNow,
+  ),
+  false,
+  "declined waitlist offers do not hold provider time",
+);
+assert.equal(
+  hasActiveWaitlistOfferOverlap(
+    [activeOfferOccupancy],
+    Date.parse("2026-12-17T10:30:00.000Z"),
+    Date.parse("2026-12-17T11:00:00.000Z"),
+    30,
+    activeOfferOccupancyNow,
+  ),
+  true,
+  "provider buffers extend active-offer occupancy",
+);
+assert.equal(
+  hasActiveWaitlistOfferOverlap(
+    [{ ...activeOfferOccupancy, offerExpiresAt: "not-a-date" }],
+    Date.parse("2026-12-17T14:00:00.000Z"),
+    Date.parse("2026-12-17T15:00:00.000Z"),
+    0,
+    activeOfferOccupancyNow,
+  ),
+  true,
+  "malformed active-offer expiry data fails closed",
+);
+assert.throws(
+  () => hasActiveWaitlistOfferOverlap(
+    [activeOfferOccupancy],
+    Date.parse("2026-12-17T11:00:00.000Z"),
+    Date.parse("2026-12-17T10:00:00.000Z"),
+    0,
+    activeOfferOccupancyNow,
+  ),
+  /Invalid waitlist occupancy interval/,
+);
+
+const doctorAvailabilityLocks = buildAppointmentScheduleLocks({
+  doctorId: "doctor-profile-1",
+  patientUserId: null,
+  schedule: "2026-12-17T20:30:00.000Z",
+  durationMinutes: 720,
+  timeZone: "Africa/Nairobi",
+  doctorBufferMinutes: 60,
+}, "unit-test-lock-secret");
+assert.ok(doctorAvailabilityLocks.length >= 2, "a 12-hour provider availability window can reserve the dates crossed by its provider buffer");
+assert.ok(
+  doctorAvailabilityLocks.every(lock => lock.resourceType === "doctor"),
+  "provider availability changes reserve provider-day mutexes without requiring a patient account",
+);
+assert.ok(
+  doctorAvailabilityLocks.some(lock => lock.clinicDate === "2026-12-18"),
+  "provider-only locks include the next clinic-local date when a window and provider buffer cross midnight",
+);
+assert.throws(
+  () => buildAppointmentScheduleLocks({
+    doctorId: null,
+    patientUserId: null,
+    schedule: "2026-12-17T10:00:00.000Z",
+    durationMinutes: 30,
+    timeZone: "Africa/Nairobi",
+    doctorBufferMinutes: 0,
+  }, "unit-test-lock-secret"),
+  /Invalid appointment schedule-lock input/,
+  "a lock request must identify at least one provider or patient resource",
+);
+
+
+
+function createScheduleLockDbDouble() {
+  const rows = new Map();
+  const transactions = new Map();
+  let nextId = 0;
+  const api = {
+    async createTransaction() {
+      const $id = "lock-tx-" + (++nextId);
+      transactions.set($id, { snapshots: new Map(), staged: new Map(), committed: false, rolledBack: false });
+      return { $id };
+    },
+    async getRow({ rowId, transactionId }) {
+      const tx = transactions.get(transactionId);
+      if (!tx) throw new Error("TRANSACTION_NOT_FOUND");
+      if (!tx.snapshots.has(rowId)) {
+        const row = rows.get(rowId);
+        if (!row) {
+          const error = new Error("Not found");
+          error.code = 404;
+          throw error;
+        }
+        tx.snapshots.set(rowId, { ...row });
+      }
+      return { ...tx.snapshots.get(rowId), ...(tx.staged.get(rowId) || {}) };
+    },
+    async createRow({ rowId, data, transactionId }) {
+      const tx = transactions.get(transactionId);
+      tx.snapshots.set(rowId, null);
+      tx.staged.set(rowId, { ...data, $id: rowId });
+      return { ...data, $id: rowId };
+    },
+    async updateRow({ rowId, data, transactionId }) {
+      const tx = transactions.get(transactionId);
+      const current = tx.snapshots.get(rowId);
+      if (!current) throw new Error("TRANSACTION_READ_REQUIRED");
+      tx.staged.set(rowId, { ...current, ...(tx.staged.get(rowId) || {}), ...data, $id: rowId });
+      return { ...tx.staged.get(rowId) };
+    },
+    async updateTransaction({ transactionId, commit, rollback }) {
+      const tx = transactions.get(transactionId);
+      if (rollback) {
+        tx.rolledBack = true;
+        return;
+      }
+      if (commit) {
+        for (const [rowId] of tx.staged) {
+          const snapshot = tx.snapshots.get(rowId);
+          const current = rows.get(rowId) || null;
+          if (snapshot === null ? current !== null : !current || current.$updatedAt !== snapshot.$updatedAt) {
+            const error = new Error("Schedule lock transaction conflict");
+            error.code = 409;
+            throw error;
+          }
+        }
+        for (const [rowId, staged] of tx.staged) {
+          rows.set(rowId, { ...staged, $updatedAt: "v-" + transactionId });
+        }
+        tx.committed = true;
+      }
+    },
+  };
+  return { api, rows, transactions };
+}
+
+const membershipDbDouble = createScheduleLockDbDouble();
+const firstMembershipTx = await membershipDbDouble.api.createTransaction();
+const secondMembershipTx = await membershipDbDouble.api.createTransaction();
+await reserveAppointmentScheduleLocks(
+  membershipDbDouble.api,
+  "carepulse",
+  "appointment_schedule_locks",
+  [membershipLockA],
+  firstMembershipTx.$id,
+);
+await reserveAppointmentScheduleLocks(
+  membershipDbDouble.api,
+  "carepulse",
+  "appointment_schedule_locks",
+  [membershipLockRepeat],
+  secondMembershipTx.$id,
+);
+await membershipDbDouble.api.updateTransaction({ transactionId: firstMembershipTx.$id, commit: true });
+await assert.rejects(
+  () => membershipDbDouble.api.updateTransaction({ transactionId: secondMembershipTx.$id, commit: true }),
+  error => error && error.code === 409,
+  "simultaneous waitlist joins for one patient/doctor must conflict even when preferred dates differ",
+);
+assert.equal(membershipDbDouble.rows.size, 1);
+assert.equal(membershipDbDouble.transactions.get(secondMembershipTx.$id).committed, false);
+
+const lockDbDouble = createScheduleLockDbDouble();
+const testScheduleLocks = [{
+  resourceType: "doctor",
+  resourceId: "doctor-profile-1",
+  clinicDate: "2026-12-17",
+  rowId: deriveScheduleLockRowId("doctor", "doctor-profile-1", "2026-12-17", "unit-test-lock-secret"),
+}];
+const firstLockTx = await lockDbDouble.api.createTransaction();
+const secondLockTx = await lockDbDouble.api.createTransaction();
+await reserveAppointmentScheduleLocks(lockDbDouble.api, "carepulse", "appointment_schedule_locks", testScheduleLocks, firstLockTx.$id);
+await reserveAppointmentScheduleLocks(lockDbDouble.api, "carepulse", "appointment_schedule_locks", testScheduleLocks, secondLockTx.$id);
+await lockDbDouble.api.updateTransaction({ transactionId: firstLockTx.$id, commit: true });
+await assert.rejects(
+  () => lockDbDouble.api.updateTransaction({ transactionId: secondLockTx.$id, commit: true }),
+  error => error && error.code === 409,
+  "a concurrent booking on the same provider-day lock must fail at transaction commit",
+);
+assert.equal(lockDbDouble.rows.size, 1);
+assert.equal(lockDbDouble.rows.get(testScheduleLocks[0].rowId).revision, 1);
+assert.equal(lockDbDouble.transactions.get(secondLockTx.$id).committed, false);
+
+const existingLockDb = createScheduleLockDbDouble();
+const seedLockTx = await existingLockDb.api.createTransaction();
+await reserveAppointmentScheduleLocks(existingLockDb.api, "carepulse", "appointment_schedule_locks", testScheduleLocks, seedLockTx.$id);
+await existingLockDb.api.updateTransaction({ transactionId: seedLockTx.$id, commit: true });
+const updateLockTxA = await existingLockDb.api.createTransaction();
+const updateLockTxB = await existingLockDb.api.createTransaction();
+await reserveAppointmentScheduleLocks(existingLockDb.api, "carepulse", "appointment_schedule_locks", testScheduleLocks, updateLockTxA.$id);
+await reserveAppointmentScheduleLocks(existingLockDb.api, "carepulse", "appointment_schedule_locks", testScheduleLocks, updateLockTxB.$id);
+await existingLockDb.api.updateTransaction({ transactionId: updateLockTxA.$id, commit: true });
+await assert.rejects(
+  () => existingLockDb.api.updateTransaction({ transactionId: updateLockTxB.$id, commit: true }),
+  error => error && error.code === 409,
+  "concurrent bookings must conflict when updating an existing doctor-day mutex row",
+);
+assert.equal(existingLockDb.rows.get(testScheduleLocks[0].rowId).revision, 2);
+
+console.log("PASS: appointment snapshot updates commit once and fail closed on stale or concurrent state changes.");
+
+for (const number of [
+  "+254712345678",
+  "+14155552671",
+  "+442079460123",
+  "+1234567",
+  "+123456789012345",
+]) {
+  assert.equal(isE164PhoneNumber(number), true, "valid E.164 number should be accepted: " + number);
+}
+for (const number of [
+  "",
+  "letters",
+  "254712345678",
+  "+0123456789",
+  "+254712345678901234",
+  "+254 712 345 678",
+]) {
+  assert.equal(isE164PhoneNumber(number), false, "invalid E.164 number should be rejected: " + number);
+}
 
 const otpRateNow = Date.parse("2026-12-18T09:00:00.000Z");
 const emailRateId = buildOtpRateLimitRowId("email", "patient@example.test", "unit-test-secret");

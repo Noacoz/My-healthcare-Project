@@ -9,7 +9,8 @@ import {
   tablesDB,
 } from "@/lib/appwrite.config";
 import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
-import { assertDoctorAvailability } from "@/lib/doctor-availability";
+import { assertDoctorAvailability, assertPatientAvailability } from "@/lib/doctor-availability";
+import { withAppointmentScheduleLocks } from "@/lib/server/appointment-schedule-locks";
 import { createCarePulseAuditEvent, createCarePulseNotification } from "@/lib/server/operations";
 
 const WAITLIST_TABLE = "appointment_waitlist";
@@ -25,6 +26,7 @@ type WaitlistRow = {
   preferredEndAt: string;
   status: string;
   offeredAppointmentId?: string | null;
+  offeredSchedule?: string | null;
   offerExpiresAt?: string | null;
 };
 
@@ -61,7 +63,43 @@ async function claimWaitlistCandidate(
   serviceId: unknown,
   slot: Date,
   expiresAt: Date,
+  transactionId?: string,
 ): Promise<WaitlistRow | null> {
+  if (transactionId) {
+    const candidate = await tablesDB.getRow({
+      databaseId: DATABASE_ID!,
+      tableId: WAITLIST_TABLE,
+      rowId: candidateId,
+      transactionId,
+    }) as unknown as WaitlistRow;
+
+    if (candidate.status !== "waiting" ||
+        !candidateMatchesSlot(candidate, serviceId, slot.getTime())) {
+      return null;
+    }
+
+    await tablesDB.updateRow({
+      databaseId: DATABASE_ID!,
+      tableId: WAITLIST_TABLE,
+      rowId: candidateId,
+      transactionId,
+      data: {
+        status: "offered",
+        offeredAppointmentId: appointmentId,
+        offeredSchedule: slot.toISOString(),
+        offerExpiresAt: expiresAt.toISOString(),
+      },
+    });
+
+    return {
+      ...candidate,
+      status: "offered",
+      offeredAppointmentId: appointmentId,
+      offeredSchedule: slot.toISOString(),
+      offerExpiresAt: expiresAt.toISOString(),
+    };
+  }
+
   const transaction = await tablesDB.createTransaction({ ttl: TRANSACTION_TTL_SECONDS });
   let transactionOpen = true;
 
@@ -95,13 +133,14 @@ async function claimWaitlistCandidate(
 
     await tablesDB.updateTransaction({ transactionId: transaction.$id, commit: true });
     transactionOpen = false;
-    return { ...candidate, status: "offered", offeredAppointmentId: appointmentId, offerExpiresAt: expiresAt.toISOString() };
+    return { ...candidate, status: "offered", offeredAppointmentId: appointmentId, offeredSchedule: slot.toISOString(), offerExpiresAt: expiresAt.toISOString() };
   } catch (error) {
     if (transactionOpen) await rollbackTransaction(transaction.$id);
     if (appwriteErrorCode(error) === 409 || appwriteErrorCode(error) === 404) return null;
     throw error;
   }
 }
+
 
 async function expireWaitlistOfferIfDue(offerId: string, now: number) {
   const transaction = await tablesDB.createTransaction({ ttl: TRANSACTION_TTL_SECONDS });
@@ -143,12 +182,16 @@ export async function offerWaitlistForCancelledAppointment(appointmentId: string
   if (!DATABASE_ID || !APPOINTMENT_COLLECTION_ID || !DOCTOR_COLLECTION_ID) {
     return { offered: false as const, reason: "SCHEMA_NOT_READY" };
   }
+
+  const databaseId = DATABASE_ID;
+  const appointmentTableId = APPOINTMENT_COLLECTION_ID;
+  const doctorTableId = DOCTOR_COLLECTION_ID;
   const rules = await getClinicSchedulingRules();
   if (!rules.waitlistEnabled) return { offered: false as const, reason: "WAITLIST_DISABLED" };
 
   const cancelled = await tablesDB.getRow({
-    databaseId: DATABASE_ID,
-    tableId: APPOINTMENT_COLLECTION_ID,
+    databaseId,
+    tableId: appointmentTableId,
     rowId: appointmentId,
   });
   if (cancelled.status !== "cancelled" || typeof cancelled.doctorId !== "string") {
@@ -156,8 +199,8 @@ export async function offerWaitlistForCancelledAppointment(appointmentId: string
   }
 
   const doctor = await tablesDB.getRow({
-    databaseId: DATABASE_ID,
-    tableId: DOCTOR_COLLECTION_ID,
+    databaseId,
+    tableId: doctorTableId,
     rowId: cancelled.doctorId,
   });
   if (doctor.isActive !== true) return { offered: false as const, reason: "DOCTOR_INACTIVE" };
@@ -180,7 +223,7 @@ export async function offerWaitlistForCancelledAppointment(appointmentId: string
   }
 
   const candidates = await tablesDB.listRows({
-    databaseId: DATABASE_ID,
+    databaseId,
     tableId: WAITLIST_TABLE,
     queries: [
       Query.equal("doctorId", [cancelled.doctorId]),
@@ -194,28 +237,96 @@ export async function offerWaitlistForCancelledAppointment(appointmentId: string
   for (const candidate of candidates.rows as unknown as WaitlistRow[]) {
     if (!candidateMatchesSlot(candidate, cancelled.serviceId, slot.getTime())) continue;
 
+    const candidateDuration = Number(candidate.durationMinutes) >= 5 && Number(candidate.durationMinutes) <= 480
+      ? Number(candidate.durationMinutes)
+      : Number(cancelled.durationMinutes) >= 5 && Number(cancelled.durationMinutes) <= 480
+        ? Number(cancelled.durationMinutes)
+        : 30;
     const expiresAt = new Date(Date.now() + rules.waitlistOfferMinutes * 60 * 1000);
-    selected = await claimWaitlistCandidate(
-      candidate.$id,
-      appointmentId,
-      cancelled.serviceId,
-      slot,
-      expiresAt,
-    );
+
+    try {
+      selected = await withAppointmentScheduleLocks({
+        doctorId: String(cancelled.doctorId),
+        patientUserId: String(candidate.userId),
+        schedule: slot,
+        durationMinutes: candidateDuration,
+        timeZone: rules.timezone,
+        doctorBufferMinutes: rules.bufferMinutes,
+      }, async transactionId => {
+        const currentCancelled = await tablesDB.getRow({
+          databaseId,
+          tableId: appointmentTableId,
+          rowId: appointmentId,
+          transactionId,
+        });
+        if (currentCancelled.status !== "cancelled" ||
+            new Date(String(currentCancelled.schedule)).getTime() !== slot.getTime()) {
+          return null;
+        }
+
+        // All offer workers for the same provider/date take the same doctor
+        // mutex. Rechecking after acquiring it ensures only one active offer
+        // exists for this released appointment.
+        const currentOffers = await tablesDB.listRows({
+          databaseId,
+          tableId: WAITLIST_TABLE,
+          queries: [
+            Query.equal("offeredAppointmentId", [appointmentId]),
+            Query.equal("status", ["offered"]),
+            Query.limit(100),
+          ],
+        });
+        const activeOffer = currentOffers.rows.find(row => {
+          const expiry = new Date(String(row.offerExpiresAt || "")).getTime();
+          return !Number.isFinite(expiry) || expiry > Date.now();
+        });
+        if (activeOffer) return null;
+
+        await assertDoctorAvailability(
+          String(cancelled.doctorId),
+          slot,
+          candidateDuration,
+        );
+        await assertPatientAvailability(
+          String(candidate.userId),
+          slot,
+          candidateDuration,
+        );
+
+        return claimWaitlistCandidate(
+          candidate.$id,
+          appointmentId,
+          cancelled.serviceId,
+          slot,
+          expiresAt,
+          transactionId,
+        );
+      });
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : "";
+      if (message === "APPOINTMENT_SCHEDULE_CONFLICT") break;
+      if (message === "PATIENT_TIME_CONFLICT") continue;
+      if (message === "DOCTOR_TIME_CONFLICT" || message === "DOCTOR_NOT_AVAILABLE") break;
+      throw error;
+    }
+
     if (selected) break;
   }
 
   if (!selected) {
     const activeOffer = await tablesDB.listRows({
-      databaseId: DATABASE_ID,
+      databaseId,
       tableId: WAITLIST_TABLE,
       queries: [
         Query.equal("offeredAppointmentId", [appointmentId]),
         Query.equal("status", ["offered"]),
-        Query.limit(1),
+        Query.limit(100),
       ],
     });
-    const existingOffer = activeOffer.rows[0];
+    const existingOffer = activeOffer.rows.find(row => {
+      const expiry = new Date(String(row.offerExpiresAt || "")).getTime();
+      return !Number.isFinite(expiry) || expiry > Date.now();
+    });
     if (!existingOffer) return { offered: false as const, reason: "NO_MATCH" };
 
     await createCarePulseNotification({
