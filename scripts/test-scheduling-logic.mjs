@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import {
+  APPOINTMENT_SCHEDULE_LOCK_TABLE_ID,
+  buildAppointmentScheduleLockProvisioningPlan,
+} from "../lib/schedule-lock-provisioning-plan.mjs";
 
 import ts from "typescript";
 
@@ -47,6 +51,54 @@ assert.equal(
   false,
   "ordinary string columns must not pass an enum schema check",
 );
+const scheduleLockPlan = buildAppointmentScheduleLockProvisioningPlan(null, []);
+assert.equal(scheduleLockPlan.length, 5, "new schedule lock table plan contains one table and four columns");
+assert.equal(scheduleLockPlan[0].action, "create-table");
+assert.equal(scheduleLockPlan[0].tableId, APPOINTMENT_SCHEDULE_LOCK_TABLE_ID);
+assert.equal(scheduleLockPlan[0].rowSecurity, true);
+assert.deepEqual(scheduleLockPlan[0].permissions, []);
+assert.ok(scheduleLockPlan.every(operation => operation.tableId === "appointment_schedule_locks"));
+
+const existingScheduleLockTable = { rowSecurity: true, $permissions: [] };
+const existingScheduleLockColumns = [
+  { key: "resourceType", type: "string", format: "enum", status: "available", required: true, elements: ["doctor", "patient", "waitlist"] },
+  { key: "resourceId", type: "varchar", status: "available", required: true, size: 36 },
+  { key: "clinicDate", type: "varchar", status: "available", required: true, size: 10 },
+  { key: "revision", type: "integer", status: "available", required: true, min: 1, max: 2147483647 },
+];
+assert.deepEqual(
+  buildAppointmentScheduleLockProvisioningPlan(existingScheduleLockTable, existingScheduleLockColumns),
+  [],
+  "a correctly provisioned private lock table produces no changes",
+);
+assert.throws(
+  () => buildAppointmentScheduleLockProvisioningPlan({ rowSecurity: false, $permissions: [] }, []),
+  /row security must be enabled/,
+);
+assert.throws(
+  () => buildAppointmentScheduleLockProvisioningPlan({ rowSecurity: true, $permissions: ["read(\\"any\\")"] }, []),
+  /permissions must be empty/,
+);
+assert.throws(
+  () => buildAppointmentScheduleLockProvisioningPlan(existingScheduleLockTable, [
+    { ...existingScheduleLockColumns[0], elements: ["doctor", "patient"] },
+    ...existingScheduleLockColumns.slice(1),
+  ]),
+  /missing required elements/,
+);
+assert.equal(
+  buildAppointmentScheduleLockProvisioningPlan(existingScheduleLockTable, existingScheduleLockColumns.slice(0, 3)).length,
+  1,
+  "an incomplete protected lock table can receive only its missing additive column",
+);
+const scheduleLockProvisionerSource = await readFile(
+  new URL("../scripts/provision-appointment-schedule-locks.mjs", import.meta.url),
+  "utf8",
+);
+assert.ok(scheduleLockProvisionerSource.includes('if (!apply)'));
+assert.ok(scheduleLockProvisionerSource.includes('Use --apply only after backup confirmation'));
+assert.ok(!scheduleLockProvisionerSource.includes("seedHealthDepartments"));
+
 assert.equal(
   matchesAppwriteColumnType({ type: "varchar" }, "varchar"),
   true,
