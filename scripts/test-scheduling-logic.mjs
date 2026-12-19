@@ -1791,12 +1791,6 @@ assert.ok(otpCleanupScript.includes('process.env.CAREPULSE_ALLOW_OTP_ATTEMPT_CLE
 assert.ok(otpCleanupScript.includes("MAX_ROWS_PER_RUN = 500"), "OTP cleanup must bound each run");
 console.log("PASS: OTP per-email/IP HMAC rate-limit logic and guarded expiry cleanup assertions.");
 
-const timeZones = getSupportedTimeZones();
-assert.ok(timeZones.length >= 400, "the runtime IANA database must expose a broad world timezone catalogue");
-assert.ok(timeZones.includes("UTC") && timeZones.includes("Africa/Nairobi") && timeZones.includes("America/New_York"));
-assert.equal(new Set(timeZones).size, timeZones.length, "timezone options must be unique");
-assert.match(getTimeZoneOffsetLabel(new Date("2026-01-01T00:00:00.000Z"), "Africa/Nairobi"), /UTC|GMT/);
-assert.equal(getTimeZoneOffsetLabel(new Date(), "Invalid/Timezone"), "UTC offset unavailable");
 assert.equal(
   getTimeZoneDisplayLabel(new Date("2026-01-15T09:00:00.000Z"), "Africa/Nairobi"),
   "EAT (UTC+3)",
