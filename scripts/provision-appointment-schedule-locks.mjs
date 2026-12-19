@@ -147,6 +147,8 @@ async function applyPlan(plan) {
         if (error?.code !== 409) throw error;
       }
       await waitForTable();
+      const createdTableState = await readCurrentState();
+      buildAppointmentScheduleLockProvisioningPlan(createdTableState.table, createdTableState.columns);
     } else if (operation.action === "create-column") {
       await createColumn(operation);
     } else {
