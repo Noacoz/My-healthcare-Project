@@ -62,14 +62,18 @@ assert.ok(scheduleLockPlan.every(operation => operation.tableId === "appointment
 const existingScheduleLockTable = { rowSecurity: true, $permissions: [] };
 const existingScheduleLockColumns = [
   { key: "resourceType", type: "string", format: "enum", status: "available", required: true, elements: ["doctor", "patient", "waitlist"] },
-  { key: "resourceId", type: "varchar", status: "available", required: true, size: 36 },
-  { key: "clinicDate", type: "varchar", status: "available", required: true, size: 10 },
+  { key: "resourceId", type: "string", format: "varchar", status: "available", required: true, size: 36 },
+  { key: "clinicDate", type: "string", format: "varchar", status: "available", required: true, size: 10 },
   { key: "revision", type: "integer", status: "available", required: true, min: 1, max: 2147483647 },
 ];
 assert.deepEqual(
   buildAppointmentScheduleLockProvisioningPlan(existingScheduleLockTable, existingScheduleLockColumns),
   [],
   "a correctly provisioned private lock table produces no changes",
+);
+assert.throws(
+  () => buildAppointmentScheduleLockProvisioningPlan({ enabled: false, rowSecurity: true, $permissions: [] }, []),
+  /table must be enabled/,
 );
 assert.throws(
   () => buildAppointmentScheduleLockProvisioningPlan({ rowSecurity: false, $permissions: [] }, []),
