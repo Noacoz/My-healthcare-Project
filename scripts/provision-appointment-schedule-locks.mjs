@@ -8,7 +8,7 @@ import {
 } from "../lib/schedule-lock-provisioning-plan.mjs";
 
 const args = new Set(process.argv.slice(2));
-const knownArgs = new Set(["--dry-run", "--apply", "--help"]);
+const knownArgs = new Set(["--dry-run", "--apply", "--backup-confirmed", "--help"]);
 for (const arg of args) {
   if (!knownArgs.has(arg)) throw new Error("Unknown argument: " + arg);
 }
@@ -19,6 +19,12 @@ if (args.has("--help")) {
 }
 if (args.has("--dry-run") && args.has("--apply")) {
   throw new Error("Choose either --dry-run or --apply, not both.");
+}
+if (args.has("--apply") && !args.has("--backup-confirmed")) {
+  throw new Error("--apply requires --backup-confirmed after the owner has verified a production backup/export.");
+}
+if (args.has("--backup-confirmed") && !args.has("--apply")) {
+  throw new Error("--backup-confirmed is only valid together with --apply.");
 }
 
 const apply = args.has("--apply");
@@ -100,11 +106,23 @@ async function createColumn(spec) {
     required: spec.required,
   };
   if (spec.type === "enum") {
-    await tablesDB.createEnumColumn({ ...common, elements: spec.elements });
+    try {
+      await tablesDB.createEnumColumn({ ...common, elements: spec.elements });
+    } catch (error) {
+      if (error?.code !== 409) throw error;
+    }
   } else if (spec.type === "varchar") {
-    await tablesDB.createVarcharColumn({ ...common, size: spec.size });
+    try {
+      await tablesDB.createVarcharColumn({ ...common, size: spec.size });
+    } catch (error) {
+      if (error?.code !== 409) throw error;
+    }
   } else if (spec.type === "integer") {
-    await tablesDB.createIntegerColumn({ ...common, min: spec.min, max: spec.max });
+    try {
+      await tablesDB.createIntegerColumn({ ...common, min: spec.min, max: spec.max });
+    } catch (error) {
+      if (error?.code !== 409) throw error;
+    }
   } else {
     throw new Error("Unsupported schedule lock column type: " + spec.type);
   }
@@ -114,16 +132,20 @@ async function createColumn(spec) {
 async function applyPlan(plan) {
   for (const operation of plan) {
     if (operation.action === "create-table") {
-      await tablesDB.createTable({
-        databaseId,
-        tableId: operation.tableId,
-        name: operation.name,
-        enabled: operation.enabled,
-        rowSecurity: operation.rowSecurity,
-        permissions: operation.permissions,
-        columns: operation.columns,
-        indexes: operation.indexes,
-      });
+      try {
+        await tablesDB.createTable({
+          databaseId,
+          tableId: operation.tableId,
+          name: operation.name,
+          enabled: operation.enabled,
+          rowSecurity: operation.rowSecurity,
+          permissions: operation.permissions,
+          columns: operation.columns,
+          indexes: operation.indexes,
+        });
+      } catch (error) {
+        if (error?.code !== 409) throw error;
+      }
       await waitForTable();
     } else if (operation.action === "create-column") {
       await createColumn(operation);
@@ -160,7 +182,7 @@ main().catch((error) => {
   console.error("Schedule lock provisioning failed:", {
     code: appwriteError.code,
     type: appwriteError.type,
-    message: appwriteError.message,
+    message: "See the Appwrite migration console for the redacted error detail.",
   });
   process.exitCode = 1;
 });
