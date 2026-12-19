@@ -47,3 +47,16 @@ export function hasActiveWaitlistOfferOverlap(
       windowStart - bufferMs < offeredEnd;
   });
 }
+
+
+const WAITLIST_APPOINTMENT_REASON_FALLBACK = "Appointment requested from cancellation waitlist";
+
+/**
+ * A new waitlist booking must use only the accepting patient's own reason.
+ * Never derive clinical text from the cancelled source appointment.
+ */
+export function resolveWaitlistAppointmentReason(value: unknown): string {
+  if (typeof value !== "string") return WAITLIST_APPOINTMENT_REASON_FALLBACK;
+  const reason = value.trim().slice(0, 500);
+  return reason || WAITLIST_APPOINTMENT_REASON_FALLBACK;
+}

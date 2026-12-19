@@ -24,6 +24,7 @@ import {
   updateRowIfSnapshotCurrentInTransaction,
 } from "@/lib/transactional-row";
 import { parseStringify } from "@/lib/utils";
+import { resolveWaitlistAppointmentReason } from "@/lib/waitlist-scheduling-logic";
 
 const WAITLIST_TABLE = "appointment_waitlist";
 const joinSchema = z.object({
@@ -449,7 +450,7 @@ export async function respondToWaitlistOffer(entryId: string, response: "accept"
             doctorId: String(entry.doctorId),
             schedule: schedule.toISOString(),
             status: "pending",
-            reason: String(currentSlotAppointment.reason || "Appointment requested from cancellation waitlist"),
+            reason: resolveWaitlistAppointmentReason(entry.reason),
             durationMinutes,
             ...(entry.serviceId ? { serviceId: String(entry.serviceId) } : {}),
           },

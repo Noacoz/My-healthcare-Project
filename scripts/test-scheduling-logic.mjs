@@ -28,7 +28,7 @@ const { matchesAppwriteColumnType } = await loadTypeScriptModule("lib/appwrite-s
 const { buildOtpRateLimitRowId, evaluateOtpRateLimit, evaluateOtpVerificationAttempt } = await loadTypeScriptModule("lib/otp-rate-limit.ts");
 const { isE164PhoneNumber } = await loadTypeScriptModule("lib/e164-phone.ts");
 const { getClinicDatesCovered, deriveScheduleLockRowId, buildAppointmentScheduleLocks, buildWaitlistMembershipLock } = await loadTypeScriptModule("lib/appointment-schedule-lock-logic.ts");
-const { hasActiveWaitlistOfferOverlap } = await loadTypeScriptModule("lib/waitlist-scheduling-logic.ts");
+const { hasActiveWaitlistOfferOverlap, resolveWaitlistAppointmentReason } = await loadTypeScriptModule("lib/waitlist-scheduling-logic.ts");
 const { reserveAppointmentScheduleLocks } = await loadTypeScriptModule("lib/appointment-schedule-lock-transaction.ts");
 const { updateRowIfSnapshotCurrent } = await loadTypeScriptModule("lib/transactional-row.ts");
 
@@ -1384,6 +1384,31 @@ const unassignedLocks = buildAppointmentScheduleLocks({
 }, "unit-test-lock-secret");
 assert.equal(unassignedLocks.length, 1, "a patient request without a verified doctor still reserves patient availability");
 assert.equal(unassignedLocks[0].resourceType, "patient");
+
+const waitlistReason = resolveWaitlistAppointmentReason("  My own appointment reason  ");
+assert.equal(waitlistReason, "My own appointment reason", "new waitlist booking retains only the accepting patient's own reason");
+assert.equal(
+  resolveWaitlistAppointmentReason("   "),
+  "Appointment requested from cancellation waitlist",
+  "empty waitlist reasons use a static generic fallback",
+);
+assert.equal(
+  resolveWaitlistAppointmentReason({ reason: "not a string" }),
+  "Appointment requested from cancellation waitlist",
+  "malformed waitlist reason values fail to a static fallback",
+);
+const waitlistActionSource = await readFile(
+  new URL("../lib/actions/waitlist.actions.ts", import.meta.url),
+  "utf8",
+);
+assert.ok(
+  waitlistActionSource.includes("reason: resolveWaitlistAppointmentReason(entry.reason)"),
+  "accepted waitlist appointments must derive reason text from the accepting patient's entry",
+);
+assert.ok(
+  !waitlistActionSource.includes("reason: String(currentSlotAppointment.reason"),
+  "cancelled source appointment reason must never be copied into a new patient's appointment",
+);
 
 const activeOfferOccupancyNow = Date.parse("2026-12-17T08:00:00.000Z");
 const activeOfferOccupancy = {
