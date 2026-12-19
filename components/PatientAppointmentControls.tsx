@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { updatePatientAppointment } from "@/lib/actions/patient-appointment.actions";
-import { parseDateTimeLocalInTimeZone } from "@/lib/timezone";
+import { getTimeZoneDisplayLabel, parseDateTimeLocalInTimeZone } from "@/lib/timezone";
 
 type ActionMode = "closed" | "reschedule" | "cancel";
 
@@ -118,6 +118,11 @@ export function PatientAppointmentControls({
               onChange={(event) => setSchedule(event.target.value)}
               className="shad-input w-full rounded-md border p-3"
             />
+            <span className="text-[11px] text-dark-600">
+              {schedule && parseDateTimeLocalInTimeZone(schedule, timezone)
+                ? "Selected time zone: " + getTimeZoneDisplayLabel(parseDateTimeLocalInTimeZone(schedule, timezone)!, timezone)
+                : "Enter a time in the clinic's configured time zone."}
+            </span>
           </label>
           {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
           <div className="flex gap-2">

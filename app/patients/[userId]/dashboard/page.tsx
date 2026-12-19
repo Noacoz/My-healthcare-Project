@@ -2,7 +2,6 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { DashboardAnalytics } from "@/components/dashboard/DashboardAnalytics";
-import { WorldTimeZonePanel } from "@/components/dashboard/WorldTimeZonePanel";
 import { MedicalRecordUploadForm } from "@/components/MedicalRecordUploadForm";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 import { MedicalRecordSharingControl } from "@/components/patient/MedicalRecordSharingControl";
@@ -190,8 +189,6 @@ export default async function PatientDashboard({
           reason={notifications.ready ? undefined : notifications.reason}
         />
 
-        <WorldTimeZonePanel clinicTimeZone={schedulingRules.timezone} />
-
         <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           <article className="rounded-2xl border border-dark-400 bg-dark-200 p-5">
             <p className="text-sm text-dark-700">All appointments</p>
@@ -293,7 +290,7 @@ export default async function PatientDashboard({
                             <h3 className="font-semibold">Dr. {appointment.primaryPhysician}</h3>
                             <StatusBadge status={appointment.status} />
                           </div>
-                          <p className="text-sm text-dark-700">{formatDateTime(appointment.schedule).dateTime}</p>
+                          <p className="text-sm text-dark-700">{formatDateTime(appointment.schedule, schedulingRules.timezone).dateTime}</p>
                           <p className="text-sm leading-6 text-white">{appointment.reason}</p>
                           {appointment.cancellationReason && (
                             <p className="text-sm text-red-300">
