@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { Account, Client } from "node-appwrite";
 
 import { ENDPOINT, PROJECT_ID } from "@/lib/appwrite.config";
+import { hasAdminPatientRoleConflict } from "@/lib/auth-role-boundaries";
 import { hasCarePulsePermission, type CarePulsePermission } from "@/lib/iam";
 
 const CROSS_ROLE_EMAIL = process.env.CARE_PULSE_CROSS_ROLE_EMAIL?.trim().toLowerCase();
@@ -67,6 +68,7 @@ export async function requireDoctor() {
 export async function requireAdminWorkspace() {
   const user = await getAccountFromCookie(SESSION_COOKIE);
   if (
+    hasAdminPatientRoleConflict(user.labels) ||
     (!isCrossRoleAccount(user) && (user.labels.includes("doctor") || user.labels.includes("patient"))) ||
     !hasCarePulsePermission(user.labels, "dashboard:admin:read")
   ) {
@@ -87,8 +89,9 @@ export async function requireAdmin() {
   const user = await requireUser();
 
   if (
-    !isCrossRoleAccount(user) &&
-    (!user.labels.includes("admin") || user.labels.includes("doctor"))
+    hasAdminPatientRoleConflict(user.labels) ||
+    (!isCrossRoleAccount(user) &&
+      (!user.labels.includes("admin") || user.labels.includes("doctor")))
   ) {
     throw new Error("FORBIDDEN");
   }
