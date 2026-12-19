@@ -2048,8 +2048,9 @@ assert.ok(medicalRecordAuditGate < medicalRecordFileRead, "medical-record downlo
 assert.match(medicalRecordDownloadSource.slice(medicalRecordAuditGate, medicalRecordFileRead), /throw new Error\("MEDICAL_RECORD_AUDIT_UNAVAILABLE"\)/, "audit failure must stop the download with a safe internal error");
 
 const waitlistServerSource = await readFile(new URL("../lib/server/waitlist.ts", import.meta.url), "utf8");
-const nextOfferFailureLog = waitlistServerSource.match(/console\\.error\\("Next waitlist offer failed:",\\s*\\{[\\s\\S]*?\\}\\);/);
+const nextOfferFailureLog = waitlistServerSource.match(/console\.error\("Next waitlist offer failed:",\s*\{[\s\S]*?\}\);/);
 assert.ok(nextOfferFailureLog, "waitlist follow-up failure must retain a structured operational log");
-assert.doesNotMatch(nextOfferFailureLog[0], /error\\.message|message:/, "waitlist follow-up logs must not include raw exception text");
-assert.match(nextOfferFailureLog[0], /code: appwriteError\\?\.code/);
+assert.doesNotMatch(nextOfferFailureLog[0], /error\.message|message:/, "waitlist follow-up logs must not include raw exception text");
+assert.match(nextOfferFailureLog[0], /code: appwriteError\?\.code/);
+assert.match(nextOfferFailureLog[0], /type: appwriteError\?\.type/);
 assert.match(nextOfferFailureLog[0], /type: appwriteError\\?\.type/);
