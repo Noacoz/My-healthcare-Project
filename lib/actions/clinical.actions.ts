@@ -1222,10 +1222,7 @@ export async function createLabOrder(input: unknown) {
     ]);
     const auditWarning = sideEffects.some((result) => result.status === "rejected" || (result.status === "fulfilled" && result.value === false));
     if (auditWarning) {
-      console.error("Laboratory order saved but one or more follow-up events failed:", {
-        labOrderId: String(row.$id),
-        failedEffects: sideEffects.filter((result) => result.status === "rejected" || (result.status === "fulfilled" && result.value === false)).length,
-      });
+      console.error("Laboratory order saved but one or more follow-up events failed.");
     }
 
     revalidatePath("/doctor");
@@ -1518,11 +1515,7 @@ export async function updateLabOrderProgress(input: unknown) {
       postCommitEffects.some((result) => result.status === "rejected" || (result.status === "fulfilled" && result.value === false)) ||
       (transition.status === "cancelled" && !patientUserId);
     if (auditWarning) {
-      console.error("Laboratory order updated but one or more follow-up events failed:", {
-        labOrderId: String(updated.$id),
-        status: transition.status,
-        failedEffects: postCommitEffects.filter((result) => result.status === "rejected" || (result.status === "fulfilled" && result.value === false)).length,
-      });
+      console.error("Laboratory order updated but one or more follow-up events failed.");
     }
 
     revalidatePath("/admin/laboratory");
@@ -1684,11 +1677,7 @@ export async function reviewLabOrderResult(labOrderId: string) {
     ]);
     const auditWarning = postReviewEffects.some((result) => result.status === "rejected" || (result.status === "fulfilled" && result.value === false));
     if (auditWarning) {
-      console.error("Laboratory result released but one or more follow-up events failed:", {
-        labOrderId,
-        patientId: String(patient.$id),
-        failedEffects: postReviewEffects.filter((result) => result.status === "rejected" || (result.status === "fulfilled" && result.value === false)).length,
-      });
+      console.error("Laboratory result released but one or more follow-up events failed.");
     }
 
     revalidatePath("/doctor");
@@ -1993,11 +1982,7 @@ export async function updatePrescriptionStatus(input: unknown) {
     const auditWarning = auditResult.some((result) => result.status === "rejected" || (result.status === "fulfilled" && result.value === false));
 
     if (auditWarning) {
-      console.error("Prescription status changed but audit event failed:", {
-        prescriptionId: String(updated.$id),
-        patientId: String(patient.$id),
-        status: transition.status,
-      });
+      console.error("Prescription status changed but audit event failed.");
     }
 
     return {
@@ -2823,10 +2808,7 @@ export async function uploadMedicalRecord(formData: FormData) {
     ]);
     const sideEffectWarning = sideEffects.some((result) => result.status === "rejected" || (result.status === "fulfilled" && result.value === false));
     if (sideEffectWarning) {
-      console.error("Medical record saved but one or more follow-up events failed:", {
-        recordId: String(row.$id),
-        failedEffects: sideEffects.filter((result) => result.status === "rejected" || (result.status === "fulfilled" && result.value === false)).length,
-      });
+      console.error("Medical record saved but one or more follow-up events failed.");
     }
 
     revalidatePath("/doctor");
@@ -2868,9 +2850,7 @@ export async function uploadMedicalRecord(formData: FormData) {
           fileId: uploadedFileId,
         }).catch(() => undefined);
       } else {
-        console.warn("Medical document storage object retained pending row verification.", {
-          recordId: medicalRecordId,
-        });
+        console.warn("Medical document storage object retained pending row verification.");
       }
     }
 
@@ -3111,11 +3091,7 @@ export async function updateMedicalRecordSharing(
 
     const sideEffectWarning = sideEffects.some((result) => result.status === "rejected" || (result.status === "fulfilled" && result.value === false));
     if (sideEffectWarning) {
-      console.error("Medical record sharing changed but one or more follow-up events failed:", {
-        recordId,
-        sharingStatus: shareWithPrimaryDoctor ? "shared" : "revoked",
-        failedEffects: sideEffects.filter((result) => result.status === "rejected" || (result.status === "fulfilled" && result.value === false)).length,
-      });
+      console.error("Medical record sharing changed but one or more follow-up events failed.");
     }
 
     revalidatePath("/patients/" + account.$id + "/dashboard");

@@ -187,7 +187,11 @@ export async function updatePatientAppointment(
 
     if (values.type === "cancel") {
       await offerWaitlistForCancelledAppointment(values.appointmentId).catch((error: unknown) => {
-        console.error("Waitlist matching after cancellation failed:", error instanceof Error ? error.message : "UNKNOWN");
+        const waitlistError = error as { code?: number; type?: string };
+        console.error("Waitlist matching after cancellation failed:", {
+          code: waitlistError?.code,
+          type: waitlistError?.type,
+        });
       });
     }
 
@@ -286,7 +290,6 @@ export async function updatePatientAppointment(
     console.error("Patient appointment update failed:", {
       code: appwriteError?.code,
       type: appwriteError?.type,
-      reason: error instanceof Error ? error.message : "UNKNOWN",
     });
 
     throw new Error("The appointment could not be updated. Please try again.");

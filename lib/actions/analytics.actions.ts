@@ -114,7 +114,7 @@ export async function getDoctorAppointmentAnalytics(months = 24) {
     };
   } catch (error) {
     const appwriteError = error as { code?: number; type?: string };
-    console.error("Doctor appointment analytics failed:", { actorUserId: account.$id, code: appwriteError?.code, type: appwriteError?.type });
+    console.error("Doctor appointment analytics failed:", { code: appwriteError?.code, type: appwriteError?.type });
     return { ready: false as const, rows: [], total: 0, truncated: false, reason: "Your appointment analytics could not be retrieved." };
   }
 }
@@ -144,7 +144,7 @@ export async function getPatientAppointmentAnalytics(months = 24) {
     };
   } catch (error) {
     const appwriteError = error as { code?: number; type?: string };
-    console.error("Patient appointment analytics failed:", { actorUserId: account.$id, code: appwriteError?.code, type: appwriteError?.type });
+    console.error("Patient appointment analytics failed:", { code: appwriteError?.code, type: appwriteError?.type });
     return { ready: false as const, rows: [], total: 0, truncated: false, reason: "Your appointment analytics could not be retrieved." };
   }
 }

@@ -268,7 +268,6 @@ export const createAppointment = async (input: CreateAppointmentParams) => {
     console.error("Appointment creation failed:", {
       code: appwriteError?.code,
       type: appwriteError?.type,
-      reason: error instanceof Error ? error.message : "UNKNOWN",
     });
 
     if (error instanceof Error && error.message === "APPOINTMENT_STATE_CONFLICT") {
@@ -599,7 +598,11 @@ export const updateAppointment = async (input: UpdateAppointmentParams) => {
 
     if (notificationType === "appointment_cancelled") {
       await offerWaitlistForCancelledAppointment(input.appointmentId).catch((error: unknown) => {
-        console.error("Waitlist matching after admin cancellation failed:", error instanceof Error ? error.message : "UNKNOWN");
+        const waitlistError = error as { code?: number; type?: string };
+        console.error("Waitlist matching after admin cancellation failed:", {
+          code: waitlistError?.code,
+          type: waitlistError?.type,
+        });
       });
     }
 
@@ -662,7 +665,6 @@ export const updateAppointment = async (input: UpdateAppointmentParams) => {
     console.error("Appointment update failed:", {
       code: appwriteError?.code,
       type: appwriteError?.type,
-      reason: error instanceof Error ? error.message : "UNKNOWN",
     });
 
     if (error instanceof Error && error.message === "DOCTOR_NOT_AVAILABLE") {

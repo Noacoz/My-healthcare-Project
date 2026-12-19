@@ -1809,6 +1809,26 @@ assert.ok(!idDocumentRoute.includes("identificationDocumentUrl"), "legacy public
 
 console.log("PASS: admin-only ID-document route authorization, headers and audit-gate assertions.");
 
+const logSensitiveActionSources = [
+  "lib/actions/analytics.actions.ts",
+  "lib/actions/appointment.actions.ts",
+  "lib/actions/clinical.actions.ts",
+  "lib/actions/doctor-appointment.actions.ts",
+  "lib/actions/patient-appointment.actions.ts",
+  "lib/actions/patient-auth.actions.ts",
+  "lib/actions/waitlist.actions.ts",
+];
+for (const path of logSensitiveActionSources) {
+  const source = await readFile(new URL("../" + path, import.meta.url), "utf8");
+  const consoleCalls = source.match(/console\.(?:error|warn|log)\([\s\S]*?\);/g) || [];
+  for (const call of consoleCalls) {
+    assert.ok(!/error\.message/.test(call), path + " must not log raw exception messages");
+    assert.ok(!/(?:actorUserId|patientId|appointmentId|labOrderId|prescriptionId|recordId|userId)\s*:/.test(call),
+      path + " must not log identity/resource identifiers");
+  }
+}
+console.log("PASS: server action logs exclude exception text and patient/actor/resource identifiers.");
+
 console.log("PASS: scheduling, timezone, UTF-8 cron-auth, reminder-claim and medical-record access assertions.");
 
 const { scrubSentryEvent, scrubSentrySpan } = await loadTypeScriptModule("lib/sentry-scrub.ts");
