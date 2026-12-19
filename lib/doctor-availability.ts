@@ -12,6 +12,7 @@ import {
 import { clinicDateKey, getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 
 const DEFAULT_APPOINTMENT_DURATION_MINUTES = 30;
+const WAITLIST_TABLE = "appointment_waitlist";
 
 type ValidationRow = {
   $id: string;
@@ -20,6 +21,9 @@ type ValidationRow = {
   durationMinutes?: string | number;
   startAt?: string | Date;
   endAt?: string | Date;
+  userId?: string;
+  offeredSchedule?: string | Date;
+  offerExpiresAt?: string | Date;
 };
 
 async function listValidationRows(tableId: string, filters: string[]): Promise<ValidationRow[]> {
@@ -51,7 +55,8 @@ export async function assertDoctorAvailability(
   doctorId: string,
   startAt: Date,
   durationMinutes = DEFAULT_APPOINTMENT_DURATION_MINUTES,
-  excludeAppointmentId?: string
+  excludeAppointmentId?: string,
+  excludeWaitlistEntryId?: string,
 ) {
   if (!DATABASE_ID || !AVAILABILITY_COLLECTION_ID || !APPOINTMENT_COLLECTION_ID || !DOCTOR_COLLECTION_ID) {
     throw new Error("DOCTOR_AVAILABILITY_NOT_CONFIGURED");
@@ -156,8 +161,37 @@ export async function assertDoctorAvailability(
       requestedStart - bufferMs < existingEnd;
   });
 
-  if (conflict) throw new Error("DOCTOR_TIME_CONFLICT");
-  if (rules.maxDailyAppointments > 0 && activeOnClinicDay.length >= rules.maxDailyAppointments) {
+  const activeOffers = await listValidationRows(WAITLIST_TABLE, [
+    Query.equal("doctorId", [doctorId]),
+    Query.equal("status", ["offered"]),
+  ]);
+  const offeredConflict = activeOffers.some(offer => {
+    if (excludeWaitlistEntryId && offer.$id === excludeWaitlistEntryId) return false;
+    const expiresAt = new Date(String(offer.offerExpiresAt || "")).getTime();
+    const offeredStart = new Date(String(offer.offeredSchedule || "")).getTime();
+    if (!Number.isFinite(expiresAt) || !Number.isFinite(offeredStart)) return true;
+    if (expiresAt <= now) return false;
+    const rawDuration = Number(offer.durationMinutes);
+    const offeredDuration = Number.isInteger(rawDuration) && rawDuration >= 5 && rawDuration <= 480
+      ? rawDuration
+      : DEFAULT_APPOINTMENT_DURATION_MINUTES;
+    const offeredEnd = offeredStart + offeredDuration * 60 * 1000;
+    return offeredStart < requestedEnd + bufferMs &&
+      requestedStart - bufferMs < offeredEnd;
+  });
+
+  const activeOffersOnClinicDay = activeOffers.filter(offer => {
+    if (excludeWaitlistEntryId && offer.$id === excludeWaitlistEntryId) return false;
+    const expiresAt = new Date(String(offer.offerExpiresAt || "")).getTime();
+    const offeredStart = new Date(String(offer.offeredSchedule || "")).getTime();
+    return Number.isFinite(offeredStart) &&
+      (!Number.isFinite(expiresAt) || expiresAt > now) &&
+      clinicDateKey(new Date(offeredStart), rules.timezone) === clinicDateKey(startAt, rules.timezone);
+  });
+
+  if (conflict || offeredConflict) throw new Error("DOCTOR_TIME_CONFLICT");
+  if (rules.maxDailyAppointments > 0 &&
+      activeOnClinicDay.length + activeOffersOnClinicDay.length >= rules.maxDailyAppointments) {
     throw new Error("CLINIC_DAILY_LIMIT");
   }
 
@@ -169,7 +203,8 @@ export async function assertPatientAvailability(
   patientUserId: string,
   startAt: Date,
   durationMinutes = DEFAULT_APPOINTMENT_DURATION_MINUTES,
-  excludeAppointmentId?: string
+  excludeAppointmentId?: string,
+  excludeWaitlistEntryId?: string
 ) {
   if (!DATABASE_ID || !APPOINTMENT_COLLECTION_ID) {
     throw new Error("PATIENT_AVAILABILITY_NOT_CONFIGURED");
@@ -201,6 +236,24 @@ export async function assertPatientAvailability(
     return existingStart < requestedEnd && requestedStart < existingEnd;
   });
 
-  if (conflict) throw new Error("PATIENT_TIME_CONFLICT");
+  const activeOffers = await listValidationRows(WAITLIST_TABLE, [
+    Query.equal("userId", [patientUserId]),
+    Query.equal("status", ["offered"]),
+  ]);
+  const offeredConflict = activeOffers.some(offer => {
+    if (excludeWaitlistEntryId && offer.$id === excludeWaitlistEntryId) return false;
+    const expiresAt = new Date(String(offer.offerExpiresAt || "")).getTime();
+    const offeredStart = new Date(String(offer.offeredSchedule || "")).getTime();
+    if (!Number.isFinite(expiresAt) || !Number.isFinite(offeredStart)) return true;
+    if (expiresAt <= Date.now()) return false;
+    const rawDuration = Number(offer.durationMinutes);
+    const offeredDuration = Number.isInteger(rawDuration) && rawDuration >= 5 && rawDuration <= 480
+      ? rawDuration
+      : DEFAULT_APPOINTMENT_DURATION_MINUTES;
+    const offeredEnd = offeredStart + offeredDuration * 60 * 1000;
+    return offeredStart < requestedEnd && requestedStart < offeredEnd;
+  });
+
+  if (conflict || offeredConflict) throw new Error("PATIENT_TIME_CONFLICT");
   return { patientAvailable: true as const };
 }

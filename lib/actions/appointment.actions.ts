@@ -5,13 +5,19 @@ import { ID, Query } from "node-appwrite";
 import { z } from "zod";
 
 import { requireAdminPermission, requirePatient } from "@/lib/auth";
+import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import { assertDoctorAvailability, assertPatientAvailability } from "@/lib/doctor-availability";
 import { findActiveDoctor } from "@/lib/doctor-directory";
+import { withAppointmentScheduleLocks } from "@/lib/server/appointment-schedule-locks";
 import {
   createCarePulseAuditEvent,
   createCarePulseNotification,
 } from "@/lib/server/operations";
 import { offerWaitlistForCancelledAppointment } from "@/lib/server/waitlist";
+import {
+  updateRowIfSnapshotCurrent,
+  updateRowIfSnapshotCurrentInTransaction,
+} from "@/lib/transactional-row";
 
 import {
   APPOINTMENT_COLLECTION_ID,
@@ -180,14 +186,7 @@ export const createAppointment = async (input: CreateAppointmentParams) => {
 
     const service = await resolveAppointmentService(values.serviceId);
 
-    if (doctorAssignment.doctorId) {
-      await assertDoctorAvailability(
-        doctorAssignment.doctorId,
-        values.schedule,
-        service.durationMinutes
-      );
-    }
-    await assertPatientAvailability(account.$id, values.schedule, service.durationMinutes);
+    const schedulingRules = await getClinicSchedulingRules();
 
     const data = {
       userId: account.$id,
@@ -204,10 +203,29 @@ export const createAppointment = async (input: CreateAppointmentParams) => {
       ...(values.note ? { note: values.note } : {}),
     };
 
-    const created = await tablesDB.createRow({
-      ...appointmentConfig,
-      rowId: ID.unique(),
-      data,
+    const appointmentId = ID.unique();
+    const created = await withAppointmentScheduleLocks({
+      doctorId: doctorAssignment.doctorId ? String(doctorAssignment.doctorId) : undefined,
+      patientUserId: account.$id,
+      schedule: values.schedule,
+      durationMinutes: service.durationMinutes,
+      timeZone: schedulingRules.timezone,
+      doctorBufferMinutes: schedulingRules.bufferMinutes,
+    }, async transactionId => {
+      if (doctorAssignment.doctorId) {
+        await assertDoctorAvailability(
+          String(doctorAssignment.doctorId),
+          values.schedule,
+          service.durationMinutes,
+        );
+      }
+      await assertPatientAvailability(account.$id, values.schedule, service.durationMinutes);
+      return tablesDB.createRow({
+        ...appointmentConfig,
+        rowId: appointmentId,
+        transactionId,
+        data,
+      });
     });
 
     await Promise.all([
@@ -253,6 +271,14 @@ export const createAppointment = async (input: CreateAppointmentParams) => {
       reason: error instanceof Error ? error.message : "UNKNOWN",
     });
 
+    if (error instanceof Error && error.message === "APPOINTMENT_STATE_CONFLICT") {
+      throw new Error("This appointment was changed by another user. Refresh the page and review its current status.");
+    }
+
+    if (error instanceof Error && error.message === "APPOINTMENT_SCHEDULE_CONFLICT") {
+      throw new Error("That time has just been reserved by another booking. Refresh availability and choose another time.");
+    }
+
     if (error instanceof Error && error.message === "DOCTOR_NOT_AVAILABLE") {
       throw new Error("The selected time is outside the doctor's published availability.");
     }
@@ -267,6 +293,10 @@ export const createAppointment = async (input: CreateAppointmentParams) => {
 
     if (error instanceof Error && error.message === "DOCTOR_TIME_CONFLICT") {
       throw new Error("That time conflicts with another appointment. Choose another time.");
+    }
+
+    if (error instanceof Error && error.message === "APPOINTMENT_SCHEDULE_CONFLICT") {
+      throw new Error("That time has just been reserved by another booking. Refresh availability and choose another time.");
     }
 
     if (error instanceof Error && error.message === "DOCTOR_AVAILABILITY_NOT_CONFIGURED") {
@@ -438,6 +468,20 @@ export const updateAppointment = async (input: UpdateAppointmentParams) => {
       | "appointment_scheduled"
       | "appointment_cancelled";
     let doctorRecipient = "";
+    let scheduleLockContext: {
+      doctorId: string;
+      patientUserId: string;
+      schedule: Date;
+      durationMinutes: number;
+      timeZone: string;
+      doctorBufferMinutes: number;
+      previous: {
+        doctorId?: string | null;
+        patientUserId?: string | null;
+        schedule: string | Date;
+        durationMinutes: number;
+      };
+    } | null = null;
 
     if (input.type === "schedule") {
       const values = scheduleSchema.parse(input.appointment);
@@ -467,17 +511,23 @@ export const updateAppointment = async (input: UpdateAppointmentParams) => {
           (typeof existing.serviceId === "string" ? existing.serviceId : undefined)
       );
 
-      const availability = await assertDoctorAvailability(
-        doctorAssignment.doctorId,
-        values.schedule,
-        service.durationMinutes,
-        input.appointmentId
-      );
-      await assertPatientAvailability(String(existing.userId), values.schedule, service.durationMinutes, input.appointmentId);
-
-      if (!availability.registryAvailable) {
-        throw new Error("DOCTOR_AVAILABILITY_NOT_CONFIGURED");
-      }
+      const schedulingRules = await getClinicSchedulingRules();
+      scheduleLockContext = {
+        doctorId: doctorAssignment.doctorId,
+        patientUserId: String(existing.userId),
+        schedule: values.schedule,
+        durationMinutes: service.durationMinutes,
+        timeZone: schedulingRules.timezone,
+        doctorBufferMinutes: schedulingRules.bufferMinutes,
+        previous: {
+          doctorId: typeof existing.doctorId === "string" ? existing.doctorId : null,
+          patientUserId: String(existing.userId),
+          schedule: String(existing.schedule),
+          durationMinutes: Number(existing.durationMinutes) >= 5 && Number(existing.durationMinutes) <= 480
+            ? Number(existing.durationMinutes)
+            : 30,
+        },
+      };
 
       doctorRecipient = doctorAssignment.doctorUserId;
       notificationType = "appointment_scheduled";
@@ -518,11 +568,34 @@ export const updateAppointment = async (input: UpdateAppointmentParams) => {
       throw new Error("INVALID_UPDATE_TYPE");
     }
 
-    const updated = await tablesDB.updateRow({
-      ...config,
-      rowId: input.appointmentId,
-      data,
-    });
+    const updated = scheduleLockContext
+      ? await withAppointmentScheduleLocks<Record<string, unknown>>(scheduleLockContext, async transactionId => {
+          const availability = await assertDoctorAvailability(
+            scheduleLockContext!.doctorId,
+            scheduleLockContext!.schedule,
+            scheduleLockContext!.durationMinutes,
+            input.appointmentId,
+          );
+          await assertPatientAvailability(
+            String(existing.userId),
+            scheduleLockContext!.schedule,
+            scheduleLockContext!.durationMinutes,
+            input.appointmentId,
+          );
+          if (!availability.registryAvailable) throw new Error("DOCTOR_AVAILABILITY_NOT_CONFIGURED");
+          return updateRowIfSnapshotCurrentInTransaction(tablesDB, {
+            ...config,
+            rowId: input.appointmentId,
+            expectedUpdatedAt: String(existing.$updatedAt || ""),
+            data,
+          }, transactionId);
+        })
+      : await updateRowIfSnapshotCurrent(tablesDB, {
+          ...config,
+          rowId: input.appointmentId,
+          expectedUpdatedAt: String(existing.$updatedAt || ""),
+          data,
+        });
 
     if (notificationType === "appointment_cancelled") {
       await offerWaitlistForCancelledAppointment(input.appointmentId).catch((error: unknown) => {
@@ -664,9 +737,10 @@ export async function setAdminAppointmentOutcome(
       };
     }
 
-    const updated = await tablesDB.updateRow({
+    const updated = await updateRowIfSnapshotCurrent(tablesDB, {
       ...config,
       rowId: appointmentId,
+      expectedUpdatedAt: String(existing.$updatedAt || ""),
       data: { status: outcome },
     });
 
@@ -730,6 +804,13 @@ export async function setAdminAppointmentOutcome(
       return {
         success: false as const,
         error: "Administrator access is required.",
+      };
+    }
+
+    if (error instanceof Error && error.message === "APPOINTMENT_STATE_CONFLICT") {
+      return {
+        success: false as const,
+        error: "This appointment was updated by another user. Refresh and review the latest status.",
       };
     }
 

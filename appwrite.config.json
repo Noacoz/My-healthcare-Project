@@ -1,2265 +1,2312 @@
 {
-    "organizationId": "673c4c85000de5c59ced",
-    "projectId": "6b1b9adc000adb91ce55",
-    "projectName": "My first project",
-    "endpoint": "https://fra.cloud.appwrite.io/v1",
-    "settings": {
-        "services": {
-            "account": true,
-            "avatars": true,
-            "databases": true,
-            "locale": true,
-            "health": true,
-            "storage": true,
-            "teams": true,
-            "users": true,
-            "sites": true,
-            "functions": true,
-            "graphql": true,
-            "messaging": true
-        },
-        "protocols": {
-            "rest": true,
-            "graphql": true,
-            "websocket": true
-        },
-        "auth": {
-            "methods": {
-                "jwt": true,
-                "phone": true,
-                "invites": true,
-                "anonymous": true,
-                "email-otp": true,
-                "magic-url": true,
-                "email-password": true
-            },
-            "security": {
-                "duration": 31536000,
-                "limit": null,
-                "sessionsLimit": 10,
-                "passwordHistory": null,
-                "passwordDictionary": false,
-                "personalDataCheck": false,
-                "sessionAlerts": false,
-                "mockNumbers": []
-            }
-        }
+  "organizationId": "673c4c85000de5c59ced",
+  "projectId": "6b1b9adc000adb91ce55",
+  "projectName": "My first project",
+  "endpoint": "https://fra.cloud.appwrite.io/v1",
+  "settings": {
+    "services": {
+      "account": true,
+      "avatars": true,
+      "databases": true,
+      "locale": true,
+      "health": true,
+      "storage": true,
+      "teams": true,
+      "users": true,
+      "sites": true,
+      "functions": true,
+      "graphql": true,
+      "messaging": true
     },
-    "tablesDB": [
+    "protocols": {
+      "rest": true,
+      "graphql": true,
+      "websocket": true
+    },
+    "auth": {
+      "methods": {
+        "jwt": true,
+        "phone": true,
+        "invites": true,
+        "anonymous": true,
+        "email-otp": true,
+        "magic-url": true,
+        "email-password": true
+      },
+      "security": {
+        "duration": 31536000,
+        "limit": null,
+        "sessionsLimit": 10,
+        "passwordHistory": null,
+        "passwordDictionary": false,
+        "personalDataCheck": false,
+        "sessionAlerts": false,
+        "mockNumbers": []
+      }
+    }
+  },
+  "tablesDB": [
+    {
+      "$id": "carepulse",
+      "name": "CarePulse Healthcare",
+      "enabled": true
+    }
+  ],
+  "tables": [
+    {
+      "$id": "patients",
+      "$permissions": [],
+      "databaseId": "carepulse",
+      "name": "Patients",
+      "description": "Patient registration and medical information",
+      "enabled": true,
+      "rowSecurity": true,
+      "columns": [
         {
-            "$id": "carepulse",
-            "name": "CarePulse Healthcare",
-            "enabled": true
+          "key": "userId",
+          "type": "varchar",
+          "required": true,
+          "array": false,
+          "size": 36,
+          "encrypt": false
+        },
+        {
+          "key": "name",
+          "type": "varchar",
+          "required": true,
+          "array": false,
+          "size": 50,
+          "encrypt": false
+        },
+        {
+          "key": "email",
+          "type": "string",
+          "required": true,
+          "array": false,
+          "format": "email"
+        },
+        {
+          "key": "phone",
+          "type": "varchar",
+          "required": true,
+          "array": false,
+          "size": 20,
+          "encrypt": false
+        },
+        {
+          "key": "birthDate",
+          "type": "datetime",
+          "required": true,
+          "array": false
+        },
+        {
+          "key": "gender",
+          "type": "string",
+          "required": true,
+          "array": false,
+          "elements": [
+            "Male",
+            "Female",
+            "Other"
+          ],
+          "format": "enum"
+        },
+        {
+          "key": "address",
+          "type": "text",
+          "required": true,
+          "array": false,
+          "encrypt": false
+        },
+        {
+          "key": "occupation",
+          "type": "text",
+          "required": true,
+          "array": false,
+          "encrypt": false
+        },
+        {
+          "key": "emergencyContactName",
+          "type": "varchar",
+          "required": true,
+          "array": false,
+          "size": 50,
+          "encrypt": false
+        },
+        {
+          "key": "emergencyContactNumber",
+          "type": "varchar",
+          "required": true,
+          "array": false,
+          "size": 20,
+          "encrypt": false
+        },
+        {
+          "key": "primaryPhysician",
+          "type": "varchar",
+          "required": true,
+          "array": false,
+          "size": 255,
+          "encrypt": false
+        },
+        {
+          "key": "insuranceProvider",
+          "type": "varchar",
+          "required": true,
+          "array": false,
+          "size": 50,
+          "encrypt": false
+        },
+        {
+          "key": "insurancePolicyNumber",
+          "type": "varchar",
+          "required": true,
+          "array": false,
+          "size": 50,
+          "encrypt": false
+        },
+        {
+          "key": "allergies",
+          "type": "text",
+          "required": false,
+          "array": false,
+          "encrypt": false
+        },
+        {
+          "key": "currentMedication",
+          "type": "text",
+          "required": false,
+          "array": false,
+          "encrypt": false
+        },
+        {
+          "key": "familyMedicalHistory",
+          "type": "text",
+          "required": false,
+          "array": false,
+          "encrypt": false
+        },
+        {
+          "key": "pastMedicalHistory",
+          "type": "text",
+          "required": false,
+          "array": false,
+          "encrypt": false
+        },
+        {
+          "key": "identificationType",
+          "type": "varchar",
+          "required": false,
+          "array": false,
+          "size": 100,
+          "encrypt": false
+        },
+        {
+          "key": "identificationNumber",
+          "type": "varchar",
+          "required": false,
+          "array": false,
+          "size": 100,
+          "encrypt": false
+        },
+        {
+          "key": "identificationDocumentId",
+          "type": "varchar",
+          "required": false,
+          "array": false,
+          "size": 36,
+          "encrypt": false
+        },
+        {
+          "key": "identificationDocumentUrl",
+          "type": "text",
+          "required": false,
+          "array": false,
+          "encrypt": false
+        },
+        {
+          "key": "privacyConsent",
+          "type": "boolean",
+          "required": true,
+          "array": false
+        },
+        {
+          "key": "appointments",
+          "type": "relationship",
+          "required": false,
+          "array": false,
+          "relatedTable": "appointments",
+          "relationType": "manyToOne",
+          "twoWay": true,
+          "twoWayKey": "patient",
+          "onDelete": "restrict",
+          "side": "child"
+        },
+        {
+          "key": "treatmentConsent",
+          "type": "boolean",
+          "required": true,
+          "array": false,
+          "description": "Patient acknowledgement of treatment consent"
+        },
+        {
+          "key": "disclosureConsent",
+          "type": "boolean",
+          "required": true,
+          "array": false,
+          "description": "Patient acknowledgement of disclosure consent"
+        },
+        {
+          "key": "primaryDoctorId",
+          "type": "varchar",
+          "required": false,
+          "array": false,
+          "size": 36,
+          "description": "Optional reference to the selected doctor registry row for this patient's primary physician.",
+          "encrypt": false
         }
-    ],
-    "tables": [
+      ],
+      "indexes": [
         {
-            "$id": "patients",
-            "$permissions": [],
-            "databaseId": "carepulse",
-            "name": "Patients",
-            "description": "Patient registration and medical information",
-            "enabled": true,
-            "rowSecurity": true,
-            "columns": [
-                {
-                    "key": "userId",
-                    "type": "varchar",
-                    "required": true,
-                    "array": false,
-                    "size": 36,
-                    "encrypt": false
-                },
-                {
-                    "key": "name",
-                    "type": "varchar",
-                    "required": true,
-                    "array": false,
-                    "size": 50,
-                    "encrypt": false
-                },
-                {
-                    "key": "email",
-                    "type": "string",
-                    "required": true,
-                    "array": false,
-                    "format": "email"
-                },
-                {
-                    "key": "phone",
-                    "type": "varchar",
-                    "required": true,
-                    "array": false,
-                    "size": 20,
-                    "encrypt": false
-                },
-                {
-                    "key": "birthDate",
-                    "type": "datetime",
-                    "required": true,
-                    "array": false
-                },
-                {
-                    "key": "gender",
-                    "type": "string",
-                    "required": true,
-                    "array": false,
-                    "elements": [
-                        "Male",
-                        "Female",
-                        "Other"
-                    ],
-                    "format": "enum"
-                },
-                {
-                    "key": "address",
-                    "type": "text",
-                    "required": true,
-                    "array": false,
-                    "encrypt": false
-                },
-                {
-                    "key": "occupation",
-                    "type": "text",
-                    "required": true,
-                    "array": false,
-                    "encrypt": false
-                },
-                {
-                    "key": "emergencyContactName",
-                    "type": "varchar",
-                    "required": true,
-                    "array": false,
-                    "size": 50,
-                    "encrypt": false
-                },
-                {
-                    "key": "emergencyContactNumber",
-                    "type": "varchar",
-                    "required": true,
-                    "array": false,
-                    "size": 20,
-                    "encrypt": false
-                },
-                {
-                    "key": "primaryPhysician",
-                    "type": "varchar",
-                    "required": true,
-                    "array": false,
-                    "size": 255,
-                    "encrypt": false
-                },
-                {
-                    "key": "insuranceProvider",
-                    "type": "varchar",
-                    "required": true,
-                    "array": false,
-                    "size": 50,
-                    "encrypt": false
-                },
-                {
-                    "key": "insurancePolicyNumber",
-                    "type": "varchar",
-                    "required": true,
-                    "array": false,
-                    "size": 50,
-                    "encrypt": false
-                },
-                {
-                    "key": "allergies",
-                    "type": "text",
-                    "required": false,
-                    "array": false,
-                    "encrypt": false
-                },
-                {
-                    "key": "currentMedication",
-                    "type": "text",
-                    "required": false,
-                    "array": false,
-                    "encrypt": false
-                },
-                {
-                    "key": "familyMedicalHistory",
-                    "type": "text",
-                    "required": false,
-                    "array": false,
-                    "encrypt": false
-                },
-                {
-                    "key": "pastMedicalHistory",
-                    "type": "text",
-                    "required": false,
-                    "array": false,
-                    "encrypt": false
-                },
-                {
-                    "key": "identificationType",
-                    "type": "varchar",
-                    "required": false,
-                    "array": false,
-                    "size": 100,
-                    "encrypt": false
-                },
-                {
-                    "key": "identificationNumber",
-                    "type": "varchar",
-                    "required": false,
-                    "array": false,
-                    "size": 100,
-                    "encrypt": false
-                },
-                {
-                    "key": "identificationDocumentId",
-                    "type": "varchar",
-                    "required": false,
-                    "array": false,
-                    "size": 36,
-                    "encrypt": false
-                },
-                {
-                    "key": "identificationDocumentUrl",
-                    "type": "text",
-                    "required": false,
-                    "array": false,
-                    "encrypt": false
-                },
-                {
-                    "key": "privacyConsent",
-                    "type": "boolean",
-                    "required": true,
-                    "array": false
-                },
-                {
-                    "key": "appointments",
-                    "type": "relationship",
-                    "required": false,
-                    "array": false,
-                    "relatedTable": "appointments",
-                    "relationType": "manyToOne",
-                    "twoWay": true,
-                    "twoWayKey": "patient",
-                    "onDelete": "restrict",
-                    "side": "child"
-                },
-                {
-                    "key": "treatmentConsent",
-                    "type": "boolean",
-                    "required": true,
-                    "array": false,
-                    "description": "Patient acknowledgement of treatment consent"
-                },
-                {
-                    "key": "disclosureConsent",
-                    "type": "boolean",
-                    "required": true,
-                    "array": false,
-                    "description": "Patient acknowledgement of disclosure consent"
-                },
-                {
-                    "key": "primaryDoctorId",
-                    "type": "varchar",
-                    "required": false,
-                    "array": false,
-                    "size": 36,
-                    "description": "Optional reference to the selected doctor registry row for this patient's primary physician.",
-                    "encrypt": false
-                }
-            ],
-            "indexes": [
-                {
-                    "key": "userId_unique",
-                    "type": "unique",
-                    "attributes": [
-                        "userId"
-                    ]
-                }
-            ]
-        },
-        {
-            "$id": "appointments",
-            "$permissions": [],
-            "databaseId": "carepulse",
-            "name": "Appointments",
-            "description": "Patient appointment scheduling and management",
-            "enabled": true,
-            "rowSecurity": true,
-            "columns": [
-                {
-                    "key": "userId",
-                    "type": "varchar",
-                    "required": true,
-                    "array": false,
-                    "size": 36,
-                    "encrypt": false
-                },
-                {
-                    "key": "primaryPhysician",
-                    "type": "varchar",
-                    "required": true,
-                    "array": false,
-                    "size": 255,
-                    "encrypt": false
-                },
-                {
-                    "key": "schedule",
-                    "type": "datetime",
-                    "required": true,
-                    "array": false
-                },
-                {
-                    "key": "status",
-                    "type": "string",
-                    "required": false,
-                    "array": false,
-                    "elements": [
-                        "pending",
-                        "scheduled",
-                        "cancelled",
-                        "completed",
-                        "no_show"
-                    ],
-                    "format": "enum",
-                    "default": "pending"
-                },
-                {
-                    "key": "reason",
-                    "type": "text",
-                    "required": true,
-                    "array": false,
-                    "encrypt": false
-                },
-                {
-                    "key": "note",
-                    "type": "text",
-                    "required": false,
-                    "array": false,
-                    "encrypt": false
-                },
-                {
-                    "key": "cancellationReason",
-                    "type": "text",
-                    "required": false,
-                    "array": false,
-                    "encrypt": false
-                },
-                {
-                    "key": "patient",
-                    "type": "relationship",
-                    "required": false,
-                    "array": false,
-                    "relatedTable": "patients",
-                    "relationType": "manyToOne",
-                    "twoWay": true,
-                    "twoWayKey": "appointments",
-                    "onDelete": "restrict",
-                    "side": "parent"
-                },
-                {
-                    "key": "doctorId",
-                    "type": "varchar",
-                    "required": false,
-                    "array": false,
-                    "size": 36,
-                    "description": "Doctor registry row ID assigned to this appointment.",
-                    "encrypt": false
-                },
-                {
-                    "key": "durationMinutes",
-                    "type": "integer",
-                    "required": false,
-                    "array": false,
-                    "min": 5,
-                    "max": 480,
-                    "description": "Appointment duration in minutes used for availability and overlap checks."
-                },
-                {
-                    "key": "proposedSchedule",
-                    "type": "datetime",
-                    "required": false,
-                    "array": false
-                },
-                {
-                    "key": "rescheduleStatus",
-                    "type": "string",
-                    "required": false,
-                    "array": false,
-                    "elements": [
-                        "doctor_proposed",
-                        "patient_requested"
-                    ],
-                    "format": "enum"
-                },
-                {
-                    "key": "rescheduleReason",
-                    "type": "text",
-                    "required": false,
-                    "array": false,
-                    "encrypt": false
-                },
-                {
-                    "key": "serviceId",
-                    "type": "varchar",
-                    "required": false,
-                    "array": false,
-                    "size": 36,
-                    "description": "Optional clinic service registry row ID associated with this appointment.",
-                    "encrypt": false
-                }
-            ],
-            "indexes": [
-                {
-                    "key": "doctorId_status_idx",
-                    "type": "key",
-                    "attributes": [
-                        "doctorId",
-                        "status"
-                    ]
-                },
-                {
-                    "key": "doctorId_schedule_idx",
-                    "type": "key",
-                    "attributes": [
-                        "doctorId",
-                        "schedule"
-                    ]
-                },
-                {
-                    "key": "userId_schedule_idx",
-                    "type": "key",
-                    "attributes": [
-                        "userId",
-                        "schedule"
-                    ]
-                },
-                {
-                    "key": "schedule_idx",
-                    "type": "key",
-                    "attributes": [
-                        "schedule"
-                    ]
-                },
-                {
-                    "key": "status_schedule_idx",
-                    "type": "key",
-                    "attributes": [
-                        "status",
-                        "schedule"
-                    ]
-                },
-                {
-                    "key": "userId_status_idx",
-                    "type": "key",
-                    "attributes": [
-                        "userId",
-                        "status"
-                    ]
-                },
-                {
-                    "key": "doctorId_userId_idx",
-                    "type": "key",
-                    "attributes": [
-                        "doctorId",
-                        "userId"
-                    ]
-                },
-                {
-                    "key": "serviceId_idx",
-                    "type": "key",
-                    "attributes": [
-                        "serviceId"
-                    ]
-                }
-            ]
-        },
-        {
-            "$id": "otp_attempts",
-            "$permissions": [],
-            "databaseId": "carepulse",
-            "name": "OTP attempts",
-            "enabled": true,
-            "rowSecurity": true,
-            "columns": [
-                {
-                    "key": "failures",
-                    "type": "integer",
-                    "required": false,
-                    "array": false,
-                    "min": 0,
-                    "max": 100,
-                    "default": 0
-                },
-                {
-                    "key": "lockedUntil",
-                    "type": "datetime",
-                    "required": false,
-                    "array": false
-                }
-            ],
-            "indexes": []
-        },
-        {
-            "$id": "doctors",
-            "$permissions": [],
-            "databaseId": "carepulse",
-            "name": "Doctors",
-            "description": "Verified doctor accounts and professional profile registry",
-            "enabled": true,
-            "rowSecurity": true,
-            "columns": [
-                {
-                    "key": "userId",
-                    "type": "varchar",
-                    "required": true,
-                    "array": false,
-                    "size": 36,
-                    "description": "Appwrite Auth user ID; uniquely links one doctor profile to one account.",
-                    "encrypt": false
-                },
-                {
-                    "key": "name",
-                    "type": "varchar",
-                    "required": true,
-                    "array": false,
-                    "size": 100,
-                    "description": "Doctor's professional display name.",
-                    "encrypt": false
-                },
-                {
-                    "key": "email",
-                    "type": "varchar",
-                    "required": true,
-                    "array": false,
-                    "size": 255,
-                    "description": "Email address copied from the verified Appwrite account.",
-                    "encrypt": false
-                },
-                {
-                    "key": "phone",
-                    "type": "varchar",
-                    "required": false,
-                    "array": false,
-                    "size": 20,
-                    "description": "Professional contact phone number.",
-                    "encrypt": false
-                },
-                {
-                    "key": "specialty",
-                    "type": "varchar",
-                    "required": true,
-                    "array": false,
-                    "size": 100,
-                    "description": "Doctor's clinical specialty.",
-                    "encrypt": false
-                },
-                {
-                    "key": "department",
-                    "type": "varchar",
-                    "required": false,
-                    "array": false,
-                    "size": 100,
-                    "description": "Clinic department.",
-                    "encrypt": false
-                },
-                {
-                    "key": "licenseNumber",
-                    "type": "varchar",
-                    "required": false,
-                    "array": false,
-                    "size": 100,
-                    "description": "Professional licence identifier; must be verified by an administrator.",
-                    "encrypt": false
-                },
-                {
-                    "key": "isActive",
-                    "type": "boolean",
-                    "required": false,
-                    "array": false,
-                    "description": "Administrator-controlled activation state; new doctor profiles default to inactive.",
-                    "default": false
-                }
-            ],
-            "indexes": [
-                {
-                    "key": "userId_unique",
-                    "type": "unique",
-                    "attributes": [
-                        "userId"
-                    ]
-                },
-                {
-                    "key": "name_isActive_idx",
-                    "type": "key",
-                    "attributes": [
-                        "name",
-                        "isActive"
-                    ]
-                },
-                {
-                    "key": "isActive_idx",
-                    "type": "key",
-                    "attributes": [
-                        "isActive"
-                    ]
-                }
-            ]
-        },
-        {
-            "$id": "audit_logs",
-            "$permissions": [],
-            "databaseId": "carepulse",
-            "name": "Audit Logs",
-            "description": "Protected CarePulse security and clinical workflow audit events",
-            "enabled": true,
-            "rowSecurity": true,
-            "columns": [
-                {
-                    "key": "actorUserId",
-                    "type": "varchar",
-                    "required": true,
-                    "array": false,
-                    "size": 36,
-                    "description": "Authenticated actor Appwrite user ID.",
-                    "encrypt": false
-                },
-                {
-                    "key": "actorRole",
-                    "type": "string",
-                    "required": true,
-                    "array": false,
-                    "elements": [
-                        "patient",
-                        "doctor",
-                        "admin",
-                        "system"
-                    ],
-                    "format": "enum",
-                    "description": "Role of the actor."
-                },
-                {
-                    "key": "action",
-                    "type": "varchar",
-                    "required": true,
-                    "array": false,
-                    "size": 100,
-                    "description": "Audited action identifier.",
-                    "encrypt": false
-                },
-                {
-                    "key": "resourceType",
-                    "type": "varchar",
-                    "required": true,
-                    "array": false,
-                    "size": 50,
-                    "description": "Type of resource affected.",
-                    "encrypt": false
-                },
-                {
-                    "key": "resourceId",
-                    "type": "varchar",
-                    "required": true,
-                    "array": false,
-                    "size": 36,
-                    "description": "Identifier of affected resource.",
-                    "encrypt": false
-                },
-                {
-                    "key": "patientId",
-                    "type": "varchar",
-                    "required": false,
-                    "array": false,
-                    "size": 36,
-                    "description": "Optional related patient row ID.",
-                    "encrypt": false
-                },
-                {
-                    "key": "summary",
-                    "type": "text",
-                    "required": false,
-                    "array": false,
-                    "description": "Human-readable summary without unnecessary clinical details.",
-                    "encrypt": false
-                }
-            ],
-            "indexes": [
-                {
-                    "key": "actorUserId_idx",
-                    "type": "key",
-                    "attributes": [
-                        "actorUserId"
-                    ]
-                },
-                {
-                    "key": "patientId_idx",
-                    "type": "key",
-                    "attributes": [
-                        "patientId"
-                    ]
-                }
-            ]
-        },
-        {
-            "$id": "notifications",
-            "$permissions": [],
-            "databaseId": "carepulse",
-            "name": "Notifications",
-            "enabled": true,
-            "rowSecurity": true,
-            "columns": [
-                {
-                    "key": "recipientUserId",
-                    "type": "varchar",
-                    "required": true,
-                    "array": false,
-                    "size": 36,
-                    "encrypt": false
-                },
-                {
-                    "key": "recipientRole",
-                    "type": "string",
-                    "required": true,
-                    "array": false,
-                    "elements": [
-                        "patient",
-                        "doctor",
-                        "admin"
-                    ],
-                    "format": "enum"
-                },
-                {
-                    "key": "type",
-                    "type": "string",
-                    "required": true,
-                    "array": false,
-                    "elements": [
-                        "appointment_created",
-                        "appointment_scheduled",
-                        "appointment_cancelled",
-                        "appointment_completed",
-                        "appointment_no_show",
-                        "appointment_reminder",
-                        "consultation_signed",
-                        "prescription_issued",
-                        "medical_record_uploaded"
-                    ],
-                    "format": "enum"
-                },
-                {
-                    "key": "title",
-                    "type": "varchar",
-                    "required": true,
-                    "array": false,
-                    "size": 150,
-                    "encrypt": false
-                },
-                {
-                    "key": "message",
-                    "type": "text",
-                    "required": true,
-                    "array": false,
-                    "encrypt": false
-                },
-                {
-                    "key": "resourceType",
-                    "type": "string",
-                    "required": true,
-                    "array": false,
-                    "elements": [
-                        "appointment",
-                        "consultation",
-                        "prescription",
-                        "medical_record"
-                    ],
-                    "format": "enum"
-                },
-                {
-                    "key": "resourceId",
-                    "type": "varchar",
-                    "required": true,
-                    "array": false,
-                    "size": 36,
-                    "encrypt": false
-                },
-                {
-                    "key": "isRead",
-                    "type": "boolean",
-                    "required": true,
-                    "array": false
-                }
-            ],
-            "indexes": [
-                {
-                    "key": "recipientUserId_idx",
-                    "type": "key",
-                    "attributes": [
-                        "recipientUserId"
-                    ]
-                },
-                {
-                    "key": "recipientUserId_isRead_idx",
-                    "type": "key",
-                    "attributes": [
-                        "recipientUserId",
-                        "isRead"
-                    ]
-                }
-            ]
-        },
-        {
-            "$id": "doctor_availability",
-            "$permissions": [],
-            "databaseId": "carepulse",
-            "name": "Doctor Availability",
-            "enabled": true,
-            "rowSecurity": true,
-            "columns": [
-                {
-                    "key": "doctorId",
-                    "type": "varchar",
-                    "required": true,
-                    "array": false,
-                    "size": 36,
-                    "encrypt": false
-                },
-                {
-                    "key": "createdByUserId",
-                    "type": "varchar",
-                    "required": true,
-                    "array": false,
-                    "size": 36,
-                    "encrypt": false
-                },
-                {
-                    "key": "startAt",
-                    "type": "datetime",
-                    "required": true,
-                    "array": false
-                },
-                {
-                    "key": "endAt",
-                    "type": "datetime",
-                    "required": true,
-                    "array": false
-                },
-                {
-                    "key": "status",
-                    "type": "string",
-                    "required": true,
-                    "array": false,
-                    "elements": [
-                        "available",
-                        "unavailable",
-                        "cancelled"
-                    ],
-                    "format": "enum"
-                },
-                {
-                    "key": "note",
-                    "type": "varchar",
-                    "required": false,
-                    "array": false,
-                    "size": 250,
-                    "encrypt": false
-                }
-            ],
-            "indexes": [
-                {
-                    "key": "doctorId_status_idx",
-                    "type": "key",
-                    "attributes": [
-                        "doctorId",
-                        "status"
-                    ]
-                },
-                {
-                    "key": "doctorId_startAt_idx",
-                    "type": "key",
-                    "attributes": [
-                        "doctorId",
-                        "startAt"
-                    ]
-                },
-                {
-                    "key": "startAt_idx",
-                    "type": "key",
-                    "attributes": [
-                        "startAt"
-                    ]
-                },
-                {
-                    "key": "doctorId_status_startAt_idx",
-                    "type": "key",
-                    "attributes": [
-                        "doctorId",
-                        "status",
-                        "startAt"
-                    ]
-                }
-            ]
-        },
-        {
-            "$id": "appointment_waitlist",
-            "$permissions": [],
-            "databaseId": "carepulse",
-            "name": "Appointment Waitlist",
-            "enabled": true,
-            "rowSecurity": true,
-            "columns": [
-                {
-                    "key": "userId",
-                    "type": "varchar",
-                    "required": true,
-                    "array": false,
-                    "size": 36,
-                    "encrypt": false
-                },
-                {
-                    "key": "patientId",
-                    "type": "varchar",
-                    "required": true,
-                    "array": false,
-                    "size": 36,
-                    "encrypt": false
-                },
-                {
-                    "key": "doctorId",
-                    "type": "varchar",
-                    "required": true,
-                    "array": false,
-                    "size": 36,
-                    "encrypt": false
-                },
-                {
-                    "key": "primaryPhysician",
-                    "type": "varchar",
-                    "required": true,
-                    "array": false,
-                    "size": 255,
-                    "encrypt": false
-                },
-                {
-                    "key": "serviceId",
-                    "type": "varchar",
-                    "required": false,
-                    "array": false,
-                    "size": 36,
-                    "encrypt": false
-                },
-                {
-                    "key": "durationMinutes",
-                    "type": "integer",
-                    "required": true,
-                    "array": false,
-                    "min": 5,
-                    "max": 480
-                },
-                {
-                    "key": "preferredStartAt",
-                    "type": "datetime",
-                    "required": true,
-                    "array": false
-                },
-                {
-                    "key": "preferredEndAt",
-                    "type": "datetime",
-                    "required": true,
-                    "array": false
-                },
-                {
-                    "key": "reason",
-                    "type": "text",
-                    "required": false,
-                    "array": false,
-                    "encrypt": false
-                },
-                {
-                    "key": "status",
-                    "type": "string",
-                    "required": true,
-                    "array": false,
-                    "elements": [
-                        "waiting",
-                        "offered",
-                        "accepted",
-                        "declined",
-                        "expired",
-                        "cancelled"
-                    ],
-                    "format": "enum"
-                },
-                {
-                    "key": "offeredAppointmentId",
-                    "type": "varchar",
-                    "required": false,
-                    "array": false,
-                    "size": 36,
-                    "encrypt": false
-                },
-                {
-                    "key": "offeredSchedule",
-                    "type": "datetime",
-                    "required": false,
-                    "array": false
-                },
-                {
-                    "key": "offerExpiresAt",
-                    "type": "datetime",
-                    "required": false,
-                    "array": false
-                },
-                {
-                    "key": "acceptedAppointmentId",
-                    "type": "varchar",
-                    "required": false,
-                    "array": false,
-                    "size": 36,
-                    "encrypt": false
-                }
-            ],
-            "indexes": [
-                {
-                    "key": "doctorId_status_idx",
-                    "type": "key",
-                    "attributes": [
-                        "doctorId",
-                        "status"
-                    ]
-                },
-                {
-                    "key": "userId_status_idx",
-                    "type": "key",
-                    "attributes": [
-                        "userId",
-                        "status"
-                    ]
-                },
-                {
-                    "key": "offeredAppointmentId_idx",
-                    "type": "key",
-                    "attributes": [
-                        "offeredAppointmentId"
-                    ]
-                },
-                {
-                    "key": "offeredAppointmentId_status_idx",
-                    "type": "key",
-                    "attributes": [
-                        "offeredAppointmentId",
-                        "status"
-                    ]
-                },
-                {
-                    "key": "userId_doctorId_status_idx",
-                    "type": "key",
-                    "attributes": [
-                        "userId",
-                        "doctorId",
-                        "status"
-                    ]
-                },
-                {
-                    "key": "status_offerExpiresAt_idx",
-                    "type": "key",
-                    "attributes": [
-                        "status",
-                        "offerExpiresAt"
-                    ]
-                }
-            ]
-        },
-        {
-            "$id": "appointment_reminders",
-            "$permissions": [],
-            "databaseId": "carepulse",
-            "name": "Appointment Reminders",
-            "enabled": true,
-            "rowSecurity": true,
-            "columns": [
-                {
-                    "key": "appointmentId",
-                    "type": "varchar",
-                    "required": true,
-                    "array": false,
-                    "size": 36,
-                    "encrypt": false
-                },
-                {
-                    "key": "appointmentSchedule",
-                    "type": "datetime",
-                    "required": true,
-                    "array": false
-                },
-                {
-                    "key": "recipientUserId",
-                    "type": "varchar",
-                    "required": true,
-                    "array": false,
-                    "size": 36,
-                    "encrypt": false
-                },
-                {
-                    "key": "recipientRole",
-                    "type": "string",
-                    "required": true,
-                    "array": false,
-                    "elements": [
-                        "patient",
-                        "doctor"
-                    ],
-                    "format": "enum"
-                },
-                {
-                    "key": "reminderOffsetMinutes",
-                    "type": "integer",
-                    "required": true,
-                    "array": false,
-                    "min": 5,
-                    "max": 10080
-                },
-                {
-                    "key": "scheduledFor",
-                    "type": "datetime",
-                    "required": true,
-                    "array": false
-                },
-                {
-                    "key": "status",
-                    "type": "string",
-                    "required": true,
-                    "array": false,
-                    "elements": [
-                        "pending",
-                        "processing",
-                        "sent",
-                        "failed",
-                        "skipped"
-                    ],
-                    "format": "enum"
-                },
-                {
-                    "key": "attempts",
-                    "type": "integer",
-                    "required": false,
-                    "array": false,
-                    "min": 0,
-                    "max": 20,
-                    "default": 0
-                },
-                {
-                    "key": "lockedUntil",
-                    "type": "datetime",
-                    "required": false,
-                    "array": false
-                },
-                {
-                    "key": "sentAt",
-                    "type": "datetime",
-                    "required": false,
-                    "array": false
-                },
-                {
-                    "key": "lastError",
-                    "type": "text",
-                    "required": false,
-                    "array": false,
-                    "encrypt": false
-                },
-                {
-                    "key": "smsStatus",
-                    "type": "string",
-                    "required": false,
-                    "array": false,
-                    "elements": [
-                        "not_requested",
-                        "sent",
-                        "failed"
-                    ],
-                    "format": "enum"
-                }
-            ],
-            "indexes": [
-                {
-                    "key": "status_scheduledFor_idx",
-                    "type": "key",
-                    "attributes": [
-                        "status",
-                        "scheduledFor"
-                    ]
-                },
-                {
-                    "key": "appointment_recipient_offset_unique",
-                    "type": "unique",
-                    "attributes": [
-                        "appointmentId",
-                        "recipientUserId",
-                        "reminderOffsetMinutes",
-                        "appointmentSchedule"
-                    ]
-                }
-            ]
-        },
-        {
-            "$id": "clinic_scheduling_rules",
-            "$permissions": [],
-            "databaseId": "carepulse",
-            "name": "Clinic Scheduling Rules",
-            "enabled": true,
-            "rowSecurity": true,
-            "columns": [
-                {
-                    "key": "timezone",
-                    "type": "varchar",
-                    "required": true,
-                    "array": false,
-                    "size": 80,
-                    "encrypt": false
-                },
-                {
-                    "key": "minNoticeMinutes",
-                    "type": "integer",
-                    "required": true,
-                    "array": false,
-                    "min": 0,
-                    "max": 10080
-                },
-                {
-                    "key": "maxAdvanceDays",
-                    "type": "integer",
-                    "required": true,
-                    "array": false,
-                    "min": 1,
-                    "max": 730
-                },
-                {
-                    "key": "slotIntervalMinutes",
-                    "type": "integer",
-                    "required": true,
-                    "array": false,
-                    "min": 5,
-                    "max": 120
-                },
-                {
-                    "key": "bufferMinutes",
-                    "type": "integer",
-                    "required": true,
-                    "array": false,
-                    "min": 0,
-                    "max": 120
-                },
-                {
-                    "key": "maxDailyAppointments",
-                    "type": "integer",
-                    "required": true,
-                    "array": false,
-                    "min": 0,
-                    "max": 100
-                },
-                {
-                    "key": "cancellationNoticeHours",
-                    "type": "integer",
-                    "required": true,
-                    "array": false,
-                    "min": 0,
-                    "max": 720
-                },
-                {
-                    "key": "remindersEnabled",
-                    "type": "boolean",
-                    "required": true,
-                    "array": false
-                },
-                {
-                    "key": "reminder24hEnabled",
-                    "type": "boolean",
-                    "required": true,
-                    "array": false
-                },
-                {
-                    "key": "reminder2hEnabled",
-                    "type": "boolean",
-                    "required": true,
-                    "array": false
-                },
-                {
-                    "key": "waitlistEnabled",
-                    "type": "boolean",
-                    "required": true,
-                    "array": false
-                },
-                {
-                    "key": "waitlistOfferMinutes",
-                    "type": "integer",
-                    "required": true,
-                    "array": false,
-                    "min": 15,
-                    "max": 1440
-                }
-            ],
-            "indexes": []
-        },
-        {
-            "$id": "departments",
-            "$permissions": [],
-            "databaseId": "carepulse",
-            "name": "Departments",
-            "enabled": true,
-            "rowSecurity": true,
-            "columns": [
-                {
-                    "key": "name",
-                    "type": "varchar",
-                    "required": true,
-                    "array": false,
-                    "size": 100,
-                    "encrypt": false
-                },
-                {
-                    "key": "slug",
-                    "type": "varchar",
-                    "required": true,
-                    "array": false,
-                    "size": 100,
-                    "encrypt": false
-                },
-                {
-                    "key": "description",
-                    "type": "text",
-                    "required": false,
-                    "array": false,
-                    "encrypt": false
-                },
-                {
-                    "key": "isActive",
-                    "type": "boolean",
-                    "required": true,
-                    "array": false
-                }
-            ],
-            "indexes": [
-                {
-                    "key": "slug_unique",
-                    "type": "unique",
-                    "attributes": [
-                        "slug"
-                    ]
-                },
-                {
-                    "key": "isActive_idx",
-                    "type": "key",
-                    "attributes": [
-                        "isActive"
-                    ]
-                }
-            ]
-        },
-        {
-            "$id": "services",
-            "$permissions": [],
-            "databaseId": "carepulse",
-            "name": "Services",
-            "enabled": true,
-            "rowSecurity": true,
-            "columns": [
-                {
-                    "key": "departmentId",
-                    "type": "varchar",
-                    "required": true,
-                    "array": false,
-                    "size": 36,
-                    "encrypt": false
-                },
-                {
-                    "key": "name",
-                    "type": "varchar",
-                    "required": true,
-                    "array": false,
-                    "size": 150,
-                    "encrypt": false
-                },
-                {
-                    "key": "description",
-                    "type": "text",
-                    "required": false,
-                    "array": false,
-                    "encrypt": false
-                },
-                {
-                    "key": "durationMinutes",
-                    "type": "integer",
-                    "required": true,
-                    "array": false,
-                    "min": 5,
-                    "max": 480
-                },
-                {
-                    "key": "isActive",
-                    "type": "boolean",
-                    "required": true,
-                    "array": false
-                }
-            ],
-            "indexes": [
-                {
-                    "key": "departmentId_isActive_idx",
-                    "type": "key",
-                    "attributes": [
-                        "departmentId",
-                        "isActive"
-                    ]
-                },
-                {
-                    "key": "isActive_idx",
-                    "type": "key",
-                    "attributes": [
-                        "isActive"
-                    ]
-                }
-            ]
-        },
-        {
-            "$id": "consultations",
-            "$permissions": [],
-            "databaseId": "carepulse",
-            "name": "Consultations",
-            "enabled": true,
-            "rowSecurity": true,
-            "columns": [
-                {
-                    "key": "patientId",
-                    "type": "varchar",
-                    "required": true,
-                    "array": false,
-                    "size": 36,
-                    "encrypt": false
-                },
-                {
-                    "key": "doctorId",
-                    "type": "varchar",
-                    "required": true,
-                    "array": false,
-                    "size": 36,
-                    "encrypt": false
-                },
-                {
-                    "key": "appointmentId",
-                    "type": "varchar",
-                    "required": true,
-                    "array": false,
-                    "size": 36,
-                    "encrypt": false
-                },
-                {
-                    "key": "diagnosis",
-                    "type": "text",
-                    "required": false,
-                    "array": false,
-                    "encrypt": false
-                },
-                {
-                    "key": "clinicalNotes",
-                    "type": "longtext",
-                    "required": true,
-                    "array": false,
-                    "encrypt": false
-                },
-                {
-                    "key": "assessment",
-                    "type": "longtext",
-                    "required": false,
-                    "array": false,
-                    "encrypt": false
-                },
-                {
-                    "key": "treatmentPlan",
-                    "type": "longtext",
-                    "required": false,
-                    "array": false,
-                    "encrypt": false
-                },
-                {
-                    "key": "followUpInstructions",
-                    "type": "text",
-                    "required": false,
-                    "array": false,
-                    "encrypt": false
-                },
-                {
-                    "key": "status",
-                    "type": "string",
-                    "required": true,
-                    "array": false,
-                    "elements": [
-                        "signed",
-                        "amended"
-                    ],
-                    "format": "enum"
-                },
-                {
-                    "key": "signedAt",
-                    "type": "datetime",
-                    "required": true,
-                    "array": false
-                },
-                {
-                    "key": "amendsConsultationId",
-                    "type": "varchar",
-                    "required": false,
-                    "array": false,
-                    "size": 36,
-                    "encrypt": false
-                }
-            ],
-            "indexes": [
-                {
-                    "key": "doctorId_patientId_idx",
-                    "type": "key",
-                    "attributes": [
-                        "doctorId",
-                        "patientId"
-                    ]
-                },
-                {
-                    "key": "patientId_idx",
-                    "type": "key",
-                    "attributes": [
-                        "patientId"
-                    ]
-                },
-                {
-                    "key": "patientId_status_idx",
-                    "type": "key",
-                    "attributes": [
-                        "patientId",
-                        "status"
-                    ]
-                },
-                {
-                    "key": "appointmentId_idx",
-                    "type": "key",
-                    "attributes": [
-                        "appointmentId"
-                    ]
-                }
-            ]
-        },
-        {
-            "$id": "prescriptions",
-            "$permissions": [],
-            "databaseId": "carepulse",
-            "name": "Prescriptions",
-            "enabled": true,
-            "rowSecurity": true,
-            "columns": [
-                {
-                    "key": "patientId",
-                    "type": "varchar",
-                    "required": true,
-                    "array": false,
-                    "size": 36,
-                    "encrypt": false
-                },
-                {
-                    "key": "doctorId",
-                    "type": "varchar",
-                    "required": true,
-                    "array": false,
-                    "size": 36,
-                    "encrypt": false
-                },
-                {
-                    "key": "appointmentId",
-                    "type": "varchar",
-                    "required": true,
-                    "array": false,
-                    "size": 36,
-                    "encrypt": false
-                },
-                {
-                    "key": "medicationName",
-                    "type": "varchar",
-                    "required": true,
-                    "array": false,
-                    "size": 150,
-                    "encrypt": false
-                },
-                {
-                    "key": "strength",
-                    "type": "varchar",
-                    "required": false,
-                    "array": false,
-                    "size": 80,
-                    "encrypt": false
-                },
-                {
-                    "key": "dosage",
-                    "type": "varchar",
-                    "required": true,
-                    "array": false,
-                    "size": 100,
-                    "encrypt": false
-                },
-                {
-                    "key": "route",
-                    "type": "varchar",
-                    "required": true,
-                    "array": false,
-                    "size": 60,
-                    "encrypt": false
-                },
-                {
-                    "key": "frequency",
-                    "type": "varchar",
-                    "required": true,
-                    "array": false,
-                    "size": 100,
-                    "encrypt": false
-                },
-                {
-                    "key": "duration",
-                    "type": "varchar",
-                    "required": true,
-                    "array": false,
-                    "size": 100,
-                    "encrypt": false
-                },
-                {
-                    "key": "quantity",
-                    "type": "varchar",
-                    "required": true,
-                    "array": false,
-                    "size": 40,
-                    "encrypt": false
-                },
-                {
-                    "key": "refills",
-                    "type": "integer",
-                    "required": true,
-                    "array": false,
-                    "min": 0,
-                    "max": 10
-                },
-                {
-                    "key": "instructions",
-                    "type": "longtext",
-                    "required": false,
-                    "array": false,
-                    "encrypt": false
-                },
-                {
-                    "key": "status",
-                    "type": "string",
-                    "required": true,
-                    "array": false,
-                    "elements": [
-                        "active",
-                        "discontinued",
-                        "completed"
-                    ],
-                    "format": "enum"
-                },
-                {
-                    "key": "prescribedAt",
-                    "type": "datetime",
-                    "required": true,
-                    "array": false
-                },
-                {
-                    "key": "statusChangedAt",
-                    "type": "datetime",
-                    "required": false,
-                    "array": false
-                },
-                {
-                    "key": "statusChangedByUserId",
-                    "type": "varchar",
-                    "required": false,
-                    "array": false,
-                    "size": 36,
-                    "encrypt": false
-                },
-                {
-                    "key": "statusChangeReason",
-                    "type": "text",
-                    "required": false,
-                    "array": false,
-                    "encrypt": false
-                }
-            ],
-            "indexes": [
-                {
-                    "key": "doctorId_patientId_idx",
-                    "type": "key",
-                    "attributes": [
-                        "doctorId",
-                        "patientId"
-                    ]
-                },
-                {
-                    "key": "patientId_idx",
-                    "type": "key",
-                    "attributes": [
-                        "patientId"
-                    ]
-                },
-                {
-                    "key": "appointmentId_idx",
-                    "type": "key",
-                    "attributes": [
-                        "appointmentId"
-                    ]
-                }
-            ]
-        },
-        {
-            "$id": "medical_records",
-            "$permissions": [],
-            "databaseId": "carepulse",
-            "name": "Medical Records",
-            "enabled": true,
-            "rowSecurity": true,
-            "columns": [
-                {
-                    "key": "patientId",
-                    "type": "varchar",
-                    "required": true,
-                    "array": false,
-                    "size": 36,
-                    "encrypt": false
-                },
-                {
-                    "key": "uploadedByUserId",
-                    "type": "varchar",
-                    "required": true,
-                    "array": false,
-                    "size": 36,
-                    "encrypt": false
-                },
-                {
-                    "key": "uploadedByRole",
-                    "type": "string",
-                    "required": true,
-                    "array": false,
-                    "elements": [
-                        "patient",
-                        "doctor"
-                    ],
-                    "format": "enum"
-                },
-                {
-                    "key": "doctorId",
-                    "type": "varchar",
-                    "required": false,
-                    "array": false,
-                    "size": 36,
-                    "encrypt": false
-                },
-                {
-                    "key": "appointmentId",
-                    "type": "varchar",
-                    "required": false,
-                    "array": false,
-                    "size": 36,
-                    "encrypt": false
-                },
-                {
-                    "key": "title",
-                    "type": "varchar",
-                    "required": true,
-                    "array": false,
-                    "size": 150,
-                    "encrypt": false
-                },
-                {
-                    "key": "description",
-                    "type": "text",
-                    "required": false,
-                    "array": false,
-                    "encrypt": false
-                },
-                {
-                    "key": "category",
-                    "type": "string",
-                    "required": true,
-                    "array": false,
-                    "elements": [
-                        "lab_result",
-                        "imaging",
-                        "discharge_summary",
-                        "referral",
-                        "other"
-                    ],
-                    "format": "enum"
-                },
-                {
-                    "key": "fileId",
-                    "type": "varchar",
-                    "required": true,
-                    "array": false,
-                    "size": 36,
-                    "encrypt": false
-                },
-                {
-                    "key": "originalFileName",
-                    "type": "varchar",
-                    "required": true,
-                    "array": false,
-                    "size": 150,
-                    "encrypt": false
-                },
-                {
-                    "key": "mimeType",
-                    "type": "varchar",
-                    "required": true,
-                    "array": false,
-                    "size": 100,
-                    "encrypt": false
-                },
-                {
-                    "key": "fileSize",
-                    "type": "integer",
-                    "required": true,
-                    "array": false,
-                    "min": 1,
-                    "max": 10485760
-                },
-                {
-                    "key": "sharedWithDoctorId",
-                    "type": "varchar",
-                    "required": false,
-                    "array": false,
-                    "size": 36,
-                    "encrypt": false
-                },
-                {
-                    "key": "sharingStatus",
-                    "type": "string",
-                    "required": false,
-                    "array": false,
-                    "elements": [
-                        "private",
-                        "shared",
-                        "revoked"
-                    ],
-                    "format": "enum"
-                },
-                {
-                    "key": "sharedAt",
-                    "type": "datetime",
-                    "required": false,
-                    "array": false
-                },
-                {
-                    "key": "revokedAt",
-                    "type": "datetime",
-                    "required": false,
-                    "array": false
-                }
-            ],
-            "indexes": [
-                {
-                    "key": "patientId_idx",
-                    "type": "key",
-                    "attributes": [
-                        "patientId"
-                    ]
-                },
-                {
-                    "key": "sharedWithDoctorId_status_idx",
-                    "type": "key",
-                    "attributes": [
-                        "sharedWithDoctorId",
-                        "sharingStatus"
-                    ]
-                },
-                {
-                    "key": "fileId_unique",
-                    "type": "unique",
-                    "attributes": [
-                        "fileId"
-                    ]
-                }
-            ]
-        },
-        {
-            "$id": "patient_vitals",
-            "$permissions": [],
-            "databaseId": "carepulse",
-            "name": "Patient Vital Signs",
-            "enabled": true,
-            "rowSecurity": true,
-            "columns": [
-                {
-                    "key": "patientId",
-                    "type": "varchar",
-                    "required": true,
-                    "array": false,
-                    "size": 36,
-                    "encrypt": false
-                },
-                {
-                    "key": "doctorId",
-                    "type": "varchar",
-                    "required": true,
-                    "array": false,
-                    "size": 36,
-                    "encrypt": false
-                },
-                {
-                    "key": "recordedByUserId",
-                    "type": "varchar",
-                    "required": true,
-                    "array": false,
-                    "size": 36,
-                    "encrypt": false
-                },
-                {
-                    "key": "appointmentId",
-                    "type": "varchar",
-                    "required": true,
-                    "array": false,
-                    "size": 36,
-                    "encrypt": false
-                },
-                {
-                    "key": "recordedAt",
-                    "type": "datetime",
-                    "required": true,
-                    "array": false
-                },
-                {
-                    "key": "systolicMmHg",
-                    "type": "integer",
-                    "required": false,
-                    "array": false,
-                    "min": 40,
-                    "max": 300
-                },
-                {
-                    "key": "diastolicMmHg",
-                    "type": "integer",
-                    "required": false,
-                    "array": false,
-                    "min": 20,
-                    "max": 200
-                },
-                {
-                    "key": "heartRateBpm",
-                    "type": "integer",
-                    "required": false,
-                    "array": false,
-                    "min": 20,
-                    "max": 250
-                },
-                {
-                    "key": "respiratoryRatePerMinute",
-                    "type": "integer",
-                    "required": false,
-                    "array": false,
-                    "min": 4,
-                    "max": 80
-                },
-                {
-                    "key": "oxygenSaturationPercent",
-                    "type": "integer",
-                    "required": false,
-                    "array": false,
-                    "min": 0,
-                    "max": 100
-                },
-                {
-                    "key": "temperatureTenthsC",
-                    "type": "integer",
-                    "required": false,
-                    "array": false,
-                    "min": 200,
-                    "max": 500
-                },
-                {
-                    "key": "weightGrams",
-                    "type": "integer",
-                    "required": false,
-                    "array": false,
-                    "min": 100,
-                    "max": 500000
-                },
-                {
-                    "key": "heightMillimetres",
-                    "type": "integer",
-                    "required": false,
-                    "array": false,
-                    "min": 100,
-                    "max": 2500
-                },
-                {
-                    "key": "notes",
-                    "type": "text",
-                    "required": false,
-                    "array": false,
-                    "encrypt": false
-                }
-            ],
-            "indexes": [
-                {
-                    "key": "patientId_recordedAt_idx",
-                    "type": "key",
-                    "attributes": [
-                        "patientId",
-                        "recordedAt"
-                    ]
-                },
-                {
-                    "key": "patient_appt_recorded_idx",
-                    "type": "key",
-                    "attributes": [
-                        "patientId",
-                        "appointmentId",
-                        "recordedAt"
-                    ]
-                },
-                {
-                    "key": "appointmentId_idx",
-                    "type": "key",
-                    "attributes": [
-                        "appointmentId"
-                    ]
-                },
-                {
-                    "key": "doctorId_recordedAt_idx",
-                    "type": "key",
-                    "attributes": [
-                        "doctorId",
-                        "recordedAt"
-                    ]
-                }
-            ]
-        },
-        {
-            "$id": "lab_orders",
-            "$permissions": [],
-            "databaseId": "carepulse",
-            "name": "Laboratory Orders",
-            "enabled": true,
-            "rowSecurity": true,
-            "columns": [
-                {
-                    "key": "patientId",
-                    "type": "varchar",
-                    "required": true,
-                    "array": false,
-                    "size": 36,
-                    "encrypt": false
-                },
-                {
-                    "key": "doctorId",
-                    "type": "varchar",
-                    "required": true,
-                    "array": false,
-                    "size": 36,
-                    "encrypt": false
-                },
-                {
-                    "key": "appointmentId",
-                    "type": "varchar",
-                    "required": true,
-                    "array": false,
-                    "size": 36,
-                    "encrypt": false
-                },
-                {
-                    "key": "orderedByUserId",
-                    "type": "varchar",
-                    "required": true,
-                    "array": false,
-                    "size": 36,
-                    "encrypt": false
-                },
-                {
-                    "key": "testName",
-                    "type": "varchar",
-                    "required": true,
-                    "array": false,
-                    "size": 160,
-                    "encrypt": false
-                },
-                {
-                    "key": "testCode",
-                    "type": "varchar",
-                    "required": false,
-                    "array": false,
-                    "size": 64,
-                    "encrypt": false
-                },
-                {
-                    "key": "priority",
-                    "type": "string",
-                    "required": true,
-                    "array": false,
-                    "elements": [
-                        "routine",
-                        "urgent"
-                    ],
-                    "format": "enum"
-                },
-                {
-                    "key": "status",
-                    "type": "string",
-                    "required": true,
-                    "array": false,
-                    "elements": [
-                        "requested",
-                        "collected",
-                        "processing",
-                        "result_ready",
-                        "reviewed",
-                        "cancelled"
-                    ],
-                    "format": "enum"
-                },
-                {
-                    "key": "clinicalQuestion",
-                    "type": "text",
-                    "required": false,
-                    "array": false,
-                    "encrypt": false
-                },
-                {
-                    "key": "instructions",
-                    "type": "text",
-                    "required": false,
-                    "array": false,
-                    "encrypt": false
-                },
-                {
-                    "key": "orderedAt",
-                    "type": "datetime",
-                    "required": true,
-                    "array": false
-                },
-                {
-                    "key": "collectedAt",
-                    "type": "datetime",
-                    "required": false,
-                    "array": false
-                },
-                {
-                    "key": "processingAt",
-                    "type": "datetime",
-                    "required": false,
-                    "array": false
-                },
-                {
-                    "key": "resultSummary",
-                    "type": "text",
-                    "required": false,
-                    "array": false,
-                    "encrypt": false
-                },
-                {
-                    "key": "resultDetails",
-                    "type": "longtext",
-                    "required": false,
-                    "array": false,
-                    "encrypt": false
-                },
-                {
-                    "key": "resultUrgency",
-                    "type": "string",
-                    "required": false,
-                    "array": false,
-                    "elements": [
-                        "routine",
-                        "urgent"
-                    ],
-                    "format": "enum"
-                },
-                {
-                    "key": "resultEnteredByUserId",
-                    "type": "varchar",
-                    "required": false,
-                    "array": false,
-                    "size": 36,
-                    "encrypt": false
-                },
-                {
-                    "key": "resultEnteredAt",
-                    "type": "datetime",
-                    "required": false,
-                    "array": false
-                },
-                {
-                    "key": "reviewedByUserId",
-                    "type": "varchar",
-                    "required": false,
-                    "array": false,
-                    "size": 36,
-                    "encrypt": false
-                },
-                {
-                    "key": "reviewedAt",
-                    "type": "datetime",
-                    "required": false,
-                    "array": false
-                },
-                {
-                    "key": "cancellationReason",
-                    "type": "text",
-                    "required": false,
-                    "array": false,
-                    "encrypt": false
-                }
-            ],
-            "indexes": [
-                {
-                    "key": "patientId_orderedAt_idx",
-                    "type": "key",
-                    "attributes": [
-                        "patientId",
-                        "orderedAt"
-                    ]
-                },
-                {
-                    "key": "doctorId_appointmentId_idx",
-                    "type": "key",
-                    "attributes": [
-                        "doctorId",
-                        "appointmentId"
-                    ]
-                },
-                {
-                    "key": "status_orderedAt_idx",
-                    "type": "key",
-                    "attributes": [
-                        "status",
-                        "orderedAt"
-                    ]
-                },
-                {
-                    "key": "appointmentId_idx",
-                    "type": "key",
-                    "attributes": [
-                        "appointmentId"
-                    ]
-                }
-            ]
+          "key": "userId_unique",
+          "type": "unique",
+          "attributes": [
+            "userId"
+          ]
         }
-    ],
-    "buckets": [
+      ]
+    },
+    {
+      "$id": "appointments",
+      "$permissions": [],
+      "databaseId": "carepulse",
+      "name": "Appointments",
+      "description": "Patient appointment scheduling and management",
+      "enabled": true,
+      "rowSecurity": true,
+      "columns": [
         {
-            "$id": "patient-documents",
-            "$permissions": [],
-            "fileSecurity": true,
-            "name": "Patient Documents",
-            "enabled": true,
-            "maximumFileSize": 10485760,
-            "allowedFileExtensions": [
-                "pdf",
-                "jpg",
-                "jpeg",
-                "png"
-            ],
-            "compression": "none",
-            "encryption": true,
-            "antivirus": true
+          "key": "userId",
+          "type": "varchar",
+          "required": true,
+          "array": false,
+          "size": 36,
+          "encrypt": false
+        },
+        {
+          "key": "primaryPhysician",
+          "type": "varchar",
+          "required": true,
+          "array": false,
+          "size": 255,
+          "encrypt": false
+        },
+        {
+          "key": "schedule",
+          "type": "datetime",
+          "required": true,
+          "array": false
+        },
+        {
+          "key": "status",
+          "type": "string",
+          "required": false,
+          "array": false,
+          "elements": [
+            "pending",
+            "scheduled",
+            "cancelled",
+            "completed",
+            "no_show"
+          ],
+          "format": "enum",
+          "default": "pending"
+        },
+        {
+          "key": "reason",
+          "type": "text",
+          "required": true,
+          "array": false,
+          "encrypt": false
+        },
+        {
+          "key": "note",
+          "type": "text",
+          "required": false,
+          "array": false,
+          "encrypt": false
+        },
+        {
+          "key": "cancellationReason",
+          "type": "text",
+          "required": false,
+          "array": false,
+          "encrypt": false
+        },
+        {
+          "key": "patient",
+          "type": "relationship",
+          "required": false,
+          "array": false,
+          "relatedTable": "patients",
+          "relationType": "manyToOne",
+          "twoWay": true,
+          "twoWayKey": "appointments",
+          "onDelete": "restrict",
+          "side": "parent"
+        },
+        {
+          "key": "doctorId",
+          "type": "varchar",
+          "required": false,
+          "array": false,
+          "size": 36,
+          "description": "Doctor registry row ID assigned to this appointment.",
+          "encrypt": false
+        },
+        {
+          "key": "durationMinutes",
+          "type": "integer",
+          "required": false,
+          "array": false,
+          "min": 5,
+          "max": 480,
+          "description": "Appointment duration in minutes used for availability and overlap checks."
+        },
+        {
+          "key": "proposedSchedule",
+          "type": "datetime",
+          "required": false,
+          "array": false
+        },
+        {
+          "key": "rescheduleStatus",
+          "type": "string",
+          "required": false,
+          "array": false,
+          "elements": [
+            "doctor_proposed",
+            "patient_requested"
+          ],
+          "format": "enum"
+        },
+        {
+          "key": "rescheduleReason",
+          "type": "text",
+          "required": false,
+          "array": false,
+          "encrypt": false
+        },
+        {
+          "key": "serviceId",
+          "type": "varchar",
+          "required": false,
+          "array": false,
+          "size": 36,
+          "description": "Optional clinic service registry row ID associated with this appointment.",
+          "encrypt": false
         }
-    ]
+      ],
+      "indexes": [
+        {
+          "key": "doctorId_status_idx",
+          "type": "key",
+          "attributes": [
+            "doctorId",
+            "status"
+          ]
+        },
+        {
+          "key": "doctorId_schedule_idx",
+          "type": "key",
+          "attributes": [
+            "doctorId",
+            "schedule"
+          ]
+        },
+        {
+          "key": "userId_schedule_idx",
+          "type": "key",
+          "attributes": [
+            "userId",
+            "schedule"
+          ]
+        },
+        {
+          "key": "schedule_idx",
+          "type": "key",
+          "attributes": [
+            "schedule"
+          ]
+        },
+        {
+          "key": "status_schedule_idx",
+          "type": "key",
+          "attributes": [
+            "status",
+            "schedule"
+          ]
+        },
+        {
+          "key": "userId_status_idx",
+          "type": "key",
+          "attributes": [
+            "userId",
+            "status"
+          ]
+        },
+        {
+          "key": "doctorId_userId_idx",
+          "type": "key",
+          "attributes": [
+            "doctorId",
+            "userId"
+          ]
+        },
+        {
+          "key": "serviceId_idx",
+          "type": "key",
+          "attributes": [
+            "serviceId"
+          ]
+        }
+      ]
+    },
+    {
+      "$id": "otp_attempts",
+      "$permissions": [],
+      "databaseId": "carepulse",
+      "name": "OTP attempts",
+      "enabled": true,
+      "rowSecurity": true,
+      "columns": [
+        {
+          "key": "failures",
+          "type": "integer",
+          "required": false,
+          "array": false,
+          "min": 0,
+          "max": 100,
+          "default": 0
+        },
+        {
+          "key": "lockedUntil",
+          "type": "datetime",
+          "required": false,
+          "array": false
+        }
+      ],
+      "indexes": []
+    },
+    {
+      "$id": "doctors",
+      "$permissions": [],
+      "databaseId": "carepulse",
+      "name": "Doctors",
+      "description": "Verified doctor accounts and professional profile registry",
+      "enabled": true,
+      "rowSecurity": true,
+      "columns": [
+        {
+          "key": "userId",
+          "type": "varchar",
+          "required": true,
+          "array": false,
+          "size": 36,
+          "description": "Appwrite Auth user ID; uniquely links one doctor profile to one account.",
+          "encrypt": false
+        },
+        {
+          "key": "name",
+          "type": "varchar",
+          "required": true,
+          "array": false,
+          "size": 100,
+          "description": "Doctor's professional display name.",
+          "encrypt": false
+        },
+        {
+          "key": "email",
+          "type": "varchar",
+          "required": true,
+          "array": false,
+          "size": 255,
+          "description": "Email address copied from the verified Appwrite account.",
+          "encrypt": false
+        },
+        {
+          "key": "phone",
+          "type": "varchar",
+          "required": false,
+          "array": false,
+          "size": 20,
+          "description": "Professional contact phone number.",
+          "encrypt": false
+        },
+        {
+          "key": "specialty",
+          "type": "varchar",
+          "required": true,
+          "array": false,
+          "size": 100,
+          "description": "Doctor's clinical specialty.",
+          "encrypt": false
+        },
+        {
+          "key": "department",
+          "type": "varchar",
+          "required": false,
+          "array": false,
+          "size": 100,
+          "description": "Clinic department.",
+          "encrypt": false
+        },
+        {
+          "key": "licenseNumber",
+          "type": "varchar",
+          "required": false,
+          "array": false,
+          "size": 100,
+          "description": "Professional licence identifier; must be verified by an administrator.",
+          "encrypt": false
+        },
+        {
+          "key": "isActive",
+          "type": "boolean",
+          "required": false,
+          "array": false,
+          "description": "Administrator-controlled activation state; new doctor profiles default to inactive.",
+          "default": false
+        }
+      ],
+      "indexes": [
+        {
+          "key": "userId_unique",
+          "type": "unique",
+          "attributes": [
+            "userId"
+          ]
+        },
+        {
+          "key": "name_isActive_idx",
+          "type": "key",
+          "attributes": [
+            "name",
+            "isActive"
+          ]
+        },
+        {
+          "key": "isActive_idx",
+          "type": "key",
+          "attributes": [
+            "isActive"
+          ]
+        }
+      ]
+    },
+    {
+      "$id": "audit_logs",
+      "$permissions": [],
+      "databaseId": "carepulse",
+      "name": "Audit Logs",
+      "description": "Protected CarePulse security and clinical workflow audit events",
+      "enabled": true,
+      "rowSecurity": true,
+      "columns": [
+        {
+          "key": "actorUserId",
+          "type": "varchar",
+          "required": true,
+          "array": false,
+          "size": 36,
+          "description": "Authenticated actor Appwrite user ID.",
+          "encrypt": false
+        },
+        {
+          "key": "actorRole",
+          "type": "string",
+          "required": true,
+          "array": false,
+          "elements": [
+            "patient",
+            "doctor",
+            "admin",
+            "system"
+          ],
+          "format": "enum",
+          "description": "Role of the actor."
+        },
+        {
+          "key": "action",
+          "type": "varchar",
+          "required": true,
+          "array": false,
+          "size": 100,
+          "description": "Audited action identifier.",
+          "encrypt": false
+        },
+        {
+          "key": "resourceType",
+          "type": "varchar",
+          "required": true,
+          "array": false,
+          "size": 50,
+          "description": "Type of resource affected.",
+          "encrypt": false
+        },
+        {
+          "key": "resourceId",
+          "type": "varchar",
+          "required": true,
+          "array": false,
+          "size": 36,
+          "description": "Identifier of affected resource.",
+          "encrypt": false
+        },
+        {
+          "key": "patientId",
+          "type": "varchar",
+          "required": false,
+          "array": false,
+          "size": 36,
+          "description": "Optional related patient row ID.",
+          "encrypt": false
+        },
+        {
+          "key": "summary",
+          "type": "text",
+          "required": false,
+          "array": false,
+          "description": "Human-readable summary without unnecessary clinical details.",
+          "encrypt": false
+        }
+      ],
+      "indexes": [
+        {
+          "key": "actorUserId_idx",
+          "type": "key",
+          "attributes": [
+            "actorUserId"
+          ]
+        },
+        {
+          "key": "patientId_idx",
+          "type": "key",
+          "attributes": [
+            "patientId"
+          ]
+        }
+      ]
+    },
+    {
+      "$id": "notifications",
+      "$permissions": [],
+      "databaseId": "carepulse",
+      "name": "Notifications",
+      "enabled": true,
+      "rowSecurity": true,
+      "columns": [
+        {
+          "key": "recipientUserId",
+          "type": "varchar",
+          "required": true,
+          "array": false,
+          "size": 36,
+          "encrypt": false
+        },
+        {
+          "key": "recipientRole",
+          "type": "string",
+          "required": true,
+          "array": false,
+          "elements": [
+            "patient",
+            "doctor",
+            "admin"
+          ],
+          "format": "enum"
+        },
+        {
+          "key": "type",
+          "type": "string",
+          "required": true,
+          "array": false,
+          "elements": [
+            "appointment_created",
+            "appointment_scheduled",
+            "appointment_cancelled",
+            "appointment_completed",
+            "appointment_no_show",
+            "appointment_reminder",
+            "consultation_signed",
+            "prescription_issued",
+            "medical_record_uploaded"
+          ],
+          "format": "enum"
+        },
+        {
+          "key": "title",
+          "type": "varchar",
+          "required": true,
+          "array": false,
+          "size": 150,
+          "encrypt": false
+        },
+        {
+          "key": "message",
+          "type": "text",
+          "required": true,
+          "array": false,
+          "encrypt": false
+        },
+        {
+          "key": "resourceType",
+          "type": "string",
+          "required": true,
+          "array": false,
+          "elements": [
+            "appointment",
+            "consultation",
+            "prescription",
+            "medical_record"
+          ],
+          "format": "enum"
+        },
+        {
+          "key": "resourceId",
+          "type": "varchar",
+          "required": true,
+          "array": false,
+          "size": 36,
+          "encrypt": false
+        },
+        {
+          "key": "isRead",
+          "type": "boolean",
+          "required": true,
+          "array": false
+        }
+      ],
+      "indexes": [
+        {
+          "key": "recipientUserId_idx",
+          "type": "key",
+          "attributes": [
+            "recipientUserId"
+          ]
+        },
+        {
+          "key": "recipientUserId_isRead_idx",
+          "type": "key",
+          "attributes": [
+            "recipientUserId",
+            "isRead"
+          ]
+        }
+      ]
+    },
+    {
+      "$id": "doctor_availability",
+      "$permissions": [],
+      "databaseId": "carepulse",
+      "name": "Doctor Availability",
+      "enabled": true,
+      "rowSecurity": true,
+      "columns": [
+        {
+          "key": "doctorId",
+          "type": "varchar",
+          "required": true,
+          "array": false,
+          "size": 36,
+          "encrypt": false
+        },
+        {
+          "key": "createdByUserId",
+          "type": "varchar",
+          "required": true,
+          "array": false,
+          "size": 36,
+          "encrypt": false
+        },
+        {
+          "key": "startAt",
+          "type": "datetime",
+          "required": true,
+          "array": false
+        },
+        {
+          "key": "endAt",
+          "type": "datetime",
+          "required": true,
+          "array": false
+        },
+        {
+          "key": "status",
+          "type": "string",
+          "required": true,
+          "array": false,
+          "elements": [
+            "available",
+            "unavailable",
+            "cancelled"
+          ],
+          "format": "enum"
+        },
+        {
+          "key": "note",
+          "type": "varchar",
+          "required": false,
+          "array": false,
+          "size": 250,
+          "encrypt": false
+        }
+      ],
+      "indexes": [
+        {
+          "key": "doctorId_status_idx",
+          "type": "key",
+          "attributes": [
+            "doctorId",
+            "status"
+          ]
+        },
+        {
+          "key": "doctorId_startAt_idx",
+          "type": "key",
+          "attributes": [
+            "doctorId",
+            "startAt"
+          ]
+        },
+        {
+          "key": "startAt_idx",
+          "type": "key",
+          "attributes": [
+            "startAt"
+          ]
+        },
+        {
+          "key": "doctorId_status_startAt_idx",
+          "type": "key",
+          "attributes": [
+            "doctorId",
+            "status",
+            "startAt"
+          ]
+        }
+      ]
+    },
+    {
+      "$id": "appointment_waitlist",
+      "$permissions": [],
+      "databaseId": "carepulse",
+      "name": "Appointment Waitlist",
+      "enabled": true,
+      "rowSecurity": true,
+      "columns": [
+        {
+          "key": "userId",
+          "type": "varchar",
+          "required": true,
+          "array": false,
+          "size": 36,
+          "encrypt": false
+        },
+        {
+          "key": "patientId",
+          "type": "varchar",
+          "required": true,
+          "array": false,
+          "size": 36,
+          "encrypt": false
+        },
+        {
+          "key": "doctorId",
+          "type": "varchar",
+          "required": true,
+          "array": false,
+          "size": 36,
+          "encrypt": false
+        },
+        {
+          "key": "primaryPhysician",
+          "type": "varchar",
+          "required": true,
+          "array": false,
+          "size": 255,
+          "encrypt": false
+        },
+        {
+          "key": "serviceId",
+          "type": "varchar",
+          "required": false,
+          "array": false,
+          "size": 36,
+          "encrypt": false
+        },
+        {
+          "key": "durationMinutes",
+          "type": "integer",
+          "required": true,
+          "array": false,
+          "min": 5,
+          "max": 480
+        },
+        {
+          "key": "preferredStartAt",
+          "type": "datetime",
+          "required": true,
+          "array": false
+        },
+        {
+          "key": "preferredEndAt",
+          "type": "datetime",
+          "required": true,
+          "array": false
+        },
+        {
+          "key": "reason",
+          "type": "text",
+          "required": false,
+          "array": false,
+          "encrypt": false
+        },
+        {
+          "key": "status",
+          "type": "string",
+          "required": true,
+          "array": false,
+          "elements": [
+            "waiting",
+            "offered",
+            "accepted",
+            "declined",
+            "expired",
+            "cancelled"
+          ],
+          "format": "enum"
+        },
+        {
+          "key": "offeredAppointmentId",
+          "type": "varchar",
+          "required": false,
+          "array": false,
+          "size": 36,
+          "encrypt": false
+        },
+        {
+          "key": "offeredSchedule",
+          "type": "datetime",
+          "required": false,
+          "array": false
+        },
+        {
+          "key": "offerExpiresAt",
+          "type": "datetime",
+          "required": false,
+          "array": false
+        },
+        {
+          "key": "acceptedAppointmentId",
+          "type": "varchar",
+          "required": false,
+          "array": false,
+          "size": 36,
+          "encrypt": false
+        }
+      ],
+      "indexes": [
+        {
+          "key": "doctorId_status_idx",
+          "type": "key",
+          "attributes": [
+            "doctorId",
+            "status"
+          ]
+        },
+        {
+          "key": "userId_status_idx",
+          "type": "key",
+          "attributes": [
+            "userId",
+            "status"
+          ]
+        },
+        {
+          "key": "offeredAppointmentId_idx",
+          "type": "key",
+          "attributes": [
+            "offeredAppointmentId"
+          ]
+        },
+        {
+          "key": "offeredAppointmentId_status_idx",
+          "type": "key",
+          "attributes": [
+            "offeredAppointmentId",
+            "status"
+          ]
+        },
+        {
+          "key": "userId_doctorId_status_idx",
+          "type": "key",
+          "attributes": [
+            "userId",
+            "doctorId",
+            "status"
+          ]
+        },
+        {
+          "key": "status_offerExpiresAt_idx",
+          "type": "key",
+          "attributes": [
+            "status",
+            "offerExpiresAt"
+          ]
+        }
+      ]
+    },
+    {
+      "$id": "appointment_schedule_locks",
+      "$permissions": [],
+      "databaseId": "carepulse",
+      "name": "Appointment Schedule Locks",
+      "enabled": true,
+      "rowSecurity": true,
+      "columns": [
+        {
+          "key": "resourceType",
+          "type": "string",
+          "required": true,
+          "array": false,
+          "elements": [
+            "doctor",
+            "patient",
+            "waitlist"
+          ],
+          "format": "enum"
+        },
+        {
+          "key": "resourceId",
+          "type": "varchar",
+          "required": true,
+          "array": false,
+          "size": 36,
+          "encrypt": false
+        },
+        {
+          "key": "clinicDate",
+          "type": "varchar",
+          "required": true,
+          "array": false,
+          "size": 10,
+          "encrypt": false
+        },
+        {
+          "key": "revision",
+          "type": "integer",
+          "required": true,
+          "array": false,
+          "min": 1,
+          "max": 2147483647
+        }
+      ],
+      "indexes": []
+    },
+    {
+      "$id": "appointment_reminders",
+      "$permissions": [],
+      "databaseId": "carepulse",
+      "name": "Appointment Reminders",
+      "enabled": true,
+      "rowSecurity": true,
+      "columns": [
+        {
+          "key": "appointmentId",
+          "type": "varchar",
+          "required": true,
+          "array": false,
+          "size": 36,
+          "encrypt": false
+        },
+        {
+          "key": "appointmentSchedule",
+          "type": "datetime",
+          "required": true,
+          "array": false
+        },
+        {
+          "key": "recipientUserId",
+          "type": "varchar",
+          "required": true,
+          "array": false,
+          "size": 36,
+          "encrypt": false
+        },
+        {
+          "key": "recipientRole",
+          "type": "string",
+          "required": true,
+          "array": false,
+          "elements": [
+            "patient",
+            "doctor"
+          ],
+          "format": "enum"
+        },
+        {
+          "key": "reminderOffsetMinutes",
+          "type": "integer",
+          "required": true,
+          "array": false,
+          "min": 5,
+          "max": 10080
+        },
+        {
+          "key": "scheduledFor",
+          "type": "datetime",
+          "required": true,
+          "array": false
+        },
+        {
+          "key": "status",
+          "type": "string",
+          "required": true,
+          "array": false,
+          "elements": [
+            "pending",
+            "processing",
+            "sent",
+            "failed",
+            "skipped"
+          ],
+          "format": "enum"
+        },
+        {
+          "key": "attempts",
+          "type": "integer",
+          "required": false,
+          "array": false,
+          "min": 0,
+          "max": 20,
+          "default": 0
+        },
+        {
+          "key": "lockedUntil",
+          "type": "datetime",
+          "required": false,
+          "array": false
+        },
+        {
+          "key": "sentAt",
+          "type": "datetime",
+          "required": false,
+          "array": false
+        },
+        {
+          "key": "lastError",
+          "type": "text",
+          "required": false,
+          "array": false,
+          "encrypt": false
+        },
+        {
+          "key": "smsStatus",
+          "type": "string",
+          "required": false,
+          "array": false,
+          "elements": [
+            "not_requested",
+            "sent",
+            "failed"
+          ],
+          "format": "enum"
+        }
+      ],
+      "indexes": [
+        {
+          "key": "status_scheduledFor_idx",
+          "type": "key",
+          "attributes": [
+            "status",
+            "scheduledFor"
+          ]
+        },
+        {
+          "key": "appointment_recipient_offset_unique",
+          "type": "unique",
+          "attributes": [
+            "appointmentId",
+            "recipientUserId",
+            "reminderOffsetMinutes",
+            "appointmentSchedule"
+          ]
+        }
+      ]
+    },
+    {
+      "$id": "clinic_scheduling_rules",
+      "$permissions": [],
+      "databaseId": "carepulse",
+      "name": "Clinic Scheduling Rules",
+      "enabled": true,
+      "rowSecurity": true,
+      "columns": [
+        {
+          "key": "timezone",
+          "type": "varchar",
+          "required": true,
+          "array": false,
+          "size": 80,
+          "encrypt": false
+        },
+        {
+          "key": "minNoticeMinutes",
+          "type": "integer",
+          "required": true,
+          "array": false,
+          "min": 0,
+          "max": 10080
+        },
+        {
+          "key": "maxAdvanceDays",
+          "type": "integer",
+          "required": true,
+          "array": false,
+          "min": 1,
+          "max": 730
+        },
+        {
+          "key": "slotIntervalMinutes",
+          "type": "integer",
+          "required": true,
+          "array": false,
+          "min": 5,
+          "max": 120
+        },
+        {
+          "key": "bufferMinutes",
+          "type": "integer",
+          "required": true,
+          "array": false,
+          "min": 0,
+          "max": 120
+        },
+        {
+          "key": "maxDailyAppointments",
+          "type": "integer",
+          "required": true,
+          "array": false,
+          "min": 0,
+          "max": 100
+        },
+        {
+          "key": "cancellationNoticeHours",
+          "type": "integer",
+          "required": true,
+          "array": false,
+          "min": 0,
+          "max": 720
+        },
+        {
+          "key": "remindersEnabled",
+          "type": "boolean",
+          "required": true,
+          "array": false
+        },
+        {
+          "key": "reminder24hEnabled",
+          "type": "boolean",
+          "required": true,
+          "array": false
+        },
+        {
+          "key": "reminder2hEnabled",
+          "type": "boolean",
+          "required": true,
+          "array": false
+        },
+        {
+          "key": "waitlistEnabled",
+          "type": "boolean",
+          "required": true,
+          "array": false
+        },
+        {
+          "key": "waitlistOfferMinutes",
+          "type": "integer",
+          "required": true,
+          "array": false,
+          "min": 15,
+          "max": 1440
+        }
+      ],
+      "indexes": []
+    },
+    {
+      "$id": "departments",
+      "$permissions": [],
+      "databaseId": "carepulse",
+      "name": "Departments",
+      "enabled": true,
+      "rowSecurity": true,
+      "columns": [
+        {
+          "key": "name",
+          "type": "varchar",
+          "required": true,
+          "array": false,
+          "size": 100,
+          "encrypt": false
+        },
+        {
+          "key": "slug",
+          "type": "varchar",
+          "required": true,
+          "array": false,
+          "size": 100,
+          "encrypt": false
+        },
+        {
+          "key": "description",
+          "type": "text",
+          "required": false,
+          "array": false,
+          "encrypt": false
+        },
+        {
+          "key": "isActive",
+          "type": "boolean",
+          "required": true,
+          "array": false
+        }
+      ],
+      "indexes": [
+        {
+          "key": "slug_unique",
+          "type": "unique",
+          "attributes": [
+            "slug"
+          ]
+        },
+        {
+          "key": "isActive_idx",
+          "type": "key",
+          "attributes": [
+            "isActive"
+          ]
+        }
+      ]
+    },
+    {
+      "$id": "services",
+      "$permissions": [],
+      "databaseId": "carepulse",
+      "name": "Services",
+      "enabled": true,
+      "rowSecurity": true,
+      "columns": [
+        {
+          "key": "departmentId",
+          "type": "varchar",
+          "required": true,
+          "array": false,
+          "size": 36,
+          "encrypt": false
+        },
+        {
+          "key": "name",
+          "type": "varchar",
+          "required": true,
+          "array": false,
+          "size": 150,
+          "encrypt": false
+        },
+        {
+          "key": "description",
+          "type": "text",
+          "required": false,
+          "array": false,
+          "encrypt": false
+        },
+        {
+          "key": "durationMinutes",
+          "type": "integer",
+          "required": true,
+          "array": false,
+          "min": 5,
+          "max": 480
+        },
+        {
+          "key": "isActive",
+          "type": "boolean",
+          "required": true,
+          "array": false
+        }
+      ],
+      "indexes": [
+        {
+          "key": "departmentId_isActive_idx",
+          "type": "key",
+          "attributes": [
+            "departmentId",
+            "isActive"
+          ]
+        },
+        {
+          "key": "isActive_idx",
+          "type": "key",
+          "attributes": [
+            "isActive"
+          ]
+        }
+      ]
+    },
+    {
+      "$id": "consultations",
+      "$permissions": [],
+      "databaseId": "carepulse",
+      "name": "Consultations",
+      "enabled": true,
+      "rowSecurity": true,
+      "columns": [
+        {
+          "key": "patientId",
+          "type": "varchar",
+          "required": true,
+          "array": false,
+          "size": 36,
+          "encrypt": false
+        },
+        {
+          "key": "doctorId",
+          "type": "varchar",
+          "required": true,
+          "array": false,
+          "size": 36,
+          "encrypt": false
+        },
+        {
+          "key": "appointmentId",
+          "type": "varchar",
+          "required": true,
+          "array": false,
+          "size": 36,
+          "encrypt": false
+        },
+        {
+          "key": "diagnosis",
+          "type": "text",
+          "required": false,
+          "array": false,
+          "encrypt": false
+        },
+        {
+          "key": "clinicalNotes",
+          "type": "longtext",
+          "required": true,
+          "array": false,
+          "encrypt": false
+        },
+        {
+          "key": "assessment",
+          "type": "longtext",
+          "required": false,
+          "array": false,
+          "encrypt": false
+        },
+        {
+          "key": "treatmentPlan",
+          "type": "longtext",
+          "required": false,
+          "array": false,
+          "encrypt": false
+        },
+        {
+          "key": "followUpInstructions",
+          "type": "text",
+          "required": false,
+          "array": false,
+          "encrypt": false
+        },
+        {
+          "key": "status",
+          "type": "string",
+          "required": true,
+          "array": false,
+          "elements": [
+            "signed",
+            "amended"
+          ],
+          "format": "enum"
+        },
+        {
+          "key": "signedAt",
+          "type": "datetime",
+          "required": true,
+          "array": false
+        },
+        {
+          "key": "amendsConsultationId",
+          "type": "varchar",
+          "required": false,
+          "array": false,
+          "size": 36,
+          "encrypt": false
+        }
+      ],
+      "indexes": [
+        {
+          "key": "doctorId_patientId_idx",
+          "type": "key",
+          "attributes": [
+            "doctorId",
+            "patientId"
+          ]
+        },
+        {
+          "key": "patientId_idx",
+          "type": "key",
+          "attributes": [
+            "patientId"
+          ]
+        },
+        {
+          "key": "patientId_status_idx",
+          "type": "key",
+          "attributes": [
+            "patientId",
+            "status"
+          ]
+        },
+        {
+          "key": "appointmentId_idx",
+          "type": "key",
+          "attributes": [
+            "appointmentId"
+          ]
+        }
+      ]
+    },
+    {
+      "$id": "prescriptions",
+      "$permissions": [],
+      "databaseId": "carepulse",
+      "name": "Prescriptions",
+      "enabled": true,
+      "rowSecurity": true,
+      "columns": [
+        {
+          "key": "patientId",
+          "type": "varchar",
+          "required": true,
+          "array": false,
+          "size": 36,
+          "encrypt": false
+        },
+        {
+          "key": "doctorId",
+          "type": "varchar",
+          "required": true,
+          "array": false,
+          "size": 36,
+          "encrypt": false
+        },
+        {
+          "key": "appointmentId",
+          "type": "varchar",
+          "required": true,
+          "array": false,
+          "size": 36,
+          "encrypt": false
+        },
+        {
+          "key": "medicationName",
+          "type": "varchar",
+          "required": true,
+          "array": false,
+          "size": 150,
+          "encrypt": false
+        },
+        {
+          "key": "strength",
+          "type": "varchar",
+          "required": false,
+          "array": false,
+          "size": 80,
+          "encrypt": false
+        },
+        {
+          "key": "dosage",
+          "type": "varchar",
+          "required": true,
+          "array": false,
+          "size": 100,
+          "encrypt": false
+        },
+        {
+          "key": "route",
+          "type": "varchar",
+          "required": true,
+          "array": false,
+          "size": 60,
+          "encrypt": false
+        },
+        {
+          "key": "frequency",
+          "type": "varchar",
+          "required": true,
+          "array": false,
+          "size": 100,
+          "encrypt": false
+        },
+        {
+          "key": "duration",
+          "type": "varchar",
+          "required": true,
+          "array": false,
+          "size": 100,
+          "encrypt": false
+        },
+        {
+          "key": "quantity",
+          "type": "varchar",
+          "required": true,
+          "array": false,
+          "size": 40,
+          "encrypt": false
+        },
+        {
+          "key": "refills",
+          "type": "integer",
+          "required": true,
+          "array": false,
+          "min": 0,
+          "max": 10
+        },
+        {
+          "key": "instructions",
+          "type": "longtext",
+          "required": false,
+          "array": false,
+          "encrypt": false
+        },
+        {
+          "key": "status",
+          "type": "string",
+          "required": true,
+          "array": false,
+          "elements": [
+            "active",
+            "discontinued",
+            "completed"
+          ],
+          "format": "enum"
+        },
+        {
+          "key": "prescribedAt",
+          "type": "datetime",
+          "required": true,
+          "array": false
+        },
+        {
+          "key": "statusChangedAt",
+          "type": "datetime",
+          "required": false,
+          "array": false
+        },
+        {
+          "key": "statusChangedByUserId",
+          "type": "varchar",
+          "required": false,
+          "array": false,
+          "size": 36,
+          "encrypt": false
+        },
+        {
+          "key": "statusChangeReason",
+          "type": "text",
+          "required": false,
+          "array": false,
+          "encrypt": false
+        }
+      ],
+      "indexes": [
+        {
+          "key": "doctorId_patientId_idx",
+          "type": "key",
+          "attributes": [
+            "doctorId",
+            "patientId"
+          ]
+        },
+        {
+          "key": "patientId_idx",
+          "type": "key",
+          "attributes": [
+            "patientId"
+          ]
+        },
+        {
+          "key": "appointmentId_idx",
+          "type": "key",
+          "attributes": [
+            "appointmentId"
+          ]
+        }
+      ]
+    },
+    {
+      "$id": "medical_records",
+      "$permissions": [],
+      "databaseId": "carepulse",
+      "name": "Medical Records",
+      "enabled": true,
+      "rowSecurity": true,
+      "columns": [
+        {
+          "key": "patientId",
+          "type": "varchar",
+          "required": true,
+          "array": false,
+          "size": 36,
+          "encrypt": false
+        },
+        {
+          "key": "uploadedByUserId",
+          "type": "varchar",
+          "required": true,
+          "array": false,
+          "size": 36,
+          "encrypt": false
+        },
+        {
+          "key": "uploadedByRole",
+          "type": "string",
+          "required": true,
+          "array": false,
+          "elements": [
+            "patient",
+            "doctor"
+          ],
+          "format": "enum"
+        },
+        {
+          "key": "doctorId",
+          "type": "varchar",
+          "required": false,
+          "array": false,
+          "size": 36,
+          "encrypt": false
+        },
+        {
+          "key": "appointmentId",
+          "type": "varchar",
+          "required": false,
+          "array": false,
+          "size": 36,
+          "encrypt": false
+        },
+        {
+          "key": "title",
+          "type": "varchar",
+          "required": true,
+          "array": false,
+          "size": 150,
+          "encrypt": false
+        },
+        {
+          "key": "description",
+          "type": "text",
+          "required": false,
+          "array": false,
+          "encrypt": false
+        },
+        {
+          "key": "category",
+          "type": "string",
+          "required": true,
+          "array": false,
+          "elements": [
+            "lab_result",
+            "imaging",
+            "discharge_summary",
+            "referral",
+            "other"
+          ],
+          "format": "enum"
+        },
+        {
+          "key": "fileId",
+          "type": "varchar",
+          "required": true,
+          "array": false,
+          "size": 36,
+          "encrypt": false
+        },
+        {
+          "key": "originalFileName",
+          "type": "varchar",
+          "required": true,
+          "array": false,
+          "size": 150,
+          "encrypt": false
+        },
+        {
+          "key": "mimeType",
+          "type": "varchar",
+          "required": true,
+          "array": false,
+          "size": 100,
+          "encrypt": false
+        },
+        {
+          "key": "fileSize",
+          "type": "integer",
+          "required": true,
+          "array": false,
+          "min": 1,
+          "max": 10485760
+        },
+        {
+          "key": "sharedWithDoctorId",
+          "type": "varchar",
+          "required": false,
+          "array": false,
+          "size": 36,
+          "encrypt": false
+        },
+        {
+          "key": "sharingStatus",
+          "type": "string",
+          "required": false,
+          "array": false,
+          "elements": [
+            "private",
+            "shared",
+            "revoked"
+          ],
+          "format": "enum"
+        },
+        {
+          "key": "sharedAt",
+          "type": "datetime",
+          "required": false,
+          "array": false
+        },
+        {
+          "key": "revokedAt",
+          "type": "datetime",
+          "required": false,
+          "array": false
+        }
+      ],
+      "indexes": [
+        {
+          "key": "patientId_idx",
+          "type": "key",
+          "attributes": [
+            "patientId"
+          ]
+        },
+        {
+          "key": "sharedWithDoctorId_status_idx",
+          "type": "key",
+          "attributes": [
+            "sharedWithDoctorId",
+            "sharingStatus"
+          ]
+        },
+        {
+          "key": "fileId_unique",
+          "type": "unique",
+          "attributes": [
+            "fileId"
+          ]
+        }
+      ]
+    },
+    {
+      "$id": "patient_vitals",
+      "$permissions": [],
+      "databaseId": "carepulse",
+      "name": "Patient Vital Signs",
+      "enabled": true,
+      "rowSecurity": true,
+      "columns": [
+        {
+          "key": "patientId",
+          "type": "varchar",
+          "required": true,
+          "array": false,
+          "size": 36,
+          "encrypt": false
+        },
+        {
+          "key": "doctorId",
+          "type": "varchar",
+          "required": true,
+          "array": false,
+          "size": 36,
+          "encrypt": false
+        },
+        {
+          "key": "recordedByUserId",
+          "type": "varchar",
+          "required": true,
+          "array": false,
+          "size": 36,
+          "encrypt": false
+        },
+        {
+          "key": "appointmentId",
+          "type": "varchar",
+          "required": true,
+          "array": false,
+          "size": 36,
+          "encrypt": false
+        },
+        {
+          "key": "recordedAt",
+          "type": "datetime",
+          "required": true,
+          "array": false
+        },
+        {
+          "key": "systolicMmHg",
+          "type": "integer",
+          "required": false,
+          "array": false,
+          "min": 40,
+          "max": 300
+        },
+        {
+          "key": "diastolicMmHg",
+          "type": "integer",
+          "required": false,
+          "array": false,
+          "min": 20,
+          "max": 200
+        },
+        {
+          "key": "heartRateBpm",
+          "type": "integer",
+          "required": false,
+          "array": false,
+          "min": 20,
+          "max": 250
+        },
+        {
+          "key": "respiratoryRatePerMinute",
+          "type": "integer",
+          "required": false,
+          "array": false,
+          "min": 4,
+          "max": 80
+        },
+        {
+          "key": "oxygenSaturationPercent",
+          "type": "integer",
+          "required": false,
+          "array": false,
+          "min": 0,
+          "max": 100
+        },
+        {
+          "key": "temperatureTenthsC",
+          "type": "integer",
+          "required": false,
+          "array": false,
+          "min": 200,
+          "max": 500
+        },
+        {
+          "key": "weightGrams",
+          "type": "integer",
+          "required": false,
+          "array": false,
+          "min": 100,
+          "max": 500000
+        },
+        {
+          "key": "heightMillimetres",
+          "type": "integer",
+          "required": false,
+          "array": false,
+          "min": 100,
+          "max": 2500
+        },
+        {
+          "key": "notes",
+          "type": "text",
+          "required": false,
+          "array": false,
+          "encrypt": false
+        }
+      ],
+      "indexes": [
+        {
+          "key": "patientId_recordedAt_idx",
+          "type": "key",
+          "attributes": [
+            "patientId",
+            "recordedAt"
+          ]
+        },
+        {
+          "key": "patient_appt_recorded_idx",
+          "type": "key",
+          "attributes": [
+            "patientId",
+            "appointmentId",
+            "recordedAt"
+          ]
+        },
+        {
+          "key": "appointmentId_idx",
+          "type": "key",
+          "attributes": [
+            "appointmentId"
+          ]
+        },
+        {
+          "key": "doctorId_recordedAt_idx",
+          "type": "key",
+          "attributes": [
+            "doctorId",
+            "recordedAt"
+          ]
+        }
+      ]
+    },
+    {
+      "$id": "lab_orders",
+      "$permissions": [],
+      "databaseId": "carepulse",
+      "name": "Laboratory Orders",
+      "enabled": true,
+      "rowSecurity": true,
+      "columns": [
+        {
+          "key": "patientId",
+          "type": "varchar",
+          "required": true,
+          "array": false,
+          "size": 36,
+          "encrypt": false
+        },
+        {
+          "key": "doctorId",
+          "type": "varchar",
+          "required": true,
+          "array": false,
+          "size": 36,
+          "encrypt": false
+        },
+        {
+          "key": "appointmentId",
+          "type": "varchar",
+          "required": true,
+          "array": false,
+          "size": 36,
+          "encrypt": false
+        },
+        {
+          "key": "orderedByUserId",
+          "type": "varchar",
+          "required": true,
+          "array": false,
+          "size": 36,
+          "encrypt": false
+        },
+        {
+          "key": "testName",
+          "type": "varchar",
+          "required": true,
+          "array": false,
+          "size": 160,
+          "encrypt": false
+        },
+        {
+          "key": "testCode",
+          "type": "varchar",
+          "required": false,
+          "array": false,
+          "size": 64,
+          "encrypt": false
+        },
+        {
+          "key": "priority",
+          "type": "string",
+          "required": true,
+          "array": false,
+          "elements": [
+            "routine",
+            "urgent"
+          ],
+          "format": "enum"
+        },
+        {
+          "key": "status",
+          "type": "string",
+          "required": true,
+          "array": false,
+          "elements": [
+            "requested",
+            "collected",
+            "processing",
+            "result_ready",
+            "reviewed",
+            "cancelled"
+          ],
+          "format": "enum"
+        },
+        {
+          "key": "clinicalQuestion",
+          "type": "text",
+          "required": false,
+          "array": false,
+          "encrypt": false
+        },
+        {
+          "key": "instructions",
+          "type": "text",
+          "required": false,
+          "array": false,
+          "encrypt": false
+        },
+        {
+          "key": "orderedAt",
+          "type": "datetime",
+          "required": true,
+          "array": false
+        },
+        {
+          "key": "collectedAt",
+          "type": "datetime",
+          "required": false,
+          "array": false
+        },
+        {
+          "key": "processingAt",
+          "type": "datetime",
+          "required": false,
+          "array": false
+        },
+        {
+          "key": "resultSummary",
+          "type": "text",
+          "required": false,
+          "array": false,
+          "encrypt": false
+        },
+        {
+          "key": "resultDetails",
+          "type": "longtext",
+          "required": false,
+          "array": false,
+          "encrypt": false
+        },
+        {
+          "key": "resultUrgency",
+          "type": "string",
+          "required": false,
+          "array": false,
+          "elements": [
+            "routine",
+            "urgent"
+          ],
+          "format": "enum"
+        },
+        {
+          "key": "resultEnteredByUserId",
+          "type": "varchar",
+          "required": false,
+          "array": false,
+          "size": 36,
+          "encrypt": false
+        },
+        {
+          "key": "resultEnteredAt",
+          "type": "datetime",
+          "required": false,
+          "array": false
+        },
+        {
+          "key": "reviewedByUserId",
+          "type": "varchar",
+          "required": false,
+          "array": false,
+          "size": 36,
+          "encrypt": false
+        },
+        {
+          "key": "reviewedAt",
+          "type": "datetime",
+          "required": false,
+          "array": false
+        },
+        {
+          "key": "cancellationReason",
+          "type": "text",
+          "required": false,
+          "array": false,
+          "encrypt": false
+        }
+      ],
+      "indexes": [
+        {
+          "key": "patientId_orderedAt_idx",
+          "type": "key",
+          "attributes": [
+            "patientId",
+            "orderedAt"
+          ]
+        },
+        {
+          "key": "doctorId_appointmentId_idx",
+          "type": "key",
+          "attributes": [
+            "doctorId",
+            "appointmentId"
+          ]
+        },
+        {
+          "key": "status_orderedAt_idx",
+          "type": "key",
+          "attributes": [
+            "status",
+            "orderedAt"
+          ]
+        },
+        {
+          "key": "appointmentId_idx",
+          "type": "key",
+          "attributes": [
+            "appointmentId"
+          ]
+        }
+      ]
+    }
+  ],
+  "buckets": [
+    {
+      "$id": "patient-documents",
+      "$permissions": [],
+      "fileSecurity": true,
+      "name": "Patient Documents",
+      "enabled": true,
+      "maximumFileSize": 10485760,
+      "allowedFileExtensions": [
+        "pdf",
+        "jpg",
+        "jpeg",
+        "png"
+      ],
+      "compression": "none",
+      "encryption": true,
+      "antivirus": true
+    }
+  ]
 }
