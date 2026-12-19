@@ -1,5 +1,5 @@
-import { Client, TablesDB } from "node-appwrite";
 import { setTimeout as delay } from "node:timers/promises";
+import { Client, TablesDB } from "node-appwrite";
 
 import {
   APPOINTMENT_SCHEDULE_LOCK_COLUMNS,
