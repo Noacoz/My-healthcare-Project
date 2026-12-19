@@ -1820,10 +1820,10 @@ const logSensitiveActionSources = [
 ];
 for (const path of logSensitiveActionSources) {
   const source = await readFile(new URL("../" + path, import.meta.url), "utf8");
-  const consoleCalls = source.match(/console\\.(?:error|warn|log)\\([\\s\\S]*?\\);/g) || [];
+  const consoleCalls = source.match(/console\.(?:error|warn|log)\([\s\S]*?\);/g) || [];
   for (const call of consoleCalls) {
-    assert.ok(!/error\\.message/.test(call), path + " must not log raw exception messages");
-    assert.ok(!/(?:actorUserId|patientId|appointmentId|labOrderId|prescriptionId|recordId|userId)\\s*:/.test(call),
+    assert.ok(!/error\.message/.test(call), path + " must not log raw exception messages");
+    assert.ok(!/(?:actorUserId|patientId|appointmentId|labOrderId|prescriptionId|recordId|userId)\s*:/.test(call),
       path + " must not log identity/resource identifiers");
   }
 }
