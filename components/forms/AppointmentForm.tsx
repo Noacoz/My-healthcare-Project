@@ -14,7 +14,7 @@ import {
   updateAppointment,
 } from "@/lib/actions/appointment.actions";
 import { getDoctorBookableAvailability } from "@/lib/actions/availability.actions";
-import { formatInTimeZone, getTimeZoneDisplayLabel } from "@/lib/timezone";
+import { formatInTimeZone } from "@/lib/timezone";
 import { getAppointmentSchema } from "@/lib/validation";
 import { Appointment } from "@/types/appwrite.types";
 
@@ -354,7 +354,7 @@ export const AppointmentForm = ({
 
             {type === "create" ? (
               <div className="rounded-xl border border-dark-500 bg-dark-300 p-4">
-                <p className="text-xs font-semibold uppercase tracking-wide text-dark-600">Selected appointment time · {selectedBookableSlot ? getTimeZoneDisplayLabel(selectedBookableSlot.startAt, timezone) : timezone}</p>
+                <p className="text-xs font-semibold uppercase tracking-wide text-dark-600">Selected appointment time · {timezone}</p>
                 <p className="mt-2 text-sm font-semibold text-white">
                   {selectedBookableSlot
                     ? formatInTimeZone(selectedBookableSlot.startAt, timezone, { weekday: "long", month: "long", day: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit" })
@@ -366,7 +366,7 @@ export const AppointmentForm = ({
                 fieldType={FormFieldType.DATE_PICKER}
                 control={form.control}
                 name="schedule"
-                label={"Appointment date and time (" + timezone + " · " + getTimeZoneDisplayLabel(selectedSchedule, timezone) + ")"}
+                label={"Appointment date and time (" + timezone + ")"}
                 showTimeSelect
                 dateFormat="MM/dd/yyyy  -  h:mm aa"
               />

@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 
 import { DashboardAnalytics } from "@/components/dashboard/DashboardAnalytics";
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
+import { WorldTimeZonePanel } from "@/components/dashboard/WorldTimeZonePanel";
 import { AssignedPatientClinicalContext } from "@/components/doctor/AssignedPatientClinicalContext";
 import { DoctorAppointmentControls } from "@/components/doctor/DoctorAppointmentControls";
 import { DoctorAvailabilityManager } from "@/components/doctor/DoctorAvailabilityManager";
@@ -108,6 +109,8 @@ export default async function DoctorDashboard() {
             Review the appointments assigned to your verified clinical profile.
           </p>
         </section>
+
+        <WorldTimeZonePanel />
 
         <section aria-label="Today's clinical workload" className="grid gap-3 sm:grid-cols-3">
           <article className="rounded-2xl border border-dark-400 bg-dark-200 p-4">
@@ -291,7 +294,7 @@ export default async function DoctorDashboard() {
                       <div className="space-y-2">
                         <p className="font-semibold">{patientName}</p>
                         <p className="text-sm text-dark-700">
-                          {formatDateTime(appointment.schedule, schedulingRules.timezone).dateTime}
+                          {formatDateTime(appointment.schedule).dateTime}
                         </p>
                         <p className="text-sm text-white">{appointment.reason}</p>
                       </div>
@@ -312,7 +315,7 @@ export default async function DoctorDashboard() {
                           />
                         )}
                         {appointment.rescheduleStatus === "doctor_proposed" && appointment.proposedSchedule && (
-                          <p className="text-xs text-amber-300">Proposed: {formatDateTime(appointment.proposedSchedule, schedulingRules.timezone).dateTime}</p>
+                          <p className="text-xs text-amber-300">Proposed: {formatDateTime(appointment.proposedSchedule).dateTime}</p>
                         )}
                       </div>
                     </article>
