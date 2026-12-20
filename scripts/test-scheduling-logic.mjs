@@ -60,7 +60,7 @@ assert.ok(
 );
 
 const { reserveAppointmentScheduleLocks } = await loadTypeScriptModule("lib/appointment-schedule-lock-transaction.ts");
-const { updateRowIfSnapshotCurrent, updateRowIfSnapshotCurrentInTransaction } = await loadTypeScriptModule("lib/transactional-row.ts");
+const { updateRowIfSnapshotCurrent } = await loadTypeScriptModule("lib/transactional-row.ts");
 
 assert.equal(
   matchesAppwriteColumnType({ type: "string", format: "enum" }, "enum"),
