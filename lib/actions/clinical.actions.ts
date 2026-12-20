@@ -29,6 +29,10 @@ import {
   createCarePulseAuditEvent,
   createCarePulseNotification,
 } from "@/lib/server/operations";
+import {
+  ROW_SNAPSHOT_CONFLICT,
+  updateRowIfSnapshotCurrentInTransaction,
+} from "@/lib/transactional-row";
 import { parseStringify } from "@/lib/utils";
 import { validateVitalMeasurementCombination } from "@/lib/vital-signs";
 
@@ -408,6 +412,9 @@ export async function setDoctorAppointmentOutcome(
   appointmentId: string,
   outcome: "completed" | "no_show"
 ) {
+  let transactionId: string | undefined;
+  let transactionOpen = false;
+
   try {
     if (
       typeof appointmentId !== "string" ||
@@ -421,15 +428,15 @@ export async function setDoctorAppointmentOutcome(
     }
 
     const doctor = await getDoctorContext();
-    const appointment = await tablesDB.getRow({
+    const appointmentSnapshot = await tablesDB.getRow({
       databaseId: DATABASE_ID!,
       tableId: APPOINTMENT_COLLECTION_ID!,
       rowId: appointmentId,
     });
 
     if (
-      appointment.doctorId !== doctor.doctorId ||
-      appointment.status !== "scheduled"
+      appointmentSnapshot.doctorId !== doctor.doctorId ||
+      appointmentSnapshot.status !== "scheduled"
     ) {
       return {
         success: false as const,
@@ -437,7 +444,7 @@ export async function setDoctorAppointmentOutcome(
       };
     }
 
-    const scheduledAt = new Date(String(appointment.schedule)).getTime();
+    const scheduledAt = new Date(String(appointmentSnapshot.schedule)).getTime();
 
     if (!Number.isFinite(scheduledAt) || scheduledAt > Date.now()) {
       return {
@@ -446,16 +453,28 @@ export async function setDoctorAppointmentOutcome(
       };
     }
 
-    const updated = await tablesDB.updateRow({
-      databaseId: DATABASE_ID!,
-      tableId: APPOINTMENT_COLLECTION_ID!,
-      rowId: appointmentId,
-      data: { status: outcome },
-    });
+    const transaction = await tablesDB.createTransaction({ ttl: 30 });
+    transactionId = transaction.$id;
+    transactionOpen = true;
+
+    const updated = await updateRowIfSnapshotCurrentInTransaction(
+      tablesDB,
+      {
+        databaseId: DATABASE_ID!,
+        tableId: APPOINTMENT_COLLECTION_ID!,
+        rowId: appointmentId,
+        expectedUpdatedAt: String(appointmentSnapshot.$updatedAt || ""),
+        data: { status: outcome },
+      },
+      transactionId,
+    );
+
+    await tablesDB.updateTransaction({ transactionId, commit: true });
+    transactionOpen = false;
 
     const sideEffects = await Promise.allSettled([
       createCarePulseNotification({
-        recipientUserId: String(appointment.userId),
+        recipientUserId: String(appointmentSnapshot.userId),
         recipientRole: "patient",
         type: outcome === "completed"
           ? "appointment_completed"
@@ -478,7 +497,7 @@ export async function setDoctorAppointmentOutcome(
         resourceType: "appointment",
         resourceId: String(updated.$id),
         patientId: getPatientRowIdFromAppointment(
-          appointment as Record<string, unknown>
+          appointmentSnapshot as Record<string, unknown>
         ),
         summary: outcome === "completed"
           ? "Doctor marked appointment completed."
@@ -496,7 +515,7 @@ export async function setDoctorAppointmentOutcome(
     revalidatePath("/doctor");
     revalidatePath("/admin");
     revalidatePath(
-      "/patients/" + String(appointment.userId) + "/dashboard"
+      "/patients/" + String(appointmentSnapshot.userId) + "/dashboard"
     );
 
     return {
@@ -508,6 +527,16 @@ export async function setDoctorAppointmentOutcome(
     };
   } catch (error: unknown) {
     const code = getErrorCode(error);
+
+    if (
+      code === 409 ||
+      (error instanceof Error && error.message === ROW_SNAPSHOT_CONFLICT)
+    ) {
+      return {
+        success: false as const,
+        error: "This appointment changed while you were updating it. Refresh and try again.",
+      };
+    }
 
     if (code === 400) {
       return {
@@ -541,9 +570,16 @@ export async function setDoctorAppointmentOutcome(
       success: false as const,
       error: "The appointment outcome could not be saved.",
     };
+  } finally {
+    if (transactionOpen && transactionId) {
+      try {
+        await tablesDB.updateTransaction({ transactionId, rollback: true });
+      } catch {
+        // The transaction may have expired or already been finalized.
+      }
+    }
   }
 }
-
 export async function getAssignedPatientClinicalContext(appointmentId: string) {
   try {
     if (

@@ -1000,6 +1000,7 @@ const appointmentMutationSources = await Promise.all([
   readFile(new URL("../lib/actions/doctor-appointment.actions.ts", import.meta.url), "utf8"),
   readFile(new URL("../lib/actions/appointment.actions.ts", import.meta.url), "utf8"),
   readFile(new URL("../lib/actions/waitlist.actions.ts", import.meta.url), "utf8"),
+  readFile(new URL("../lib/actions/clinical.actions.ts", import.meta.url), "utf8"),
 ]);
 const scheduleLockSources = await Promise.all([
   readFile(new URL("../lib/server/appointment-schedule-locks.ts", import.meta.url), "utf8"),
@@ -1107,6 +1108,11 @@ assert.ok(
 assert.ok(
   appointmentMutationSources[2].includes('expectedUpdatedAt: String(existing.$updatedAt || "")'),
   "administrator appointment transitions compare the original appointment version",
+);
+assert.ok(
+  appointmentMutationSources[4].includes("updateRowIfSnapshotCurrentInTransaction") &&
+    appointmentMutationSources[4].includes('expectedUpdatedAt: String(appointmentSnapshot.$updatedAt || "")'),
+  "doctor appointment outcomes compare the original appointment version inside their transaction",
 );
 
 const operationsMigration = await readFile(
@@ -2053,3 +2059,13 @@ assert.ok(nextOfferFailureLog, "waitlist follow-up failure must retain a structu
 assert.doesNotMatch(nextOfferFailureLog[0], /error\.message|message:/, "waitlist follow-up logs must not include raw exception text");
 assert.match(nextOfferFailureLog[0], /code: appwriteError\?\.code/);
 assert.match(nextOfferFailureLog[0], /type: appwriteError\?\.type/);
+
+const doctorOutcomeSource = await readFile(new URL("../lib/actions/clinical.actions.ts", import.meta.url), "utf8");
+const doctorOutcomeStart = doctorOutcomeSource.indexOf("export async function setDoctorAppointmentOutcome(");
+const doctorOutcomeEnd = doctorOutcomeSource.indexOf("\nexport async function ", doctorOutcomeStart + 1);
+const doctorOutcome = doctorOutcomeSource.slice(doctorOutcomeStart, doctorOutcomeEnd);
+assert.ok(doctorOutcome.includes("tablesDB.createTransaction({ ttl: 30 })"), "doctor appointment outcomes must start a short Appwrite transaction");
+assert.ok(doctorOutcome.includes("updateRowIfSnapshotCurrentInTransaction("), "doctor outcome updates must use the shared snapshot-checked transaction helper");
+assert.ok(doctorOutcome.includes('expectedUpdatedAt: String(appointmentSnapshot.$updatedAt || "")'), "doctor outcome updates must compare the original appointment version");
+assert.ok(doctorOutcome.indexOf("transactionId, commit: true") < doctorOutcome.indexOf("const sideEffects"), "appointment outcome transaction must commit before notification and audit side effects");
+assert.ok(doctorOutcome.includes("transactionId, rollback: true"), "failed doctor outcome requests must roll back an open transaction");
