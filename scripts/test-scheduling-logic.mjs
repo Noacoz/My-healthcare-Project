@@ -60,7 +60,7 @@ assert.ok(
 );
 
 const { reserveAppointmentScheduleLocks } = await loadTypeScriptModule("lib/appointment-schedule-lock-transaction.ts");
-const { updateRowIfSnapshotCurrent } = await loadTypeScriptModule("lib/transactional-row.ts");
+const { updateRowIfSnapshotCurrent, updateRowIfSnapshotCurrentInTransaction } = await loadTypeScriptModule("lib/transactional-row.ts");
 
 assert.equal(
   matchesAppwriteColumnType({ type: "string", format: "enum" }, "enum"),
@@ -1000,6 +1000,7 @@ const appointmentMutationSources = await Promise.all([
   readFile(new URL("../lib/actions/doctor-appointment.actions.ts", import.meta.url), "utf8"),
   readFile(new URL("../lib/actions/appointment.actions.ts", import.meta.url), "utf8"),
   readFile(new URL("../lib/actions/waitlist.actions.ts", import.meta.url), "utf8"),
+  readFile(new URL("../lib/actions/clinical.actions.ts", import.meta.url), "utf8"),
 ]);
 const scheduleLockSources = await Promise.all([
   readFile(new URL("../lib/server/appointment-schedule-locks.ts", import.meta.url), "utf8"),
@@ -1107,6 +1108,11 @@ assert.ok(
 assert.ok(
   appointmentMutationSources[2].includes('expectedUpdatedAt: String(existing.$updatedAt || "")'),
   "administrator appointment transitions compare the original appointment version",
+);
+assert.ok(
+  appointmentMutationSources[4].includes("updateRowIfSnapshotCurrentInTransaction") &&
+    appointmentMutationSources[4].includes('expectedUpdatedAt: String(appointmentSnapshot.$updatedAt || "")'),
+  "doctor appointment outcomes compare the original appointment version inside their transaction",
 );
 
 const operationsMigration = await readFile(
