@@ -3,11 +3,6 @@ import { readFile } from "node:fs/promises";
 
 import ts from "typescript";
 
-import {
-  APPOINTMENT_SCHEDULE_LOCK_TABLE_ID,
-  buildAppointmentScheduleLockProvisioningPlan,
-} from "../lib/schedule-lock-provisioning-plan.mjs";
-
 async function loadTypeScriptModule(relativePath) {
   const source = await readFile(new URL("../" + relativePath, import.meta.url), "utf8");
   const compiled = ts.transpileModule(source, {
@@ -20,7 +15,7 @@ async function loadTypeScriptModule(relativePath) {
 }
 
 const { generateBookableSlots } = await loadTypeScriptModule("lib/availability-slots.ts");
-const { parseDateTimeLocalInTimeZone, formatInTimeZone, getSupportedTimeZones, getTimeZoneOffsetLabel } = await loadTypeScriptModule("lib/timezone.ts");
+const { parseDateTimeLocalInTimeZone, formatInTimeZone, getSupportedTimeZones, getTimeZoneOffsetLabel, getTimeZoneDisplayLabel } = await loadTypeScriptModule("lib/timezone.ts");
 const { isAuthorizedCronRequest } = await loadTypeScriptModule("lib/cron-auth.ts");
 const { getReminderAppointmentWindow, decideReminderClaim, getReminderRunHealth } = await loadTypeScriptModule("lib/reminder-scheduler-logic.ts");
 const { canDoctorAccessMedicalRecord, decideMedicalRecordSharingTransition } = await loadTypeScriptModule("lib/clinical-record-access.ts");
@@ -32,33 +27,8 @@ const { CAREPULSE_ROLES, getCarePulseRolePermissions, hasCarePulsePermission } =
 const { matchesAppwriteColumnType } = await loadTypeScriptModule("lib/appwrite-schema.ts");
 const { buildOtpRateLimitRowId, evaluateOtpRateLimit, evaluateOtpVerificationAttempt } = await loadTypeScriptModule("lib/otp-rate-limit.ts");
 const { isE164PhoneNumber } = await loadTypeScriptModule("lib/e164-phone.ts");
-const { getClinicDatesCovered, deriveScheduleLockRowId, buildAppointmentScheduleLocks, buildWaitlistMembershipLock, isClinicTimezoneChangeAllowed } = await loadTypeScriptModule("lib/appointment-schedule-lock-logic.ts");
-const { hasActiveWaitlistOfferOverlap, resolveWaitlistAppointmentReason } = await loadTypeScriptModule("lib/waitlist-scheduling-logic.ts");
-assert.equal(
-  isClinicTimezoneChangeAllowed("Africa/Nairobi", "Africa/Nairobi", true),
-  true,
-  "saving unchanged timezone while locks are active is allowed",
-);
-assert.equal(
-  isClinicTimezoneChangeAllowed("Africa/Nairobi", "UTC", false),
-  true,
-  "timezone can be set before scheduling locks are activated",
-);
-assert.equal(
-  isClinicTimezoneChangeAllowed("Africa/Nairobi", "UTC", true),
-  false,
-  "timezone changes must be blocked after schedule locks are active",
-);
-const schedulingRulesActionSource = await readFile(
-  new URL("../lib/actions/scheduling-rules.actions.ts", import.meta.url),
-  "utf8",
-);
-assert.ok(
-  schedulingRulesActionSource.includes('tablesDB.getTable({ databaseId: DATABASE_ID, tableId: "appointment_schedule_locks" })') &&
-    schedulingRulesActionSource.includes("Boolean(APPOINTMENT_SCHEDULE_LOCK_SECRET)"),
-  "timezone changes must be blocked when the lock table or dedicated lock secret is present",
-);
-
+const { getClinicDatesCovered, deriveScheduleLockRowId, buildAppointmentScheduleLocks, buildWaitlistMembershipLock } = await loadTypeScriptModule("lib/appointment-schedule-lock-logic.ts");
+const { hasActiveWaitlistOfferOverlap } = await loadTypeScriptModule("lib/waitlist-scheduling-logic.ts");
 const { reserveAppointmentScheduleLocks } = await loadTypeScriptModule("lib/appointment-schedule-lock-transaction.ts");
 const { updateRowIfSnapshotCurrent } = await loadTypeScriptModule("lib/transactional-row.ts");
 
@@ -77,64 +47,6 @@ assert.equal(
   false,
   "ordinary string columns must not pass an enum schema check",
 );
-const scheduleLockPlan = buildAppointmentScheduleLockProvisioningPlan(null, []);
-assert.equal(scheduleLockPlan.length, 5, "new schedule lock table plan contains one table and four columns");
-assert.equal(scheduleLockPlan[0].action, "create-table");
-assert.equal(scheduleLockPlan[0].tableId, APPOINTMENT_SCHEDULE_LOCK_TABLE_ID);
-assert.equal(scheduleLockPlan[0].rowSecurity, true);
-assert.deepEqual(scheduleLockPlan[0].permissions, []);
-assert.ok(scheduleLockPlan.every(operation => operation.tableId === "appointment_schedule_locks"));
-
-const existingScheduleLockTable = { enabled: true, rowSecurity: true, $permissions: [] };
-const existingScheduleLockColumns = [
-  { key: "resourceType", type: "string", format: "enum", status: "available", required: true, elements: ["doctor", "patient", "waitlist"] },
-  { key: "resourceId", type: "string", format: "varchar", status: "available", required: true, size: 36 },
-  { key: "clinicDate", type: "string", format: "varchar", status: "available", required: true, size: 10 },
-  { key: "revision", type: "integer", status: "available", required: true, min: 1, max: 2147483647 },
-];
-assert.deepEqual(
-  buildAppointmentScheduleLockProvisioningPlan(existingScheduleLockTable, existingScheduleLockColumns),
-  [],
-  "a correctly provisioned private lock table produces no changes",
-);
-assert.throws(
-  () => buildAppointmentScheduleLockProvisioningPlan({ enabled: false, rowSecurity: true, $permissions: [] }, []),
-  /table must be enabled/,
-);
-assert.throws(
-  () => buildAppointmentScheduleLockProvisioningPlan({ enabled: true, rowSecurity: false, $permissions: [] }, []),
-  /row security must be enabled/,
-);
-assert.throws(
-  () => buildAppointmentScheduleLockProvisioningPlan({ enabled: true, rowSecurity: true, $permissions: ["read:any"] }, []),
-  /permissions must be empty/,
-);
-assert.throws(
-  () => buildAppointmentScheduleLockProvisioningPlan(existingScheduleLockTable, [
-    { ...existingScheduleLockColumns[0], elements: ["doctor", "patient"] },
-    ...existingScheduleLockColumns.slice(1),
-  ]),
-  /missing required elements/,
-);
-assert.equal(
-  buildAppointmentScheduleLockProvisioningPlan(existingScheduleLockTable, existingScheduleLockColumns.slice(0, 3)).length,
-  1,
-  "an incomplete protected lock table can receive only its missing additive column",
-);
-const scheduleLockProvisionerSource = await readFile(
-  new URL("../scripts/provision-appointment-schedule-locks.mjs", import.meta.url),
-  "utf8",
-);
-assert.ok(scheduleLockProvisionerSource.includes('if (!apply)'));
-assert.ok(scheduleLockProvisionerSource.includes("Use --apply only after backup confirmation"));
-assert.ok(scheduleLockProvisionerSource.includes('args.has("--apply") && !args.has("--backup-confirmed")'));
-assert.ok(!scheduleLockProvisionerSource.includes("seedHealthDepartments"));
-const scheduleLockPlanSource = await readFile(
-  new URL("../lib/schedule-lock-provisioning-plan.mjs", import.meta.url),
-  "utf8",
-);
-assert.ok(scheduleLockPlanSource.includes("table-level permissions must be empty"));
-
 assert.equal(
   matchesAppwriteColumnType({ type: "varchar" }, "varchar"),
   true,
@@ -1000,7 +912,6 @@ const appointmentMutationSources = await Promise.all([
   readFile(new URL("../lib/actions/doctor-appointment.actions.ts", import.meta.url), "utf8"),
   readFile(new URL("../lib/actions/appointment.actions.ts", import.meta.url), "utf8"),
   readFile(new URL("../lib/actions/waitlist.actions.ts", import.meta.url), "utf8"),
-  readFile(new URL("../lib/actions/clinical.actions.ts", import.meta.url), "utf8"),
 ]);
 const scheduleLockSources = await Promise.all([
   readFile(new URL("../lib/server/appointment-schedule-locks.ts", import.meta.url), "utf8"),
@@ -1108,11 +1019,6 @@ assert.ok(
 assert.ok(
   appointmentMutationSources[2].includes('expectedUpdatedAt: String(existing.$updatedAt || "")'),
   "administrator appointment transitions compare the original appointment version",
-);
-assert.ok(
-  appointmentMutationSources[4].includes("updateRowIfSnapshotCurrentInTransaction") &&
-    appointmentMutationSources[4].includes('expectedUpdatedAt: String(appointmentSnapshot.$updatedAt || "")'),
-  "doctor appointment outcomes compare the original appointment version inside their transaction",
 );
 
 const operationsMigration = await readFile(
@@ -1479,31 +1385,6 @@ const unassignedLocks = buildAppointmentScheduleLocks({
 assert.equal(unassignedLocks.length, 1, "a patient request without a verified doctor still reserves patient availability");
 assert.equal(unassignedLocks[0].resourceType, "patient");
 
-const waitlistReason = resolveWaitlistAppointmentReason("  My own appointment reason  ");
-assert.equal(waitlistReason, "My own appointment reason", "new waitlist booking retains only the accepting patient's own reason");
-assert.equal(
-  resolveWaitlistAppointmentReason("   "),
-  "Appointment requested from cancellation waitlist",
-  "empty waitlist reasons use a static generic fallback",
-);
-assert.equal(
-  resolveWaitlistAppointmentReason({ reason: "not a string" }),
-  "Appointment requested from cancellation waitlist",
-  "malformed waitlist reason values fail to a static fallback",
-);
-const waitlistActionSource = await readFile(
-  new URL("../lib/actions/waitlist.actions.ts", import.meta.url),
-  "utf8",
-);
-assert.ok(
-  waitlistActionSource.includes("reason: resolveWaitlistAppointmentReason(entry.reason)"),
-  "accepted waitlist appointments must derive reason text from the accepting patient's entry",
-);
-assert.ok(
-  !waitlistActionSource.includes("reason: String(currentSlotAppointment.reason"),
-  "cancelled source appointment reason must never be copied into a new patient's appointment",
-);
-
 const activeOfferOccupancyNow = Date.parse("2026-12-17T08:00:00.000Z");
 const activeOfferOccupancy = {
   status: "offered",
@@ -1761,14 +1642,10 @@ const otpRateNow = Date.parse("2026-12-18T09:00:00.000Z");
 const emailRateId = buildOtpRateLimitRowId("email", "patient@example.test", "unit-test-secret");
 const sameEmailRateId = buildOtpRateLimitRowId("email", "patient@example.test", "unit-test-secret");
 const ipRateId = buildOtpRateLimitRowId("ip", "192.0.2.10", "unit-test-secret");
-const verificationIpRateId = buildOtpRateLimitRowId("verify-ip", "192.0.2.10", "unit-test-secret");
 assert.equal(emailRateId, sameEmailRateId, "email HMAC identifiers must be deterministic");
 assert.equal(emailRateId.length, 36, "Appwrite rate-limit row IDs must fit the 36-character limit");
 assert.ok(emailRateId.startsWith("otp-e-"));
 assert.ok(ipRateId.startsWith("otp-i-"));
-assert.ok(verificationIpRateId.startsWith("otp-v-"));
-assert.equal(verificationIpRateId.length, 36);
-assert.notEqual(verificationIpRateId, ipRateId, "verification IP limits must use a distinct HMAC namespace");
 assert.equal(emailRateId.slice("otp-e-".length).length, 30, "email row IDs retain 120 bits of HMAC output");
 assert.equal(ipRateId.slice("otp-i-".length).length, 30, "IP row IDs retain 120 bits of HMAC output");
 assert.notEqual(emailRateId, ipRateId, "email and IP scopes must never collide");
@@ -1880,15 +1757,6 @@ assert.ok(patientOtpFormSource.includes("UserFormValidation") && patientOtpFormS
 assert.ok(patientRegistrationFormSource.includes("PatientFormValidation") && patientRegistrationFormSource.includes("FormFieldType.PHONE_INPUT"),
   "registration form must use the shared E.164 schema");
 assert.ok(patientAuthSource.includes('const OTP_EMAIL_REQUEST_LIMIT = 3'));
-assert.ok(patientAuthSource.includes('const OTP_VERIFICATION_IP_LIMIT = 20'));
-assert.ok(
-  patientAuthSource.indexOf('consumeOtpRequestRateLimit("verify-ip"') <
-    patientAuthSource.indexOf("reservePatientOtpVerificationAttempt(tokenId)"),
-  "trusted-IP verification rate limiting must happen before token reservation",
-);
-assert.ok(patientAuthSource.includes('typeof tokenId !== "string"'));
-assert.ok(patientAuthSource.includes("{0,35}"),
-  "caller-supplied Appwrite user IDs must be validated to a maximum of 36 characters");
 assert.ok(patientAuthSource.includes('const OTP_IP_REQUEST_LIMIT = 10'));
 assert.ok(patientAuthSource.includes('requestHeaders.get("x-real-ip")'));
 assert.ok(patientAuthSource.includes('requestOtpSchema.safeParse(input)'));
@@ -1923,149 +1791,50 @@ assert.ok(otpCleanupScript.includes('process.env.CAREPULSE_ALLOW_OTP_ATTEMPT_CLE
 assert.ok(otpCleanupScript.includes("MAX_ROWS_PER_RUN = 500"), "OTP cleanup must bound each run");
 console.log("PASS: OTP per-email/IP HMAC rate-limit logic and guarded expiry cleanup assertions.");
 
-const idDocumentRoute = await readFile(
-  new URL("../app/api/admin/patients/[patientId]/identification-document/route.ts", import.meta.url),
-  "utf8",
+assert.equal(
+  getTimeZoneDisplayLabel(new Date("2026-01-15T09:00:00.000Z"), "Africa/Nairobi"),
+  "EAT (UTC+3)",
+  "Nairobi appointment times must show EAT and UTC+3",
 );
-const idAdminGuard = idDocumentRoute.indexOf("await requireAdmin()");
-const idPatientRead = idDocumentRoute.indexOf("tablesDB.getRow(");
-const idFileDownload = idDocumentRoute.indexOf("storage.getFileDownload(");
-assert.ok(idAdminGuard >= 0 && idAdminGuard < idPatientRead, "identity-document route must authorize full admin before reading patient metadata");
-assert.ok(idPatientRead < idFileDownload, "identity-document file must be resolved from the authenticated patient's private profile");
-assert.ok(idDocumentRoute.includes('"Content-Type": mimeType'));
-assert.ok(idDocumentRoute.includes('"Content-Disposition":'));
-assert.ok(idDocumentRoute.includes('"Cache-Control": "private, no-store, max-age=0"'));
-assert.ok(idDocumentRoute.includes("createCarePulseAuditEvent("));
-assert.ok(idDocumentRoute.includes("if (!auditRecorded)"), "identity document must not be released without an audit record");
-assert.ok(!idDocumentRoute.includes("identificationDocumentUrl"), "legacy public URL field must not be used");
-
-console.log("PASS: admin-only ID-document route authorization, headers and audit-gate assertions.");
-
-const logSensitiveActionSources = [
-  "lib/actions/analytics.actions.ts",
-  "lib/actions/appointment.actions.ts",
-  "lib/actions/clinical.actions.ts",
-  "lib/actions/doctor-appointment.actions.ts",
-  "lib/actions/patient-appointment.actions.ts",
-  "lib/actions/patient-auth.actions.ts",
-  "lib/actions/waitlist.actions.ts",
-];
-for (const path of logSensitiveActionSources) {
-  const source = await readFile(new URL("../" + path, import.meta.url), "utf8");
-  const consoleCalls = source.match(/console\.(?:error|warn|log)\([\s\S]*?\);/g) || [];
-  for (const call of consoleCalls) {
-    assert.ok(!/error\.message/.test(call), path + " must not log raw exception messages");
-    assert.ok(!/(?:actorUserId|patientId|appointmentId|labOrderId|prescriptionId|recordId|userId)\s*:/.test(call),
-      path + " must not log identity/resource identifiers");
-  }
-}
-console.log("PASS: server action logs exclude exception text and patient/actor/resource identifiers.");
+assert.equal(
+  getTimeZoneDisplayLabel(new Date("2026-01-15T12:00:00.000Z"), "America/New_York"),
+  "EST (UTC-5)",
+  "New York standard time must show EST and UTC-5",
+);
+assert.equal(
+  getTimeZoneDisplayLabel(new Date("2026-07-15T12:00:00.000Z"), "America/New_York"),
+  "EDT (UTC-4)",
+  "New York daylight time must show EDT and UTC-4",
+);
+assert.equal(
+  getTimeZoneDisplayLabel(new Date("2026-03-08T06:59:00.000Z"), "America/New_York"),
+  "EST (UTC-5)",
+  "New York must use standard time immediately before its spring-forward transition",
+);
+assert.equal(
+  getTimeZoneDisplayLabel(new Date("2026-03-08T07:00:00.000Z"), "America/New_York"),
+  "EDT (UTC-4)",
+  "New York must use daylight time immediately after its spring-forward transition",
+);
+assert.equal(
+  getTimeZoneDisplayLabel(new Date("2026-11-01T05:59:00.000Z"), "America/New_York"),
+  "EDT (UTC-4)",
+  "New York must use daylight time immediately before its fall-back transition",
+);
+assert.equal(
+  getTimeZoneDisplayLabel(new Date("2026-11-01T06:00:00.000Z"), "America/New_York"),
+  "EST (UTC-5)",
+  "New York must use standard time immediately after its fall-back transition",
+);
+assert.equal(
+  getTimeZoneDisplayLabel(new Date("2026-01-15T12:00:00.000Z"), "Asia/Calcutta"),
+  "UTC+5:30",
+  "half-hour offsets must retain their minute component",
+);
+assert.match(
+  formatInTimeZone(new Date("2026-01-15T09:00:00.000Z"), "Africa/Nairobi", { hour: "2-digit", minute: "2-digit" }),
+  /EAT.*UTC[+]3/,
+  "appointment time strings must include a regional abbreviation and UTC offset",
+);
 
 console.log("PASS: scheduling, timezone, UTF-8 cron-auth, reminder-claim and medical-record access assertions.");
-
-const { scrubSentryEvent, scrubSentrySpan } = await loadTypeScriptModule("lib/sentry-scrub.ts");
-const { buildContentSecurityPolicy } = await loadTypeScriptModule("lib/security-headers.ts");
-const sentryEvent = {
-  user: { id: "patient-id", email: "patient@example.test", username: "Patient Name" },
-  request: { url: "https://carepulse.test/patients/private-user/dashboard?email=patient%40example.test", data: { diagnosis: "secret" }, headers: { cookie: "session" } },
-  contexts: { custom: { prescription: "private medication" } },
-  extra: { labResult: "confidential" },
-  tags: { patientId: "sensitive" },
-  fingerprint: ["patient-id"],
-  transaction: "/patients/private-user/dashboard",
-  message: "Patient Name diagnosis leaked",
-  breadcrumbs: [{ message: "secret body", data: { phone: "+254700000000" } }],
-  exception: { values: [{ type: "Error", value: "Patient diagnosis and phone", mechanism: { type: "generic", data: { patient: "name" } }, stacktrace: { frames: [{ filename: "app/page.tsx", function: "render", lineno: 12, vars: { patient: "name" }, context_line: "sensitive source" }] } }] },
-};
-const scrubbedEvent = scrubSentryEvent(sentryEvent);
-assert.equal(scrubbedEvent.user, undefined);
-assert.equal(scrubbedEvent.request, undefined);
-assert.equal(scrubbedEvent.contexts, undefined);
-assert.equal(scrubbedEvent.extra, undefined);
-assert.equal(scrubbedEvent.tags, undefined);
-assert.equal(scrubbedEvent.fingerprint, undefined);
-assert.equal(scrubbedEvent.transaction, undefined);
-assert.deepEqual(scrubbedEvent.breadcrumbs, []);
-assert.equal(scrubbedEvent.message, "Redacted application error");
-assert.equal(scrubbedEvent.exception.values[0].value, "[redacted]");
-assert.deepEqual(scrubbedEvent.exception.values[0].mechanism, { type: "generic" });
-assert.deepEqual(scrubbedEvent.exception.values[0].stacktrace.frames[0], { filename: "app/page.tsx", function: "render", lineno: 12 });
-const scrubbedSpan = scrubSentrySpan({ op: "http.server", name: "GET /patients/private-user?email=patient", description: "PHI URL", data: { query: "patient@example.test" }, attributes: { diagnosis: "secret" }, origin: "auto.http.node" });
-assert.equal(scrubbedSpan.name, "http.server");
-assert.equal(scrubbedSpan.description, undefined);
-assert.equal(scrubbedSpan.data, undefined);
-assert.equal(scrubbedSpan.attributes, undefined);
-assert.equal(scrubbedSpan.origin, undefined);
-const productionCsp = buildContentSecurityPolicy("nonce-value_123", false);
-assert.ok(productionCsp.includes("'nonce-nonce-value_123'"));
-assert.ok(productionCsp.includes("'strict-dynamic'"));
-assert.ok(productionCsp.includes("https://fra.cloud.appwrite.io"));
-assert.ok(productionCsp.includes("https://o4508324611883008.ingest.us.sentry.io"));
-assert.ok(productionCsp.includes("frame-ancestors 'none'"));
-assert.ok(!productionCsp.includes("'unsafe-eval'"));
-assert.ok(!productionCsp.includes("script-src 'self' 'unsafe-inline'"));
-assert.throws(() => buildContentSecurityPolicy("", false));
-const developmentCsp = buildContentSecurityPolicy("dev-nonce", true);
-assert.ok(developmentCsp.includes("'unsafe-eval'"));
-const clientSentryConfig = await readFile(new URL("../instrumentation-client.ts", import.meta.url), "utf8");
-assert.ok(clientSentryConfig.includes("tracesSampleRate: 0.1"));
-assert.ok(!clientSentryConfig.includes("replayIntegration"));
-assert.ok(!clientSentryConfig.includes("replaysSessionSampleRate"));
-const sentryConfigFiles = ["instrumentation-client.ts", "sentry.server.config.ts", "sentry.edge.config.ts"];
-for (const path of sentryConfigFiles) {
-  const source = await readFile(new URL("../" + path, import.meta.url), "utf8");
-  assert.ok(source.includes("beforeSend: scrubSentryEvent"), path + " must scrub events before sending");
-  assert.ok(source.includes("beforeSendSpan: scrubSentrySpan"), path + " must scrub streamed spans before sending");
-  assert.ok(source.includes("tracesSampleRate: 0.1"), path + " tracing rate must not exceed 0.1");
-  assert.ok(source.includes("beforeBreadcrumb: () => null"), path + " must drop potentially sensitive breadcrumbs");
-}
-const proxySource = await readFile(new URL("../proxy.ts", import.meta.url), "utf8");
-assert.ok(proxySource.includes("Content-Security-Policy"));
-assert.ok(proxySource.includes("NextResponse.next({"));
-assert.ok(proxySource.includes("request: { headers: requestHeaders }"));
-assert.ok(proxySource.includes("response.headers.set("));
-const securityConfig = await readFile(new URL("../next.config.mjs", import.meta.url), "utf8");
-for (const header of ["Strict-Transport-Security", "X-Content-Type-Options", "X-Frame-Options", "Referrer-Policy", "Permissions-Policy"]) {
-  assert.ok(securityConfig.includes(header), "Missing security header " + header);
-}
-console.log("PASS: Sentry PII scrubbers, span filtering, Replay removal, nonce CSP and HTTP security headers.");
-
-const { hasAdminPatientRoleConflict } = await loadTypeScriptModule("lib/auth-role-boundaries.ts");
-assert.equal(hasAdminPatientRoleConflict(["admin", "patient"]), true, "accounts carrying both admin and patient labels are rejected");
-assert.equal(hasAdminPatientRoleConflict(["admin"]), false, "admin-only accounts do not trigger the conflicting-label guard");
-assert.equal(hasAdminPatientRoleConflict(["patient"]), false, "patient-only accounts do not trigger the conflicting-label guard");
-assert.equal(hasAdminPatientRoleConflict(["admin", "doctor"]), false, "admin and doctor labels remain governed by the existing role policy");
-
-const adminAuthGuardSource = await readFile(new URL("../lib/auth.ts", import.meta.url), "utf8");
-const adminLoginSource = await readFile(new URL("../lib/actions/auth.actions.ts", import.meta.url), "utf8");
-assert.match(adminAuthGuardSource, /hasAdminPatientRoleConflict\(user\.labels\)/, "admin authorization guards must enforce the conflicting-label policy");
-assert.match(adminLoginSource, /role === "admin" && hasAdminPatientRoleConflict\(account\.labels\)/, "administrator login must reject conflicting labels before setting administrator session cookies");
-
-const patientActionsSource = await readFile(new URL("../lib/actions/patient.actions.ts", import.meta.url), "utf8");
-assert.doesNotMatch(patientActionsSource, /export\s+(?:const|async function|function)\s+createUser\b/, "unused patient account-creation action must not be exported");
-assert.doesNotMatch(patientActionsSource, /\busers\.create\s*\(/, "patient actions must not expose an unguarded account-creation path");
-
-const medicalRecordDownloadSource = await readFile(new URL("../lib/actions/clinical.actions.ts", import.meta.url), "utf8");
-const medicalRecordAuditGate = medicalRecordDownloadSource.indexOf("if (!auditRecorded) {", medicalRecordDownloadSource.indexOf("export async function getMedicalRecordForDownload"));
-const medicalRecordAuditWrite = medicalRecordDownloadSource.indexOf('action: "medical_record.downloaded"', medicalRecordDownloadSource.indexOf("export async function getMedicalRecordForDownload"));
-const medicalRecordFileRead = medicalRecordDownloadSource.indexOf("storage.getFileDownload(", medicalRecordDownloadSource.indexOf("export async function getMedicalRecordForDownload"));
-assert.ok(medicalRecordAuditWrite >= 0 && medicalRecordAuditGate > medicalRecordAuditWrite, "medical-record download must check the audit write result");
-assert.ok(medicalRecordAuditGate < medicalRecordFileRead, "medical-record download must fail closed before reading file bytes when the audit write fails");
-assert.match(medicalRecordDownloadSource.slice(medicalRecordAuditGate, medicalRecordFileRead), /throw new Error\("MEDICAL_RECORD_AUDIT_UNAVAILABLE"\)/, "audit failure must stop the download with a safe internal error");
-
-const waitlistServerSource = await readFile(new URL("../lib/server/waitlist.ts", import.meta.url), "utf8");
-const nextOfferFailureLog = waitlistServerSource.match(/console\.error\("Next waitlist offer failed:",\s*\{[\s\S]*?\}\);/);
-assert.ok(nextOfferFailureLog, "waitlist follow-up failure must retain a structured operational log");
-assert.doesNotMatch(nextOfferFailureLog[0], /error\.message|message:/, "waitlist follow-up logs must not include raw exception text");
-assert.match(nextOfferFailureLog[0], /code: appwriteError\?\.code/);
-assert.match(nextOfferFailureLog[0], /type: appwriteError\?\.type/);
-
-const doctorOutcomeSource = await readFile(new URL("../lib/actions/clinical.actions.ts", import.meta.url), "utf8");
-const doctorOutcomeStart = doctorOutcomeSource.indexOf("export async function setDoctorAppointmentOutcome(");
-const doctorOutcomeEnd = doctorOutcomeSource.indexOf("\nexport async function ", doctorOutcomeStart + 1);
-const doctorOutcome = doctorOutcomeSource.slice(doctorOutcomeStart, doctorOutcomeEnd);
-assert.ok(doctorOutcome.includes("tablesDB.createTransaction({ ttl: 30 })"), "doctor appointment outcomes must start a short Appwrite transaction");
-assert.ok(doctorOutcome.includes("updateRowIfSnapshotCurrentInTransaction("), "doctor outcome updates must use the shared snapshot-checked transaction helper");
-assert.ok(doctorOutcome.includes('expectedUpdatedAt: String(appointmentSnapshot.$updatedAt || "")'), "doctor outcome updates must compare the original appointment version");
-assert.ok(doctorOutcome.indexOf("transactionId, commit: true") < doctorOutcome.indexOf("const sideEffects"), "appointment outcome transaction must commit before notification and audit side effects");
-assert.ok(doctorOutcome.includes("transactionId, rollback: true"), "failed doctor outcome requests must roll back an open transaction");

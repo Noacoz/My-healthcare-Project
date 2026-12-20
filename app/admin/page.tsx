@@ -1,7 +1,6 @@
 
 import { AdminAppointmentsTable } from "@/components/admin/AdminAppointmentsTable";
 import { DashboardAnalytics } from "@/components/dashboard/DashboardAnalytics";
-import { WorldTimeZonePanel } from "@/components/dashboard/WorldTimeZonePanel";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 import { PasskeyModal } from "@/components/PasskeyModal";
 import { StatCard } from "@/components/StatCard";
@@ -14,6 +13,7 @@ import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import { appointmentStatusDataByRange, departmentServiceChartData, monthlyRecordChartData } from "@/lib/dashboard-analytics";
 import { getActiveDoctorDirectory } from "@/lib/doctor-directory";
 import { getCarePulseRolePermissions } from "@/lib/iam";
+import { formatInTimeZone } from "@/lib/timezone";
 import type { Appointment } from "@/types/appwrite.types";
 
 const AdminPage = async () => {
@@ -63,8 +63,6 @@ const AdminPage = async () => {
             </p>
           </section>
         )}
-
-        <WorldTimeZonePanel clinicTimeZone={schedulingRules.timezone} />
 
         <NotificationCenter
           ready={notifications.ready}
@@ -168,7 +166,7 @@ const AdminPage = async () => {
         /> : permissions.has("appointments:read") ? (
           <section className="overflow-hidden rounded-2xl border border-dark-400 bg-dark-200">
             <div className="border-b border-dark-400 p-5"><h2 className="font-semibold">Recent appointments</h2><p className="mt-1 text-xs text-dark-600">Read-only view for your assigned role.</p></div>
-            {appointments.documents.length === 0 ? <p className="p-5 text-sm text-dark-700">No recent appointments are available.</p> : <div className="divide-y divide-dark-400">{recentAppointmentRows.map((item) => <article key={item.$id} className="flex flex-wrap justify-between gap-2 p-4 text-sm"><div><p className="font-semibold">{item.primaryPhysician || "Doctor unassigned"}</p><p className="mt-1 text-xs text-dark-600">{new Date(String(item.schedule)).toLocaleString()} · {String(item.status).replaceAll("_", " ")}</p></div><p className="text-xs text-dark-700">{item.reason}</p></article>)}</div>}
+            {appointments.documents.length === 0 ? <p className="p-5 text-sm text-dark-700">No recent appointments are available.</p> : <div className="divide-y divide-dark-400">{recentAppointmentRows.map((item) => <article key={item.$id} className="flex flex-wrap justify-between gap-2 p-4 text-sm"><div><p className="font-semibold">{item.primaryPhysician || "Doctor unassigned"}</p><p className="mt-1 text-xs text-dark-600">{formatInTimeZone(String(item.schedule), schedulingRules.timezone)} · {String(item.status).replaceAll("_", " ")}</p></div><p className="text-xs text-dark-700">{item.reason}</p></article>)}</div>}
           </section>
         ) : null}
       </main>
