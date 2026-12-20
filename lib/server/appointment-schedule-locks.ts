@@ -3,12 +3,12 @@ import "server-only";
 import {
   buildAppointmentScheduleLocks,
   type ScheduleLockDescriptor,
+  APPOINTMENT_SCHEDULE_TRANSACTION_TTL_SECONDS,
 } from "@/lib/appointment-schedule-lock-logic";
 import { reserveAppointmentScheduleLocks } from "@/lib/appointment-schedule-lock-transaction";
 import { APPOINTMENT_SCHEDULE_LOCK_SECRET, DATABASE_ID, tablesDB } from "@/lib/appwrite.config";
 
 const SCHEDULE_LOCK_TABLE = "appointment_schedule_locks";
-const TRANSACTION_TTL_SECONDS = 30;
 
 type ScheduleLockInput = {
   doctorId?: string | null;
@@ -40,7 +40,7 @@ export async function withAppointmentScheduleLocks<T>(
     combinedLocks.set(lock.rowId, lock);
   }
   const locks = Array.from(combinedLocks.values()).sort((left, right) => left.rowId.localeCompare(right.rowId));
-  const transaction = await tablesDB.createTransaction({ ttl: TRANSACTION_TTL_SECONDS });
+  const transaction = await tablesDB.createTransaction({ ttl: APPOINTMENT_SCHEDULE_TRANSACTION_TTL_SECONDS });
   let transactionOpen = true;
 
   try {
