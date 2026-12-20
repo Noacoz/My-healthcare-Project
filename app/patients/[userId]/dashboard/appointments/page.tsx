@@ -42,7 +42,7 @@ export default async function PatientAppointmentsPage({ params }: SearchParamPro
           rows.map(row => {
             const editable = ["pending", "scheduled"].includes(row.status);
             return <article key={row.$id} className="space-y-3 rounded-2xl border border-dark-400 bg-dark-200 p-5">
-              <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start"><div><h2 className="font-semibold">Dr. {row.primaryPhysician}</h2><p className="mt-1 text-sm text-dark-700">{formatDateTime(row.schedule, rules.timezone).dateTime}</p><p className="mt-2 text-sm">{row.reason}</p>{row.cancellationReason && <p className="mt-2 text-sm text-red-300">Cancellation reason: {row.cancellationReason}</p>}</div><StatusBadge status={row.status} /></div>
+              <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start"><div><h2 className="font-semibold">Dr. {row.primaryPhysician}</h2><p className="mt-1 text-sm text-dark-700">{formatDateTime(row.schedule).dateTime}</p><p className="mt-2 text-sm">{row.reason}</p>{row.cancellationReason && <p className="mt-2 text-sm text-red-300">Cancellation reason: {row.cancellationReason}</p>}</div><StatusBadge status={row.status} /></div>
               {editable && !["doctor_proposed", "patient_requested"].includes(String(row.rescheduleStatus || "")) && <PatientAppointmentControls appointmentId={row.$id} timezone={rules.timezone} />}
               <PatientAppointmentNegotiation appointmentId={row.$id} proposedSchedule={row.proposedSchedule} rescheduleStatus={row.rescheduleStatus} rescheduleReason={row.rescheduleReason} editable={editable} timezone={rules.timezone} />
             </article>;

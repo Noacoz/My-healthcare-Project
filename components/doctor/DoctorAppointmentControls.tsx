@@ -9,7 +9,7 @@ import {
   declinePatientTimeRequest,
   proposeDoctorAppointmentTime,
 } from "@/lib/actions/doctor-appointment.actions";
-import { getTimeZoneDisplayLabel, parseDateTimeLocalInTimeZone } from "@/lib/timezone";
+import { parseDateTimeLocalInTimeZone } from "@/lib/timezone";
 
 function explainActionError(error: unknown) {
   const code = error instanceof Error ? error.message : "";
@@ -122,14 +122,9 @@ export function DoctorAppointmentControls({
         </summary>
         <form onSubmit={propose} className="mt-3 grid gap-3">
           <label className="grid gap-1 text-xs text-dark-700">
-            Alternative date and time ({timezone})
+            Alternative date and time
             <input required type="datetime-local" value={dateTime} onChange={event => setDateTime(event.target.value)}
               className="shad-input rounded-lg border p-3 text-sm" />
-            <span className="text-[11px] text-dark-600">
-              {dateTime && parseDateTimeLocalInTimeZone(dateTime, timezone)
-                ? "Selected time zone: " + getTimeZoneDisplayLabel(parseDateTimeLocalInTimeZone(dateTime, timezone)!, timezone)
-                : "Enter a time in the clinic's configured time zone."}
-            </span>
           </label>
           <label className="grid gap-1 text-xs text-dark-700">
             Reason for the change

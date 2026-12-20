@@ -5,7 +5,6 @@ import { redirect } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Doctors } from "@/constants";
 import { getAppointment } from "@/lib/actions/appointment.actions";
-import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import { formatDateTime } from "@/lib/utils";
 
 const RequestSuccess = async ({
@@ -30,7 +29,6 @@ const RequestSuccess = async ({
     redirect("/");
   }
 
-  const schedulingRules = await getClinicSchedulingRules();
   const doctor = Doctors.find(
     (item) => item.name === appointment.primaryPhysician
   );
@@ -85,7 +83,7 @@ const RequestSuccess = async ({
               width={24}
               alt="Calendar"
             />
-            <p>{formatDateTime(appointment.schedule, schedulingRules.timezone).dateTime}</p>
+            <p>{formatDateTime(appointment.schedule).dateTime}</p>
           </div>
         </section>
 

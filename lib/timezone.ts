@@ -40,12 +40,9 @@ export function formatInTimeZone(value: string | Date, timeZone: string, options
   const date = new Date(value);
   if (!Number.isFinite(date.getTime())) return "Time unavailable";
   try {
-    const formatted = date.toLocaleString([], { timeZone, ...options });
-    const includesTime = options === undefined ||
-      ["hour", "minute", "second", "timeStyle"].some((key) => key in options);
-    return includesTime ? formatted + " " + getTimeZoneDisplayLabel(date, timeZone) : formatted;
+    return date.toLocaleString([], { timeZone, ...options });
   } catch {
-    return "Time unavailable";
+    return date.toLocaleString();
   }
 }
 
@@ -481,37 +478,8 @@ export function getTimeZoneOffsetLabel(date: Date, timeZone: string): string {
       timeZone,
       timeZoneName: "shortOffset",
     }).formatToParts(date);
-    const value = parts.find((part) => part.type === "timeZoneName")?.value;
-    if (!value) return "UTC offset unavailable";
-    return value.replace(/^GMT(?=[+-]|$)/, "UTC").replace(/^UTC[+-]0$/, "UTC");
+    return parts.find((part) => part.type === "timeZoneName")?.value || "UTC offset unavailable";
   } catch {
     return "UTC offset unavailable";
-  }
-}
-
-export function getTimeZoneDisplayLabel(value: string | Date, timeZone: string): string {
-  const date = new Date(value);
-  if (!Number.isFinite(date.getTime())) return "Time zone unavailable";
-  const offset = getTimeZoneOffsetLabel(date, timeZone);
-  if (offset === "UTC offset unavailable") return offset;
-
-  try {
-    let abbreviation = new Intl.DateTimeFormat("en-US", {
-      timeZone,
-      timeZoneName: "short",
-    }).formatToParts(date).find((part) => part.type === "timeZoneName")?.value;
-    if (!abbreviation || /^GMT/.test(abbreviation)) {
-      const regionalName = new Intl.DateTimeFormat("en-KE", {
-        timeZone,
-        timeZoneName: "short",
-      }).formatToParts(date).find((part) => part.type === "timeZoneName")?.value;
-      if (regionalName && !/^GMT/.test(regionalName) && regionalName !== "UTC") {
-        abbreviation = regionalName;
-      }
-    }
-    if (!abbreviation || /^GMT/.test(abbreviation) || abbreviation === "UTC") return offset;
-    return abbreviation + " (" + offset + ")";
-  } catch {
-    return offset;
   }
 }
