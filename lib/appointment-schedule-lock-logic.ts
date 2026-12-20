@@ -2,6 +2,9 @@ import { createHmac } from "node:crypto";
 
 export type ScheduleLockResourceType = "doctor" | "patient" | "waitlist";
 
+/** Appwrite TablesDB accepts transaction TTL values from 60 through 3,600 seconds. */
+export const APPOINTMENT_SCHEDULE_TRANSACTION_TTL_SECONDS = 120;
+
 export type ScheduleLockDescriptor = {
   resourceType: ScheduleLockResourceType;
   resourceId: string;
