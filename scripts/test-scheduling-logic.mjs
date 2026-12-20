@@ -2064,8 +2064,8 @@ const doctorOutcomeSource = await readFile(new URL("../lib/actions/clinical.acti
 const doctorOutcomeStart = doctorOutcomeSource.indexOf("export async function setDoctorAppointmentOutcome(");
 const doctorOutcomeEnd = doctorOutcomeSource.indexOf("\nexport async function ", doctorOutcomeStart + 1);
 const doctorOutcome = doctorOutcomeSource.slice(doctorOutcomeStart, doctorOutcomeEnd);
-assert.match(doctorOutcome, /tablesDB\.createTransaction\(\{\s*ttl:\s*30\s*\}\)/, "doctor appointment outcomes must start a short Appwrite transaction");
-assert.match(doctorOutcome, /tablesDB\.getRow\(\{[\s\S]*?transactionId,[\s\S]*?\}\)/, "doctor appointment snapshot must be read inside the transaction");
-assert.match(doctorOutcome, /tablesDB\.updateRow\(\{[\s\S]*?transactionId,[\s\S]*?data:\s*\{\s*status:\s*outcome\s*\}/, "doctor outcome update must use the same transaction as its snapshot");
+assert.match(doctorOutcome, /tablesDB\\.createTransaction\\(\\{\\s*ttl:\\s*30\\s*\\}\\)/, "doctor appointment outcomes must start a short Appwrite transaction");
+assert.match(doctorOutcome, /updateRowIfSnapshotCurrentInTransaction\\(/, "doctor outcome updates must use the shared snapshot-checked transaction helper");
+assert.match(doctorOutcome, /expectedUpdatedAt:\\s*String\\(appointmentSnapshot\\.\\$updatedAt \\|\\| ""\\)/, "doctor outcome updates must compare the original appointment version");
 assert.ok(doctorOutcome.indexOf("transactionId, commit: true") < doctorOutcome.indexOf("const sideEffects"), "appointment outcome transaction must commit before notification and audit side effects");
 assert.match(doctorOutcome, /transactionId, rollback: true/, "failed doctor outcome requests must roll back an open transaction");
