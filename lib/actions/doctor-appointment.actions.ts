@@ -88,6 +88,50 @@ async function notifyDoctor(doctorUserId: string, appointmentId: string, title: 
   });
 }
 
+function getDoctorProposalFailureMessage(error: unknown): string {
+  const code = error instanceof Error ? error.message : "";
+  switch (code) {
+    case "DOCTOR_NOT_AVAILABLE":
+      return "The proposed time is outside your published availability. Choose a time within an available window.";
+    case "DOCTOR_TIME_CONFLICT":
+      return "The proposed time overlaps another appointment or active waitlist offer. Choose another time.";
+    case "PATIENT_TIME_CONFLICT":
+      return "The patient already has an appointment or active waitlist offer at that time. Choose another time.";
+    case "APPOINTMENT_SCHEDULE_CONFLICT":
+      return "That time was just reserved by another booking. Refresh the appointment and choose another time.";
+    case "APPOINTMENT_STATE_CONFLICT":
+      return "This appointment changed while you were preparing the proposal. Refresh and review its current status.";
+    case "APPOINTMENT_SCHEDULE_LOCKS_NOT_CONFIGURED":
+      return "The clinic's scheduling protection is temporarily unavailable. No proposal was saved. Contact the clinic administrator.";
+    case "DOCTOR_AVAILABILITY_NOT_CONFIGURED":
+      return "Your availability calendar is not configured. Contact the clinic administrator before proposing another time.";
+    case "DOCTOR_PROFILE_INACTIVE":
+      return "Your doctor profile is inactive. Contact the clinic administrator.";
+    case "DOCTOR_PROFILE_NOT_FOUND":
+      return "Your verified doctor profile could not be found. Contact the clinic administrator.";
+    case "CLINIC_MINIMUM_NOTICE":
+      return "The proposed time is too soon under the clinic's booking notice policy.";
+    case "CLINIC_MAX_ADVANCE":
+      return "The proposed date is outside the clinic booking window.";
+    case "CLINIC_SLOT_INTERVAL":
+      return "Choose a time that matches the clinic booking interval.";
+    case "CLINIC_DAILY_LIMIT":
+      return "The clinic's daily appointment capacity has been reached for that date.";
+    case "INVALID_APPOINTMENT_DURATION":
+      return "The appointment duration is invalid. Ask the clinic administrator to review this booking.";
+    case "PATIENT_AVAILABILITY_NOT_CONFIGURED":
+      return "Patient scheduling checks are temporarily unavailable. No proposal was saved.";
+    default: {
+      const appwriteError = error as { code?: number; type?: string } | null;
+      console.error("Doctor appointment proposal failed:", {
+        code: appwriteError?.code,
+        type: appwriteError?.type,
+      });
+      return "We could not send this proposal. Refresh the appointment and try again.";
+    }
+  }
+}
+
 export async function acceptDoctorAppointment(appointmentId: string) {
   const account = await requireDoctor();
   const doctor = await getDoctorForAccount(account.$id);
@@ -170,6 +214,7 @@ export async function proposeDoctorAppointmentTime(input: unknown) {
   const account = await requireDoctor();
   const values = proposalSchema.safeParse(input);
   if (!values.success) return { success: false as const, error: "Enter a valid future date, time and reason." };
+
   const doctor = await getDoctorForAccount(account.$id);
   if (values.data.proposedSchedule.getTime() <= Date.now()) {
     return { success: false as const, error: "The proposed time must be in the future." };
@@ -182,31 +227,59 @@ export async function proposeDoctorAppointmentTime(input: unknown) {
   if (existing.rescheduleStatus === "doctor_proposed") {
     return { success: false as const, error: "Wait for the patient to respond before sending another proposal." };
   }
+  if (typeof existing.userId !== "string" || !existing.userId) {
+    return { success: false as const, error: "The patient account linked to this appointment could not be verified." };
+  }
 
-  const durationMinutes = Number(existing.durationMinutes) || 30;
-  await assertDoctorAvailability(
-    String(doctor.$id),
-    values.data.proposedSchedule,
-    durationMinutes,
-    values.data.appointmentId
-  );
-  await assertPatientAvailability(
-    String(existing.userId),
-    values.data.proposedSchedule,
-    durationMinutes,
-    values.data.appointmentId
-  );
+  const rawDuration = Number(existing.durationMinutes);
+  const durationMinutes = Number.isInteger(rawDuration) && rawDuration >= 5 && rawDuration <= 480
+    ? rawDuration
+    : 30;
+  const schedulingRules = await getClinicSchedulingRules();
 
-  const updated = await updateRowIfSnapshotCurrent(tablesDB, {
-    ...config(),
-    rowId: values.data.appointmentId,
-    expectedUpdatedAt: String(existing.$updatedAt || ""),
-    data: {
-      proposedSchedule: values.data.proposedSchedule.toISOString(),
-      rescheduleStatus: "doctor_proposed",
-      rescheduleReason: values.data.reason,
-    },
-  });
+  let updated: Record<string, unknown>;
+  try {
+    updated = await withAppointmentScheduleLocks({
+      doctorId: String(doctor.$id),
+      patientUserId: existing.userId,
+      schedule: values.data.proposedSchedule,
+      durationMinutes,
+      timeZone: schedulingRules.timezone,
+      doctorBufferMinutes: schedulingRules.bufferMinutes,
+      previous: {
+        doctorId: String(doctor.$id),
+        patientUserId: existing.userId,
+        schedule: String(existing.schedule),
+        durationMinutes,
+      },
+    }, async transactionId => {
+      await assertDoctorAvailability(
+        String(doctor.$id),
+        values.data.proposedSchedule,
+        durationMinutes,
+        values.data.appointmentId,
+      );
+      await assertPatientAvailability(
+        existing.userId as string,
+        values.data.proposedSchedule,
+        durationMinutes,
+        values.data.appointmentId,
+      );
+
+      return updateRowIfSnapshotCurrentInTransaction(tablesDB, {
+        ...config(),
+        rowId: values.data.appointmentId,
+        expectedUpdatedAt: String(existing.$updatedAt || ""),
+        data: {
+          proposedSchedule: values.data.proposedSchedule.toISOString(),
+          rescheduleStatus: "doctor_proposed",
+          rescheduleReason: values.data.reason,
+        },
+      }, transactionId);
+    });
+  } catch (error: unknown) {
+    return { success: false as const, error: getDoctorProposalFailureMessage(error) };
+  }
 
   await Promise.all([
     notifyPatient(
@@ -227,8 +300,8 @@ export async function proposeDoctorAppointmentTime(input: unknown) {
   revalidatePath("/doctor");
   revalidatePath("/doctor/appointments");
   revalidatePath("/admin");
-  revalidatePath("/patients/" + String(existing.userId) + "/dashboard");
-  revalidatePath("/patients/" + String(existing.userId) + "/dashboard/appointments");
+  revalidatePath("/patients/" + existing.userId + "/dashboard");
+  revalidatePath("/patients/" + existing.userId + "/dashboard/appointments");
   return { success: true as const, appointment: updated };
 }
 

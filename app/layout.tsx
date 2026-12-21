@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { Plus_Jakarta_Sans as FontSans } from "next/font/google";
+import { headers } from "next/headers";
 import { ThemeProvider } from "next-themes";
 
 import { AuthAwareAssistant } from "@/components/auth/AuthAwareAssistant";
@@ -19,11 +20,13 @@ export const metadata: Metadata = {
   icons: { icon: "/assets/icons/logo-icon.svg" },
 };
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  const nonce = (await headers()).get("x-nonce") || undefined;
+
   return (
     <html lang="en">
       <body className={cn("min-h-screen bg-dark-300 font-sans antialiased", fontSans.variable)}>
-        <ThemeProvider attribute="class" defaultTheme="dark">
+        <ThemeProvider attribute="class" defaultTheme="dark" nonce={nonce}>
           {children}
           <AuthAwareAssistant />
         </ThemeProvider>

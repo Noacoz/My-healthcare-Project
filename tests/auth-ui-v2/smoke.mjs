@@ -31,8 +31,26 @@ async function open(route, width = 1440, theme = "dark") {
   });
   const response = await page.goto(baseURL + route, { waitUntil: "networkidle" });
   assert.equal(response?.status(), 200);
+  const csp = response?.headers()["content-security-policy"] || "";
+  assert.match(csp, /script-src[^;]*'nonce-[^']+'[^;]*'strict-dynamic'/, "Strict nonce-based script CSP must be present on " + route);
+  const scriptsWithoutNonce = await page.locator("script:not([src])").evaluateAll((scripts) =>
+    scripts
+      .filter((script) => !["application/json", "application/ld+json"].includes((script.getAttribute("type") || "").toLowerCase()))
+      .filter((script) => !script.nonce)
+      .map((script) => script.outerHTML.slice(0, 240)),
+  );
+  assert.deepEqual(scriptsWithoutNonce, [], "Executable inline scripts must carry the response CSP nonce on " + route);
   await page.locator(".auth-v2").waitFor({ state: "visible" });
+  assertNoCriticalBrowserDiagnostics(page, route);
   return page;
+}
+
+function assertNoCriticalBrowserDiagnostics(page, surface) {
+  const diagnostics = browserDiagnosticsByPage.get(page) || [];
+  const critical = diagnostics.filter((entry) =>
+    /Executing inline script violates|Refused to execute inline script|Content Security Policy directive|Minified React error #441|Server Components render|Hydration failed/i.test(entry),
+  );
+  assert.deepEqual(critical, [], "CSP or React server-render diagnostics on " + surface + ": " + critical.join(" | "));
 }
 
 async function toggleThemeAndWait(page, targetTheme) {
