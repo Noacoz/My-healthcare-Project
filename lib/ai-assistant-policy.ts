@@ -90,6 +90,7 @@ export function suppressAppointmentMetricBreakdown(
 
   const statusCounts: Record<string, number | null> = {};
   let suppressedStatusCell = false;
+  let knownStatusTotal = 0;
 
   for (const [status, count] of Object.entries(counts)) {
     if (!Number.isSafeInteger(count) || count < minimum) {
@@ -97,14 +98,19 @@ export function suppressAppointmentMetricBreakdown(
       suppressedStatusCell = true;
     } else {
       statusCounts[status] = count;
+      knownStatusTotal += count;
     }
   }
 
-  // Suppressing only a small status cell while retaining the total allows
-  // the hidden value to be derived by subtraction. Suppress the total too.
+  // Suppressing a small status cell while retaining the total allows the
+  // hidden value to be derived by subtraction. Also suppress the total if
+  // the enumerated statuses do not account for every appointment.
   return {
     totalAppointments:
-      !Number.isSafeInteger(total) || total < minimum || suppressedStatusCell
+      !Number.isSafeInteger(total) ||
+      total < minimum ||
+      suppressedStatusCell ||
+      knownStatusTotal !== total
         ? null
         : total,
     statusCounts,
