@@ -2113,7 +2113,10 @@ const doctorOutcomeSource = await readFile(new URL("../lib/actions/clinical.acti
 const doctorOutcomeStart = doctorOutcomeSource.indexOf("export async function setDoctorAppointmentOutcome(");
 const doctorOutcomeEnd = doctorOutcomeSource.indexOf("\nexport async function ", doctorOutcomeStart + 1);
 const doctorOutcome = doctorOutcomeSource.slice(doctorOutcomeStart, doctorOutcomeEnd);
-assert.ok(doctorOutcome.includes("tablesDB.createTransaction({ ttl: 30 })"), "doctor appointment outcomes must start a short Appwrite transaction");
+assert.ok(doctorOutcome.includes("tablesDB.createTransaction({ ttl: ROW_SNAPSHOT_TRANSACTION_TTL_SECONDS })"), "doctor appointment outcomes must use the supported Appwrite transaction TTL");
+const clinicalTransactionTtlCalls = clinicalActionsSource.match(/tablesDB\.createTransaction\(\{\s*ttl: ROW_SNAPSHOT_TRANSACTION_TTL_SECONDS\s*\}\)/g) || [];
+assert.equal(clinicalTransactionTtlCalls.length, 5, "all clinical workflow transactions must use the shared supported TTL");
+assert.doesNotMatch(clinicalActionsSource, /tablesDB\.createTransaction\(\{\s*ttl:\s*30\s*\}\)/, "clinical workflow transactions must not use the invalid 30-second TTL");
 assert.ok(doctorOutcome.includes("updateRowIfSnapshotCurrentInTransaction("), "doctor outcome updates must use the shared snapshot-checked transaction helper");
 assert.ok(doctorOutcome.includes('expectedUpdatedAt: String(appointmentSnapshot.$updatedAt || "")'), "doctor outcome updates must compare the original appointment version");
 assert.ok(doctorOutcome.indexOf("transactionId, commit: true") < doctorOutcome.indexOf("const sideEffects"), "appointment outcome transaction must commit before notification and audit side effects");
