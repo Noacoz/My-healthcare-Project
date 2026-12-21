@@ -8,6 +8,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 
+import { AdminActivityNotifier } from "@/components/admin/AdminActivityNotifier";
 import { DoctorWaitlistActivity } from "@/components/doctor/DoctorWaitlistActivity";
 import { LogoutButton } from "@/components/LogoutButton";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
@@ -134,6 +135,7 @@ export function DashboardShell({
           </div>
           <div className="cp-topbar-actions">
             <NotificationCenter />
+            {role === "admin" && pathname !== "/admin" && adminPermissions?.includes("audit:read") && <AdminActivityNotifier />}
             {role === "doctor" && <DoctorWaitlistActivity />}
             {role === "patient" && <PatientWaitlistActivity />}
             {crossRoleAccess && (
