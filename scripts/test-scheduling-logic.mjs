@@ -35,8 +35,6 @@ const { isE164PhoneNumber } = await loadTypeScriptModule("lib/e164-phone.ts");
 const { getClinicDatesCovered, deriveScheduleLockRowId, buildAppointmentScheduleLocks, buildWaitlistMembershipLock, isClinicTimezoneChangeAllowed, APPOINTMENT_SCHEDULE_TRANSACTION_TTL_SECONDS } = await loadTypeScriptModule("lib/appointment-schedule-lock-logic.ts");
 const { hasActiveWaitlistOfferOverlap, resolveWaitlistAppointmentReason } = await loadTypeScriptModule("lib/waitlist-scheduling-logic.ts");
 assert.equal(OTP_RATE_LIMIT_TRANSACTION_TTL_SECONDS, 120, "OTP rate limits must use the shared 120-second transaction policy");
-assert.equal(ROW_SNAPSHOT_TRANSACTION_TTL_SECONDS, 120, "snapshot writes must use the shared 120-second transaction policy");
-assert.equal(ROW_SNAPSHOT_TRANSACTION_TTL_SECONDS, APPOINTMENT_SCHEDULE_TRANSACTION_TTL_SECONDS, "all scheduling transactions must use the same supported TTL");
 
 assert.equal(
   isClinicTimezoneChangeAllowed("Africa/Nairobi", "Africa/Nairobi", true),
@@ -80,6 +78,8 @@ assert.ok(
 
 const { reserveAppointmentScheduleLocks } = await loadTypeScriptModule("lib/appointment-schedule-lock-transaction.ts");
 const { updateRowIfSnapshotCurrent, ROW_SNAPSHOT_TRANSACTION_TTL_SECONDS } = await loadTypeScriptModule("lib/transactional-row.ts");
+assert.equal(ROW_SNAPSHOT_TRANSACTION_TTL_SECONDS, 120, "snapshot writes must use the shared 120-second transaction policy");
+assert.equal(ROW_SNAPSHOT_TRANSACTION_TTL_SECONDS, APPOINTMENT_SCHEDULE_TRANSACTION_TTL_SECONDS, "all scheduling transactions must use the same supported TTL");
 
 assert.equal(
   matchesAppwriteColumnType({ type: "string", format: "enum" }, "enum"),
