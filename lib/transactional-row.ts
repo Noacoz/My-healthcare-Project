@@ -14,6 +14,9 @@ type UpdateRowIfSnapshotCurrentInput = {
   transactionTtlSeconds?: number;
 };
 
+/** Appwrite TablesDB transaction TTL must be between 60 and 3,600 seconds. */
+export const APPWRITE_TRANSACTION_TTL_SECONDS = 120;
+
 export const ROW_SNAPSHOT_CONFLICT = "APPOINTMENT_STATE_CONFLICT";
 
 /**
@@ -79,8 +82,13 @@ export async function updateRowIfSnapshotCurrent(
     throw new Error("INVALID_ROW_SNAPSHOT");
   }
 
+  const transactionTtlSeconds = input.transactionTtlSeconds ?? APPWRITE_TRANSACTION_TTL_SECONDS;
+  if (!Number.isInteger(transactionTtlSeconds) || transactionTtlSeconds < 60 || transactionTtlSeconds > 3600) {
+    throw new RangeError("INVALID_TRANSACTION_TTL");
+  }
+
   const transaction = await db.createTransaction({
-    ttl: input.transactionTtlSeconds ?? 20,
+    ttl: transactionTtlSeconds,
   });
   let transactionOpen = true;
 

@@ -25,6 +25,7 @@ import {
   buildOtpRateLimitRowId,
   evaluateOtpRateLimit,
   evaluateOtpVerificationAttempt,
+  OTP_RATE_LIMIT_TRANSACTION_TTL_SECONDS,
 } from "@/lib/otp-rate-limit";
 
 async function clearOtherRoleSessions() {
@@ -92,7 +93,7 @@ async function getTrustedClientIp() {
 async function consumeOtpRequestRateLimit(scope: "email" | "ip" | "verify-ip", identifier: string, limit: number) {
   if (!DATABASE_ID || !API_KEY) throw new Error("OTP_RATE_LIMIT_STORAGE_NOT_CONFIGURED");
   const rowId = buildOtpRateLimitRowId(scope, identifier, API_KEY);
-  const transaction = await tablesDB.createTransaction({ ttl: 20 });
+  const transaction = await tablesDB.createTransaction({ ttl: OTP_RATE_LIMIT_TRANSACTION_TTL_SECONDS });
   let transactionOpen = true;
 
   try {
@@ -149,7 +150,7 @@ async function consumeOtpRequestRateLimit(scope: "email" | "ip" | "verify-ip", i
 async function reservePatientOtpVerificationAttempt(tokenId: string) {
   if (!DATABASE_ID || !API_KEY) throw new Error("OTP_ATTEMPT_STORAGE_NOT_CONFIGURED");
 
-  const transaction = await tablesDB.createTransaction({ ttl: 20 });
+  const transaction = await tablesDB.createTransaction({ ttl: OTP_RATE_LIMIT_TRANSACTION_TTL_SECONDS });
   let transactionOpen = true;
 
   try {

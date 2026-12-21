@@ -11,6 +11,7 @@ import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import { isAuthorizedCronRequest } from "@/lib/cron-auth";
 import { decideReminderClaim, getReminderAppointmentWindow, getReminderRunHealth } from "@/lib/reminder-scheduler-logic";
 import { expireWaitlistOffers } from "@/lib/server/waitlist";
+import { APPWRITE_TRANSACTION_TTL_SECONDS } from "@/lib/transactional-row";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -20,7 +21,6 @@ const FIFTEEN_MINUTES = 15 * 60 * 1000;
 const MAX_REMINDER_LATE_MS = 60 * 60 * 1000;
 const REMINDER_MAX_ATTEMPTS = 3;
 const REMINDER_LOCK_MS = 5 * 60 * 1000;
-const TRANSACTION_TTL_SECONDS = 30;
 const APPOINTMENT_PAGE_SIZE = 500;
 const APPOINTMENT_SCAN_LIMIT = 5000;
 const DUE_PAGE_SIZE = 100;
@@ -231,7 +231,7 @@ async function queueDueAppointmentReminders(now: Date, rules: Awaited<ReturnType
 }
 
 async function claimReminder(reminderId: string): Promise<ClaimResult> {
-  const transaction = await tablesDB.createTransaction({ ttl: TRANSACTION_TTL_SECONDS });
+  const transaction = await tablesDB.createTransaction({ ttl: APPWRITE_TRANSACTION_TTL_SECONDS });
   let transactionOpen = true;
 
   try {
