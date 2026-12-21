@@ -4,13 +4,13 @@ import { revalidatePath } from "next/cache";
 import { Query } from "node-appwrite";
 import { z } from "zod";
 
+import { canApproveAppointmentChange } from "@/lib/appointment-change-request";
 import {
   APPOINTMENT_COLLECTION_ID,
   APPOINTMENT_REQUESTS_TABLE,
   DATABASE_ID,
   tablesDB,
 } from "@/lib/appwrite.config";
-import { canApproveAppointmentChange } from "@/lib/appointment-change-request";
 import { requireAdminPermission } from "@/lib/auth";
 import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import { assertDoctorAvailability, assertPatientAvailability } from "@/lib/doctor-availability";
