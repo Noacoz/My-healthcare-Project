@@ -251,6 +251,13 @@ assert.match(
 );
 assert.doesNotMatch(component, /<textarea|<input\b|setInput|messages:\s*nextMessages/);
 assert.match(component, /type AssistantIntent = "appointment_metrics" \| "appointment_statuses" \| "platform_help"/);
+assert.match(component, /What do appointment statuses mean\?/);
+assert.match(component, /How can I use CarePulse\?/);
+assert.doesNotMatch(
+  component,
+  /Explain my appointment metrics/,
+  "the provider-backed metrics topic must not be offered while its activation gates are closed",
+);
 assert.match(component, /No free-text messages or chat history are sent/);
 
 const docs = readFileSync(
