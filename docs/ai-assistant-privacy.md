@@ -47,7 +47,7 @@ The route requires all of the following production variables to equal `true`:
 | `CAREPULSE_AI_CROSS_BORDER_REVIEW_APPROVED` | Complete and document the transfer assessment and required safeguards for processing by a provider whose data location may be outside Kenya. |
 | `CAREPULSE_AI_RATE_LIMIT_VERIFIED` | Verify that the project has an active route-specific WAF rate-limit rule and that the limit is effective before enabling any provider calls. |
 
-All six gates are independent. Having a Groq API key or enabling the model in Vercel does not satisfy them. None of these flags should be populated until the supporting evidence has been reviewed. The code change does not add or modify any Vercel environment variable.
+All six gates are independent. Having a Groq API key or enabling the model in Vercel does not satisfy them. Only the rate-limit verification flag is currently true, backed by the active Firewall rule above. The master external-AI flag and the ZDR, DPA, privacy and cross-border approval flags remain unset. The code change itself does not add or modify Vercel environment variables.
 
 Groq's current data documentation says inference requests are not retained by default, but it may temporarily retain inputs and outputs for reliability or abuse investigations for up to 30 days. It describes Zero Data Retention as an opt-out from that storage. Groq also documents US-based GCP data storage. Re-check the provider's current terms and console settings before approval:
 
@@ -62,9 +62,15 @@ This implementation deliberately excludes patient/clinical information from the 
 
 ## Abuse protection
 
-The route caps its JSON body at 1 KiB, requires JSON, and rejects non-allowlisted payloads. A distributed rate limit is still required before external processing can be enabled.
+The route caps its JSON body at 1 KiB, requires JSON, and rejects non-allowlisted payloads. The active Vercel Firewall configuration also contains a route-specific fixed-window rule:
 
-A route-specific Vercel Firewall rate-limit rule was attempted for `POST /api/ai/assistant`, keyed by source IP, but Vercel rejected the change with `402 payment_required` because the project's current plan does not permit the requested `ip_address` rate-limit key. No firewall rule was created or published. The environment gate `CAREPULSE_AI_RATE_LIMIT_VERIFIED` was therefore added and must remain unset until the owner resolves the plan/billing restriction, the rule is successfully configured, and its enforcement is verified.
+- Match: `POST /api/ai/assistant`
+- Key: source IP (`ip`)
+- Limit: 30 requests per 60 seconds
+- Action: rate-limit response
+- Firewall rule: `rule_care_pulse_ai_endpoint_rate_limit_0Zy9Ka`
+
+The active configuration was read back after creation and reported `active: true`, `valid: true`, and no validation errors. `CAREPULSE_AI_RATE_LIMIT_VERIFIED=true` is set in Production to record this verified control. This does not enable external model processing; the master switch and all four privacy/processor approval gates remain unset.
 
 Vercel documents that WAF rate-limit counters are tracked per region, so traffic from multiple regions can exceed the configured per-region threshold. Treat a WAF limit as an edge abuse-control layer, not a globally exact account quota. Current documentation and plan limits:
 
@@ -82,4 +88,4 @@ The unit test `scripts/test-ai-egress-gate.mjs` verifies:
 - the UI has no free-text field and sends only a fixed intent;
 - the production Groq request uses a fixed user instruction and bounded output.
 
-The master feature flag and all additional approval flags remain unset in Vercel until the evidence and owner activation decision are complete.
+The master feature flag and the ZDR, DPA, privacy and cross-border approval flags remain unset in Vercel. The rate-limit verification flag is true only because the active WAF rule has been read back and validated. External model processing remains disabled.
