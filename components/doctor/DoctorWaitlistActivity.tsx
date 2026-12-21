@@ -9,13 +9,14 @@ import { getDoctorAppointmentWaitlist } from "@/lib/actions/waitlist.actions";
 type DoctorWaitlistEntry = { $id: string; status: string };
 
 export function DoctorWaitlistActivity({
-  initialEntries,
+  initialEntries = [],
 }: {
-  initialEntries: DoctorWaitlistEntry[];
+  initialEntries?: DoctorWaitlistEntry[];
 }) {
   const router = useRouter();
   const { notify } = useActionFeedback();
   const seenStatuses = useRef(new Map(initialEntries.map((entry) => [entry.$id, entry.status])));
+  const hasLoaded = useRef(initialEntries.length > 0);
   const pollInFlight = useRef(false);
 
   useEffect(() => {
@@ -27,8 +28,14 @@ export function DoctorWaitlistActivity({
         const result = await getDoctorAppointmentWaitlist();
         if (!active || !result.ready) return;
 
-        let changed = false;
         const currentEntries = result.entries as unknown as DoctorWaitlistEntry[];
+        if (!hasLoaded.current) {
+          currentEntries.forEach((entry) => seenStatuses.current.set(entry.$id, entry.status));
+          hasLoaded.current = true;
+          return;
+        }
+
+        let changed = false;
         const alerts: Array<{ title: string; message: string }> = [];
 
         for (const entry of currentEntries) {
