@@ -6,8 +6,8 @@ import { NotificationCenter } from "@/components/notifications/NotificationCente
 import { PasskeyModal } from "@/components/PasskeyModal";
 import { StatCard } from "@/components/StatCard";
 import { getAdminAppointmentAnalytics, getAdminPatientRegistrationAnalytics } from "@/lib/actions/analytics.actions";
-import { getAdminAuditTrail } from "@/lib/actions/audit.actions";
 import { getRecentAppointmentList } from "@/lib/actions/appointment.actions";
+import { getAdminAuditTrail } from "@/lib/actions/audit.actions";
 import { getAdminServiceCatalog } from "@/lib/actions/catalog.actions";
 import { getMyNotifications } from "@/lib/actions/notification.actions";
 import { requireAdminWorkspace } from "@/lib/auth";
@@ -50,7 +50,7 @@ const AdminPage = async () => {
     ...(permissions.has("audit:read") ? [{ title: "Operations activity", description: "Review recent changes, including clinician availability and appointment workflow events.", href: "/admin/reports", status: auditTrail.ready ? auditTrail.events.length + " recent events" : "Activity unavailable", tone: auditTrail.ready ? "neutral" as const : "attention" as const }] : []),
     ...(permissions.has("iam:read") ? [{ title: "Access governance", description: "Review team roles and least-privilege access assignments.", href: "/admin/iam", status: "Review access", tone: "neutral" as const }] : []),
   ];
-  const recentAdminEvents = auditTrail.ready ? (auditTrail.events as Array<{ $id: string; actorRole: string; action: string; resourceType: string; summary?: string; $createdAt: string }>).slice(0, 4) : [];
+  const recentAdminEvents = auditTrail.ready ? (auditTrail.events as unknown as Array<{ $id: string; actorRole: string; action: string; resourceType: string; summary?: string; $createdAt: string }>).slice(0, 4) : [];
 
   return (
     <div className="mx-auto flex max-w-7xl flex-col space-y-14">
