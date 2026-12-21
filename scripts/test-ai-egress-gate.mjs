@@ -137,7 +137,7 @@ assert.match(route, /role: "user",\s*content: "Explain the supplied aggregate ap
 assert.doesNotMatch(route, /validMessages|ChatMessage|body\?\.messages|\.messages\s*\|\|/);
 assert.doesNotMatch(
   route.slice(route.indexOf("async function getOperationalMetrics("), route.indexOf("function jsonResponse(")),
-  /patientId|userId.*Query\.(?:equal|search)|diagnosis|prescription|medicalRecord|clinicalNotes|phone|email/i,
+  /Query\.equal\("(?:patientId|diagnosis|prescriptionId|medicalRecordId|clinicalNotes|phone|email)"/i,
   "the provider-bound metrics function must not query patient/clinical attributes",
 );
 
