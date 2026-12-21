@@ -2902,6 +2902,22 @@ assert.match(adminNotifierSource, /waitlist\.offer_declined/, "declined waitlist
 assert.match(adminNotifierSource, /setInterval\(refreshActivity, 45_000\)/, "admin alerts must refresh throughout the workspace");
 assert.match(dashboardShellSource, /adminPermissions\?\.includes\("audit:read"\)/, "admin audit alerts must only mount for users with audit permission");
 assert.match(adminActivitySource, /setInterval\(refreshActivity, 45_000\)/, "the administrator activity panel must refresh while visible");
+const doctorDashboardSource = await readFile(
+  new URL("../app/doctor/page.tsx", import.meta.url),
+  "utf8",
+);
+
+
+const doctorWaitlistActivitySource = await readFile(
+  new URL("../components/doctor/DoctorWaitlistActivity.tsx", import.meta.url),
+  "utf8",
+);
+assert.match(doctorWaitlistActivitySource, /getDoctorAppointmentWaitlist\(\)/, "doctor waitlist alerts must use the authenticated doctor-only action");
+assert.match(doctorWaitlistActivitySource, /New cancellation waitlist request/, "a doctor must be alerted when a new patient joins their waitlist");
+assert.match(doctorWaitlistActivitySource, /router\.refresh\(\)/, "doctor work queue counts must refresh after waitlist changes");
+assert.match(doctorWaitlistActivitySource, /setInterval\(refreshWaitlist, 45_000\)/, "doctor waitlist activity must refresh while the portal is visible");
+assert.match(doctorDashboardSource, /DoctorWaitlistActivity/, "the doctor dashboard must mount the live waitlist activity watcher");
+
 
 for (const file of [
   "../components/doctor/DoctorAppointmentControls.tsx",

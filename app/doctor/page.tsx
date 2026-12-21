@@ -11,6 +11,7 @@ import { DoctorAvailabilityManager } from "@/components/doctor/DoctorAvailabilit
 import { DoctorEncounterForms } from "@/components/doctor/DoctorEncounterForms";
 import { DoctorLabReviewPanel } from "@/components/doctor/DoctorLabReviewPanel";
 import { DoctorOutcomeControls } from "@/components/doctor/DoctorOutcomeControls";
+import { DoctorWaitlistActivity } from "@/components/doctor/DoctorWaitlistActivity";
 import { DoctorWorkloadPanel } from "@/components/doctor/DoctorWorkloadPanel";
 import { StatusBadge } from "@/components/StatusBadge";
 import { getDoctorAppointmentAnalytics } from "@/lib/actions/analytics.actions";
@@ -144,6 +145,9 @@ export default async function DoctorDashboard() {
           title="Your next actions"
           description="A live work queue for appointment requests, published clinic hours and clinical reviews."
           actions={doctorActions}
+        />
+        <DoctorWaitlistActivity
+          initialEntries={doctorWaitlist.ready ? doctorWaitlist.entries as unknown as Array<{ $id: string; status: string }> : []}
         />
 
         <section className="rounded-2xl border border-dark-400 bg-dark-200 p-5 md:p-6">
