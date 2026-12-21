@@ -2,7 +2,6 @@ import { AdminAppointmentsTable } from "@/components/admin/AdminAppointmentsTabl
 import { AdminOperationsActivity } from "@/components/admin/AdminOperationsActivity";
 import { DashboardActionCenter } from "@/components/dashboard/DashboardActionCenter";
 import { DashboardAnalytics } from "@/components/dashboard/DashboardAnalytics";
-import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 import { PasskeyModal } from "@/components/PasskeyModal";
 import { StatCard } from "@/components/StatCard";
 import { getAdminAppointmentAnalytics, getAdminPatientRegistrationAnalytics } from "@/lib/actions/analytics.actions";
@@ -10,7 +9,6 @@ import { getAdminAppointmentWaitlist } from "@/lib/actions/waitlist.actions";
 import { getRecentAppointmentList } from "@/lib/actions/appointment.actions";
 import { getAdminAuditTrail } from "@/lib/actions/audit.actions";
 import { getAdminServiceCatalog } from "@/lib/actions/catalog.actions";
-import { getMyNotifications } from "@/lib/actions/notification.actions";
 import { requireAdminWorkspace } from "@/lib/auth";
 import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import { appointmentStatusDataByRange, departmentServiceChartData, monthlyRecordChartData } from "@/lib/dashboard-analytics";
@@ -28,10 +26,9 @@ const AdminPage = async () => {
   };
 
   const emptyAnalytics = { ready: false as const, rows: [], total: 0, truncated: false, reason: "Analytics access is not included in this role." };
-  const [appointments, doctorDirectory, notifications, auditTrail, adminWaitlist, serviceCatalog, schedulingRules, appointmentAnalytics, patientAnalytics] = await Promise.all([
+  const [appointments, doctorDirectory, auditTrail, adminWaitlist, serviceCatalog, schedulingRules, appointmentAnalytics, patientAnalytics] = await Promise.all([
     permissions.has("appointments:read") ? getRecentAppointmentList() : Promise.resolve(emptyAppointments),
     permissions.has("doctors:read") ? getActiveDoctorDirectory() : Promise.resolve({ ready: true, registryAvailable: true, usingLegacyDirectory: false, doctors: [], reason: undefined }),
-    getMyNotifications(),
     permissions.has("audit:read") ? getAdminAuditTrail() : Promise.resolve({ ready: false as const, events: [], reason: "Audit access is not included in this role." }),
     permissions.has("appointments:manage") ? getAdminAppointmentWaitlist() : Promise.resolve({ ready: false as const, entries: [] }),
     permissions.has("departments:read") ? getAdminServiceCatalog().catch(() => null) : Promise.resolve(null),
@@ -74,20 +71,6 @@ const AdminPage = async () => {
             </p>
           </section>
         )}
-
-        <NotificationCenter
-          ready={notifications.ready}
-          items={notifications.items as Array<{
-            $id: string;
-            title: string;
-            message: string;
-            type: string;
-            isRead: boolean;
-            $createdAt: string;
-          }>}
-          unreadCount={notifications.unreadCount}
-          reason={notifications.ready ? undefined : notifications.reason}
-        />
 
         <DashboardActionCenter
           title="Operational priorities"
