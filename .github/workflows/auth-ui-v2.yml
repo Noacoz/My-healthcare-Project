@@ -45,7 +45,7 @@ jobs:
       - name: Install locked dependencies
         run: npm ci
       - name: Install temporary browser verification tools
-        run: npm install --no-save --no-package-lock playwright lighthouse
+        run: npm install --no-save --no-package-lock playwright@1.66.1 lighthouse@13.9.1
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
       - name: Type-check
