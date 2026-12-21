@@ -20,6 +20,7 @@ const {
   isCarePulseExternalAssistantRole,
   isCarePulseExternalAssistantApproved,
   getCarePulseStaticAssistantAnswer,
+  suppressAppointmentMetricBreakdown,
 } = await loadTypeScriptModule("lib/ai-assistant-policy.ts");
 
 assert.deepEqual(
@@ -110,6 +111,77 @@ assert.equal(
   null,
   "metrics insight must remain the only provider-backed intent",
 );
+
+const suppressedMetrics = suppressAppointmentMetricBreakdown(37, {
+  pending: 12,
+  scheduled: 20,
+  completed: 4,
+  no_show: 1,
+  cancelled: 0,
+});
+assert.deepEqual(
+  suppressedMetrics,
+  {
+    totalAppointments: null,
+    statusCounts: {
+      pending: 12,
+      scheduled: 20,
+      completed: null,
+      no_show: null,
+      cancelled: null,
+    },
+  },
+  "a small status cell must force total suppression to prevent subtraction-based disclosure",
+);
+assert.deepEqual(
+  suppressAppointmentMetricBreakdown(40, {
+    pending: 12,
+    scheduled: 20,
+    completed: 5,
+    no_show: 2,
+    cancelled: 1,
+  }),
+  {
+    totalAppointments: null,
+    statusCounts: {
+      pending: 12,
+      scheduled: 20,
+      completed: 5,
+      no_show: null,
+      cancelled: null,
+    },
+  },
+  "the total must remain suppressed whenever any category is suppressed",
+);
+assert.deepEqual(
+  suppressAppointmentMetricBreakdown(40, {
+    pending: 12,
+    scheduled: 20,
+    completed: 5,
+    no_show: 2,
+    cancelled: 1,
+  }).statusCounts,
+  {
+    pending: 12,
+    scheduled: 20,
+    completed: 5,
+    no_show: null,
+    cancelled: null,
+  },
+  "the breakdown must suppress every small count",
+);
+assert.equal(
+  suppressAppointmentMetricBreakdown(40, {
+    pending: 10,
+    scheduled: 15,
+    completed: 10,
+    no_show: 5,
+    cancelled: 5,
+  }).totalAppointments,
+  40,
+  "the total may be disclosed when all category counts meet the threshold",
+);
+
 
 const route = readFileSync(
   new URL("../app/api/ai/assistant/route.ts", import.meta.url),
