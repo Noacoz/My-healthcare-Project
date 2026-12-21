@@ -1,4 +1,3 @@
-
 import { AdminAppointmentsTable } from "@/components/admin/AdminAppointmentsTable";
 import { DashboardActionCenter } from "@/components/dashboard/DashboardActionCenter";
 import { DashboardAnalytics } from "@/components/dashboard/DashboardAnalytics";

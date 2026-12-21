@@ -1,4 +1,3 @@
-
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
@@ -145,7 +144,7 @@ export default async function PatientDashboard({
     {
       title: "Appointments",
       description: proposedTimesWaiting > 0 ? "Your doctor has suggested a new time. Review the proposal before your original booking changes." : "Review upcoming visits, current requests and your appointment history.",
-      href: "/patients/" + account.$id + "/dashboard/appointments",
+      href: "#appointments",
       status: proposedTimesWaiting > 0 ? proposedTimesWaiting + " proposal(s) to review" : upcomingCount + " upcoming",
       tone: proposedTimesWaiting > 0 ? "attention" as const : "good" as const,
     },
