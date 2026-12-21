@@ -1,13 +1,6 @@
 import { Query } from "node-appwrite";
 
 import {
-  APPOINTMENT_COLLECTION_ID,
-  DATABASE_ID,
-  DOCTOR_COLLECTION_ID,
-  tablesDB,
-} from "@/lib/appwrite.config";
-import { requireAdmin, requireDoctor, requirePatient } from "@/lib/auth";
-import {
   getCarePulseStaticAssistantAnswer,
   isCarePulseExternalAssistantApproved,
   isCarePulseExternalAssistantRole,
@@ -15,6 +8,13 @@ import {
   suppressAppointmentMetricBreakdown,
   type CarePulseAssistantIntent,
 } from "@/lib/ai-assistant-policy";
+import {
+  APPOINTMENT_COLLECTION_ID,
+  DATABASE_ID,
+  DOCTOR_COLLECTION_ID,
+  tablesDB,
+} from "@/lib/appwrite.config";
+import { requireAdmin, requireDoctor, requirePatient } from "@/lib/auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
