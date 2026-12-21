@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { useActionFeedback } from "@/components/feedback/DashboardFeedbackProvider";
 import { setDoctorAccountActive } from "@/lib/actions/admin.actions";
 
 export function DoctorStatusButton({
@@ -13,6 +14,7 @@ export function DoctorStatusButton({
   isActive: boolean;
 }) {
   const router = useRouter();
+  const { notify } = useActionFeedback();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
 
@@ -25,12 +27,15 @@ export function DoctorStatusButton({
 
       if (!result.success) {
         setError(result.error);
+        notify({ variant: "error", title: "Doctor access not updated", message: result.error });
         return;
       }
 
+      notify({ variant: "success", title: isActive ? "Doctor access deactivated" : "Doctor access activated", message: isActive ? "The doctor account can no longer access the clinical portal." : "The doctor account is now active in the clinic directory." });
       router.refresh();
     } catch {
       setError("Doctor access could not be updated.");
+      notify({ variant: "error", title: "Doctor access not updated", message: "Refresh the directory and try again." });
     } finally {
       setPending(false);
     }

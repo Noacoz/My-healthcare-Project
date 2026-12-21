@@ -266,6 +266,37 @@ export async function getMyAppointmentWaitlist() {
   }
 }
 
+export async function getMyWaitlistActivity() {
+  const account = await requirePatient();
+  if (!DATABASE_ID) return { ready: false as const, entries: [] };
+
+  try {
+    const result = await tablesDB.listRows({
+      databaseId: DATABASE_ID,
+      tableId: WAITLIST_TABLE,
+      queries: [
+        Query.equal("userId", [account.$id]),
+        Query.orderDesc("$createdAt"),
+        Query.limit(50),
+      ],
+    });
+
+    return {
+      ready: true as const,
+      entries: result.rows.map((entry) => ({
+        id: String(entry.$id),
+        status: String(entry.status || ""),
+      })),
+    };
+  } catch (error) {
+    const appwriteError = error as { code?: number };
+    if (appwriteError?.code === 404 || appwriteError?.code === 400) {
+      return { ready: false as const, entries: [] };
+    }
+    throw error;
+  }
+}
+
 export async function respondToWaitlistOffer(entryId: string, response: "accept" | "decline") {
   const account = await requirePatient();
   if (!DATABASE_ID || !APPOINTMENT_COLLECTION_ID || !DOCTOR_COLLECTION_ID || !PATIENT_COLLECTION_ID) {

@@ -2,13 +2,11 @@ import { redirect } from "next/navigation";
 
 import { AppointmentCalendar } from "@/components/appointments/AppointmentCalendar";
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
-import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 import { PatientAppointmentNegotiation } from "@/components/patient/PatientAppointmentNegotiation";
 import { PatientAppointmentTimeline } from "@/components/patient/PatientAppointmentTimeline";
 import { PatientWaitlistPanel } from "@/components/patient/PatientWaitlistPanel";
 import { PatientAppointmentControls } from "@/components/PatientAppointmentControls";
 import { StatusBadge } from "@/components/StatusBadge";
-import { getMyNotifications } from "@/lib/actions/notification.actions";
 import { getPatientPortalData } from "@/lib/actions/portal.actions";
 import { getMyAppointmentWaitlist } from "@/lib/actions/waitlist.actions";
 import { requirePatient } from "@/lib/auth";
@@ -21,7 +19,7 @@ export default async function PatientAppointmentsPage({ params }: SearchParamPro
   const { userId } = await params;
   const account = await requirePatient().catch(() => redirect("/"));
   if (account.$id !== userId) redirect("/");
-  const [data, notifications, waitlist, rules] = await Promise.all([getPatientPortalData(), getMyNotifications(), getMyAppointmentWaitlist(), getClinicSchedulingRules()]);
+  const [data, waitlist, rules] = await Promise.all([getPatientPortalData(), getMyAppointmentWaitlist(), getClinicSchedulingRules()]);
   if (!data.patient) redirect("/patients/" + account.$id + "/register");
   const rows = data.appointments as Array<{
     $id: string; schedule: string | Date; status: Status; primaryPhysician: string; reason: string;
@@ -31,7 +29,6 @@ export default async function PatientAppointmentsPage({ params }: SearchParamPro
   return <DashboardShell role="patient" patientUserId={account.$id}>
     <main className="mx-auto w-full max-w-7xl space-y-7 p-5 md:p-10">
       <header><p className="text-sm uppercase tracking-[0.18em] text-green-400">Patient portal</p><h1 className="mt-2 text-3xl font-bold">Your appointments</h1><p className="mt-2 text-sm text-dark-700">Track requests, confirmations and any proposed changes to your visit times.</p></header>
-      <NotificationCenter ready={notifications.ready} items={notifications.items as Array<{ $id: string; title: string; message: string; type: string; isRead: boolean; $createdAt: string }>} unreadCount={notifications.unreadCount} reason={notifications.ready ? undefined : notifications.reason} />
       <div className="flex flex-wrap gap-3"><div className="rounded-xl border border-dark-400 bg-dark-200 px-4 py-3 text-sm">Total appointments <strong className="ml-2">{data.totalAppointments}</strong></div><a href={"/patients/" + account.$id + "/new-appointment"} className="rounded-xl bg-green-600 px-4 py-3 text-sm font-semibold text-white">Book an appointment</a></div>
       {data.appointmentsTruncated && <p role="status" className="rounded-lg border border-amber-800 bg-amber-950/20 p-3 text-sm text-amber-100">Your portal is showing the latest 500 appointments. Contact the clinic if you need an older record not shown here.</p>}
       <AppointmentCalendar appointments={rows} heading="Your appointment calendar" timezone={rules.timezone} />

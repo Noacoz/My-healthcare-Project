@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { useActionFeedback } from "@/components/feedback/DashboardFeedbackProvider";
 import { updatePatientClinicalHistory } from "@/lib/actions/patient.actions";
 
 type ClinicalHistory = {
@@ -18,6 +19,7 @@ export function PatientClinicalHistoryEditor({
   history: Partial<ClinicalHistory> | null;
 }) {
   const router = useRouter();
+  const { notify } = useActionFeedback();
   const initialHistory: ClinicalHistory = {
     allergies: history?.allergies || "",
     currentMedication: history?.currentMedication || "",
@@ -59,11 +61,13 @@ export function PatientClinicalHistoryEditor({
       }
 
       setMessage(result.message);
+      notify({ variant: result.warning ? "warning" : "success", title: "Health information saved", message: result.warning || result.message });
       setWarning(result.warning || "");
       setEditing(false);
       router.refresh();
     } catch {
       setError("Your health information could not be saved. Please try again.");
+      notify({ variant: "error", title: "Health information not saved", message: "Please try again." });
     } finally {
       setPending(false);
     }

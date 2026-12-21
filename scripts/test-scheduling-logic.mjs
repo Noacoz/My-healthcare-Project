@@ -2817,3 +2817,201 @@ assert.ok(doctorOutcome.includes("updateRowIfSnapshotCurrentInTransaction("), "d
 assert.ok(doctorOutcome.includes('expectedUpdatedAt: String(appointmentSnapshot.$updatedAt || "")'), "doctor outcome updates must compare the original appointment version");
 assert.ok(doctorOutcome.indexOf("transactionId, commit: true") < doctorOutcome.indexOf("const sideEffects"), "appointment outcome transaction must commit before notification and audit side effects");
 assert.ok(doctorOutcome.includes("transactionId, rollback: true"), "failed doctor outcome requests must roll back an open transaction");
+
+
+// Dashboard UX regression contracts: persistent inbox polling, action feedback and role-specific queues.
+const dashboardFeedbackSource = await readFile(
+  new URL("../components/feedback/DashboardFeedbackProvider.tsx", import.meta.url),
+  "utf8",
+);
+assert.match(dashboardFeedbackSource, /role="region" aria-label="Action notifications" aria-live="polite"/, "the live action-feedback container must be a named landmark");
+assert.match(dashboardFeedbackSource, /window\.setTimeout/, "action feedback must dismiss without blocking the workflow");
+assert.match(dashboardFeedbackSource, /toast\.variant === "error"/, "errors must remain visible longer than routine confirmations");
+const authFrameSource = await readFile(
+  new URL("../components/auth/AuthFrame.tsx", import.meta.url),
+  "utf8",
+);
+assert.match(authFrameSource, /aria-label=\{language === "en" \? "Kiswahili" : "English"\}/, "language toggle accessible name must include its visible text");
+
+const notificationCenterSource = await readFile(
+  new URL("../components/notifications/NotificationCenter.tsx", import.meta.url),
+  "utf8",
+);
+assert.match(notificationCenterSource, /getMyNotifications\(\)/, "live updates must use the authenticated recipient-scoped notification action");
+assert.match(notificationCenterSource, /setInterval\(refreshNotifications, 45_000\)/, "notifications must refresh while the dashboard is active");
+assert.match(notificationCenterSource, /document\.visibilityState !== "visible"/, "notification polling must pause while the tab is hidden");
+assert.match(notificationCenterSource, /seenIds\.current\.has/, "notifications must not toast repeatedly across polling cycles");
+assert.match(notificationCenterSource, /<details className="relative">/, "the recipient inbox must be available through a keyboard-accessible dashboard control");
+const dashboardShellSource = await readFile(
+  new URL("../components/dashboard/DashboardShell.tsx", import.meta.url),
+  "utf8",
+);
+assert.match(dashboardShellSource, /<NotificationCenter \/>/, "the notification inbox must be mounted in the shared workspace shell");
+
+const availabilityManagerSource = await readFile(
+  new URL("../components/doctor/DoctorAvailabilityManager.tsx", import.meta.url),
+  "utf8",
+);
+assert.match(availabilityManagerSource, /title: "Availability published"/, "a doctor must receive confirmation when availability is published");
+assert.match(availabilityManagerSource, /publishedOnce \? "Publish another window" : "Publish availability"/, "the publish action must change state after it succeeds");
+assert.match(availabilityManagerSource, /title: "Time off saved"/, "time-off changes must be confirmed");
+assert.match(availabilityManagerSource, /title: "Availability cancelled"/, "availability cancellation must be confirmed");
+assert.match(availabilityManagerSource, /result\.warning \? "warning" : "success"/, "availability saves with failed audit follow-up must be reported as saved-with-warning");
+assert.match(availabilityManagerSource, /title: "Time off was not saved"/, "failed time-off actions must produce an error confirmation");
+assert.match(availabilityManagerSource, /title: "Availability was not cancelled"/, "failed availability cancellation must produce an error confirmation");
+const availabilityActionSource = await readFile(
+  new URL("../lib/actions/availability.actions.ts", import.meta.url),
+  "utf8",
+);
+assert.match(availabilityActionSource, /const auditRecorded = await createCarePulseAuditEvent/, "availability state changes must verify whether the audit event was recorded");
+assert.match(availabilityActionSource, /administrator activity log could not be updated/, "audit follow-up failure must be surfaced without claiming the saved availability action failed");
+
+for (const [file, marker] of [
+  ["app/admin/page.tsx", "Operational priorities"],
+  ["app/doctor/page.tsx", "Your next actions"],
+  ["app/patients/[userId]/dashboard/page.tsx", "Your care at a glance"],
+]) {
+  const source = await readFile(new URL("../" + file, import.meta.url), "utf8");
+  assert.ok(source.includes(marker), file + " must include its role-specific action center");
+}
+
+
+const patientDashboardAppointmentActionsSource = await readFile(
+  new URL("../app/patients/[userId]/dashboard/page.tsx", import.meta.url),
+  "utf8",
+);
+assert.match(patientDashboardAppointmentActionsSource, /dashboard\/appointments/, "the patient dashboard appointment card must open the complete calendar and timeline route");
+assert.match(patientDashboardAppointmentActionsSource, /href: "#prescriptions"/, "the patient dashboard must link directly to the prescription summary");
+assert.match(patientDashboardAppointmentActionsSource, /id="prescriptions"/, "the patient prescription section must expose the dashboard card destination");
+const adminDashboardForCalendar = await readFile(
+  new URL("../app/admin/page.tsx", import.meta.url),
+  "utf8",
+);
+assert.match(adminDashboardForCalendar, /Appointment calendar & queue/, "the admin action center must expose calendar and workload operations");
+const adminDashboardSource = await readFile(
+  new URL("../app/admin/page.tsx", import.meta.url),
+  "utf8",
+);
+assert.match(adminDashboardSource, /permissions\.has\("audit:read"\) \? getAdminAuditTrail\(\)/, "the dashboard audit feed must be loaded only for audit-authorized administrators");
+assert.match(adminDashboardSource, /AdminOperationsActivity/, "the administrator landing page must surface the live operations activity component");
+for (const expected of [
+  "title: \"Patient directory\"",
+  "title: \"Laboratory operations\"",
+  "title: \"Clinic scheduling rules\"",
+  "title: \"Departments and services\"",
+  "title: \"Cancellation waitlist\"",
+]) {
+  assert.ok(adminDashboardSource.includes(expected), "the administrator action centre must expose the " + expected + " workflow");
+}
+const doctorCapacitySource = await readFile(
+  new URL("../components/doctor/DoctorWorkloadPanel.tsx", import.meta.url),
+  "utf8",
+);
+assert.match(doctorCapacitySource, /id="workload"/, "doctor capacity action must link to the workload panel");
+const doctorDashboardSource = await readFile(
+  new URL("../app/doctor/page.tsx", import.meta.url),
+  "utf8",
+);
+assert.match(doctorDashboardSource, /title: "Capacity outlook"/, "doctor dashboard must expose its workload outlook");
+assert.match(doctorDashboardSource, /title: "Professional profile"/, "doctor dashboard must expose profile maintenance");
+assert.match(patientDashboardAppointmentActionsSource, /title: "Personal profile"/, "patient dashboard must expose personal profile maintenance");
+
+const adminActivitySource = await readFile(
+  new URL("../components/admin/AdminOperationsActivity.tsx", import.meta.url),
+  "utf8",
+);
+assert.match(adminActivitySource, /getAdminAuditTrail\(\)/, "administrator activity must refresh using the existing permission-checked audit action");
+assert.match(adminActivitySource, /getAdminAuditTrail\(\)/, "the activity list must continue using the permission-checked audit action");
+const adminNotifierSource = await readFile(
+  new URL("../components/admin/AdminActivityNotifier.tsx", import.meta.url),
+  "utf8",
+);
+assert.match(adminNotifierSource, /getAdminAuditTrail\(\)/, "workspace-wide admin alerts must use the permission-checked audit action");
+assert.match(adminNotifierSource, /doctor_availability\.created/, "doctor availability publication must alert administrators");
+assert.match(adminNotifierSource, /doctor_availability\.blocked/, "doctor time-off blocks must alert administrators");
+assert.match(adminNotifierSource, /doctor_availability\.cancelled/, "doctor availability cancellation must alert administrators");
+assert.match(adminNotifierSource, /waitlist\.joined/, "new waitlist requests must alert administrators");
+assert.match(adminNotifierSource, /waitlist\.cancelled/, "waitlist withdrawals must alert administrators");
+assert.match(adminNotifierSource, /waitlist\.offer_declined/, "declined waitlist offers must alert administrators");
+assert.match(adminNotifierSource, /setInterval\(refreshActivity, 45_000\)/, "admin alerts must refresh throughout the workspace");
+assert.match(dashboardShellSource, /adminPermissions\?\.includes\("audit:read"\)/, "admin audit alerts must only mount for users with audit permission");
+assert.match(adminActivitySource, /setInterval\(refreshActivity, 45_000\)/, "the administrator activity panel must refresh while visible");
+
+
+
+const doctorWaitlistActivitySource = await readFile(
+  new URL("../components/doctor/DoctorWaitlistActivity.tsx", import.meta.url),
+  "utf8",
+);
+assert.match(doctorWaitlistActivitySource, /getDoctorAppointmentWaitlist\(\)/, "doctor waitlist alerts must use the authenticated doctor-only action");
+assert.match(doctorWaitlistActivitySource, /New cancellation waitlist request/, "a doctor must be alerted when a new patient joins their waitlist");
+assert.match(doctorWaitlistActivitySource, /router\.refresh\(\)/, "doctor work queue counts must refresh after waitlist changes");
+assert.match(doctorWaitlistActivitySource, /setInterval\(refreshWaitlist, 45_000\)/, "doctor waitlist activity must refresh while the portal is visible");
+assert.match(doctorWaitlistActivitySource, /void refreshWaitlist\(\)/, "doctor waitlist activity must load immediately when the workspace opens");
+assert.match(dashboardShellSource, /role === "doctor" && <DoctorWaitlistActivity \/>/, "doctor waitlist updates must be monitored on all doctor workspace routes");
+
+const patientWaitlistActivitySource = await readFile(
+  new URL("../components/patient/PatientWaitlistActivity.tsx", import.meta.url),
+  "utf8",
+);
+assert.match(patientWaitlistActivitySource, /getMyWaitlistActivity\(\)/, "patient waitlist monitoring must use the authenticated lightweight status action");
+assert.match(patientWaitlistActivitySource, /if \(changed\) router\.refresh\(\)/, "patient waitlist changes must refresh the portal on any workspace route");
+assert.doesNotMatch(patientWaitlistActivitySource, /useActionFeedback|notify\(/, "the patient waitlist watcher must not duplicate the persistent inbox offer notification");
+assert.match(patientWaitlistActivitySource, /setInterval\(refreshWaitlist, 45_000\)/, "patient waitlist activity must refresh while the portal is visible");
+assert.match(dashboardShellSource, /role === "patient" && <PatientWaitlistActivity \/>/, "patient waitlist updates must be monitored on all patient workspace routes");
+const waitlistActionsSource = await readFile(
+  new URL("../lib/actions/waitlist.actions.ts", import.meta.url),
+  "utf8",
+);
+assert.match(waitlistActionsSource, /export async function getMyWaitlistActivity\(\)/, "patient activity polling must have a dedicated lightweight server action");
+
+
+for (const file of [
+  "../components/doctor/LabResultReviewControl.tsx",
+  "../components/doctor/PrescriptionReconciliationControl.tsx",
+]) {
+  const source = await readFile(new URL(file, import.meta.url), "utf8");
+  assert.match(source, /useActionFeedback/, file + " must use the global action-feedback provider");
+  assert.match(source, /variant: "error"/, file + " must announce failed mutations");
+  assert.match(source, /variant: "success"/, file + " must announce successful mutations");
+}
+for (const file of [
+  "../components/doctor/DoctorAppointmentControls.tsx",
+  "../components/doctor/DoctorOutcomeControls.tsx",
+  "../components/doctor/DoctorEncounterForms.tsx",
+  "../components/doctor/ReviewLabResultButton.tsx",
+  "../components/PatientAppointmentControls.tsx",
+  "../components/patient/PatientAppointmentNegotiation.tsx",
+  "../components/MedicalRecordUploadForm.tsx",
+  "../components/patient/MedicalRecordSharingControl.tsx",
+  "../components/PatientClinicalHistoryEditor.tsx",
+  "../components/PatientProfileEditor.tsx",
+  "../components/admin/IamRoleManager.tsx",
+]) {
+  const source = await readFile(new URL(file, import.meta.url), "utf8");
+  assert.match(source, /useActionFeedback/, file + " must use the shared action feedback system");
+}
+
+
+const patientWaitlistPanelSource = await readFile(
+  new URL("../components/patient/PatientWaitlistPanel.tsx", import.meta.url),
+  "utf8",
+);
+assert.match(patientWaitlistPanelSource, /id="waitlist"/, "the patient waitlist section must expose a stable dashboard destination");
+assert.match(patientWaitlistPanelSource, /title: "Waitlist request submitted"/, "joining the waitlist must confirm the action");
+assert.match(patientWaitlistPanelSource, /title: response === "accept" \? "Waitlist slot accepted" : "Waitlist offer declined"/, "waitlist offer responses must confirm the resulting state");
+assert.match(patientWaitlistPanelSource, /title: "Waitlist request withdrawn"/, "withdrawing a waitlist request must confirm the action");
+
+const adminPermissionSafeLinksSource = await readFile(
+  new URL("../app/admin/page.tsx", import.meta.url),
+  "utf8",
+);
+assert.match(adminPermissionSafeLinksSource, /permissions\.has\("reports:read"\) \? "\/admin\/reports" : "#operations-activity"/, "audit-only administrators must remain on the permission-authorized dashboard activity section");
+assert.match(adminPermissionSafeLinksSource, /permissions\.has\("audit:read"\) && \(auditTrail\.ready \|\| permissions\.has\("reports:read"\)\)/, "the activity action must not link to a missing dashboard section when audit data is unavailable");
+assert.match(adminPermissionSafeLinksSource, /showAuditTrailLink=\{permissions\.has\("reports:read"\)\}/, "the audit report link must only appear for administrators with report permission");
+const adminOperationsActivitySource = await readFile(
+  new URL("../components/admin/AdminOperationsActivity.tsx", import.meta.url),
+  "utf8",
+);
+assert.match(adminOperationsActivitySource, /showAuditTrailLink && <a href="\/admin\/reports"/, "the audit report link must be hidden when reports:read is not granted");
+assert.match(adminOperationsActivitySource, /id="operations-activity"/, "the permission-safe dashboard activity destination must exist");

@@ -1,9 +1,10 @@
+
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { DashboardActionCenter } from "@/components/dashboard/DashboardActionCenter";
 import { DashboardAnalytics } from "@/components/dashboard/DashboardAnalytics";
 import { MedicalRecordUploadForm } from "@/components/MedicalRecordUploadForm";
-import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 import { MedicalRecordSharingControl } from "@/components/patient/MedicalRecordSharingControl";
 import { PatientAppointmentNegotiation } from "@/components/patient/PatientAppointmentNegotiation";
 import { PatientAppointmentControls } from "@/components/PatientAppointmentControls";
@@ -13,8 +14,8 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { getPatientAppointmentAnalytics } from "@/lib/actions/analytics.actions";
 import { getPatientClinicalData } from "@/lib/actions/clinical.actions";
 import { getAvailableDoctors } from "@/lib/actions/doctor-directory.actions";
-import { getMyNotifications } from "@/lib/actions/notification.actions";
 import { getPatientPortalData } from "@/lib/actions/portal.actions";
+import { getMyAppointmentWaitlist } from "@/lib/actions/waitlist.actions";
 import { requirePatient } from "@/lib/auth";
 import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import { appointmentStatusDataByRange, monthlyRecordChartData } from "@/lib/dashboard-analytics";
@@ -36,12 +37,12 @@ export default async function PatientDashboard({
     redirect("/patients/" + account.$id + "/register");
   }
 
-  const [clinicalData, notifications, doctorDirectory, schedulingRules, appointmentAnalytics] = await Promise.all([
+  const [clinicalData, doctorDirectory, schedulingRules, appointmentAnalytics, patientWaitlist] = await Promise.all([
     getPatientClinicalData(),
-    getMyNotifications(),
     getAvailableDoctors(),
     getClinicSchedulingRules(),
     getPatientAppointmentAnalytics(24),
+    getMyAppointmentWaitlist(),
   ]);
   const records = clinicalData.records as Array<{
     $id: string;
@@ -137,6 +138,59 @@ export default async function PatientDashboard({
   const activeCount = appointments.filter((appointment) => {
     return appointment.status === "pending" || appointment.status === "scheduled";
   }).length;
+  const proposedTimesWaiting = appointments.filter((appointment) => appointment.rescheduleStatus === "doctor_proposed").length;
+  const releasedLabResults = labOrders.filter((order) => order.resultReleased).length;
+  const patientActions = [
+    {
+      title: "Appointments & timeline",
+      description: proposedTimesWaiting > 0 ? "Your doctor has suggested a new time. Review the proposal before your original booking changes." : "Review upcoming visits, requests, and your appointment timeline.",
+      href: "/patients/" + account.$id + "/dashboard/appointments",
+      status: proposedTimesWaiting > 0 ? proposedTimesWaiting + " proposal(s) to review" : upcomingCount + " upcoming",
+      tone: proposedTimesWaiting > 0 ? "attention" as const : "good" as const,
+    },
+    {
+      title: "Laboratory results",
+      description: "Follow ordered tests and review reports after your clinician has released them.",
+      href: "#lab-results",
+      status: releasedLabResults > 0 ? releasedLabResults + " released result(s)" : labOrders.length + " tracked test(s)",
+      tone: releasedLabResults > 0 ? "good" as const : "neutral" as const,
+    },
+    {
+      title: "Health information",
+      description: "Keep your allergies, current medicines and relevant medical history up to date for your care team.",
+      href: "#health-history",
+      status: "Review details",
+      tone: "neutral" as const,
+    },
+    {
+      title: "Cancellation waitlist",
+      description: "Manage requests for released appointments and respond to time-limited offers without changing an existing booking.",
+      href: "/patients/" + account.$id + "/dashboard/appointments#waitlist",
+      status: patientWaitlist.ready ? patientWaitlist.entries.filter((entry) => ["waiting", "offered"].includes(String(entry.status))).length + " active request(s)" : "Not available",
+      tone: patientWaitlist.ready && patientWaitlist.entries.some((entry) => entry.status === "offered") ? "attention" as const : "neutral" as const,
+    },
+    {
+      title: "Prescriptions",
+      description: "Review medicines prescribed by your clinicians and the current status of each medication plan.",
+      href: "#prescriptions",
+      status: prescriptions.filter((item) => item.status === "active").length + " active plan(s)",
+      tone: prescriptions.some((item) => item.status === "active") ? "good" as const : "neutral" as const,
+    },
+    {
+      title: "Medical records",
+      description: "Manage documents in your private record and review any sharing permissions you have granted.",
+      href: "#medical-records",
+      status: records.length + " document(s)",
+      tone: "neutral" as const,
+    },
+    {
+      title: "Personal profile",
+      description: "Review your contact details and personal information used by your care team.",
+      href: "/patients/" + account.$id + "/dashboard/profile",
+      status: "Review my details",
+      tone: "neutral" as const,
+    },
+  ];
 
   return (
     <main className="min-h-screen bg-dark-300 text-white">
@@ -175,18 +229,10 @@ export default async function PatientDashboard({
           </section>
         )}
 
-        <NotificationCenter
-          ready={notifications.ready}
-          items={notifications.items as Array<{
-            $id: string;
-            title: string;
-            message: string;
-            type: string;
-            isRead: boolean;
-            $createdAt: string;
-          }>}
-          unreadCount={notifications.unreadCount}
-          reason={notifications.ready ? undefined : notifications.reason}
+        <DashboardActionCenter
+          title="Your care at a glance"
+          description="Your next steps and care information, in one place. Clinical details remain in their existing protected sections below."
+          actions={patientActions}
         />
 
         <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -440,7 +486,7 @@ export default async function PatientDashboard({
           </p>
         </section>
 
-        <section className="rounded-2xl border border-dark-400 bg-dark-200 p-5 md:p-6">
+        <section id="lab-results" className="rounded-2xl border border-dark-400 bg-dark-200 p-5 md:p-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 className="text-xl font-semibold">Laboratory tests and results</h2>
@@ -596,7 +642,7 @@ export default async function PatientDashboard({
         </section>
 
         <section className="grid gap-6 xl:grid-cols-2">
-          <div className="space-y-4 rounded-2xl border border-dark-400 bg-dark-200 p-5 md:p-6">
+          <div id="medical-records" className="space-y-4 rounded-2xl border border-dark-400 bg-dark-200 p-5 md:p-6">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h2 className="text-xl font-semibold">Medical records</h2>
@@ -661,7 +707,7 @@ export default async function PatientDashboard({
             )}
           </div>
 
-          <div className="space-y-4 rounded-2xl border border-dark-400 bg-dark-200 p-5 md:p-6">
+          <div id="prescriptions" className="space-y-4 rounded-2xl border border-dark-400 bg-dark-200 p-5 md:p-6">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h2 className="text-xl font-semibold">Prescriptions</h2>

@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { useActionFeedback } from "@/components/feedback/DashboardFeedbackProvider";
 import {
   blockDoctorAvailability,
   cancelDoctorAvailability,
@@ -34,6 +35,8 @@ export function DoctorAvailabilityManager({
   timezone: string;
 }) {
   const router = useRouter();
+  const { notify } = useActionFeedback();
+  const [publishedOnce, setPublishedOnce] = useState(false);
   const [startAt, setStartAt] = useState("");
   const [endAt, setEndAt] = useState("");
   const [note, setNote] = useState("");
@@ -68,16 +71,20 @@ export function DoctorAvailabilityManager({
 
       if (!result.success) {
         setError(result.error);
+        notify({ variant: "error", title: "Availability was not published", message: result.error });
         return;
       }
 
+      setPublishedOnce(true);
       setStartAt("");
       setEndAt("");
       setNote("");
-      setMessage("Availability window published.");
+      setMessage("Availability window published and added to your calendar.");
+      notify({ variant: result.warning ? "warning" : "success", title: "Availability published", message: result.warning || "Your new appointment window is now on your availability calendar." });
       router.refresh();
     } catch {
       setError("Availability could not be published.");
+      notify({ variant: "error", title: "Availability could not be published", message: "Check the details and try again." });
     } finally {
       setPending(false);
     }
@@ -97,15 +104,18 @@ export function DoctorAvailabilityManager({
 
       if (!result.success) {
         setError(result.error);
+        notify({ variant: "error", title: "Time off was not saved", message: result.error });
         return;
       }
 
       setBlockStartAt("");
       setBlockEndAt("");
       setMessage("Time-off block saved.");
+      notify({ variant: result.warning ? "warning" : "success", title: "Time off saved", message: result.warning || "The blocked time is now reflected in your availability calendar." });
       router.refresh();
     } catch {
       setError("The time-off block could not be saved.");
+      notify({ variant: "error", title: "Time off was not saved", message: "Check the details and try again." });
     } finally {
       setPending(false);
     }
@@ -121,13 +131,16 @@ export function DoctorAvailabilityManager({
 
       if (!result.success) {
         setError(result.error);
+        notify({ variant: "error", title: "Availability was not cancelled", message: result.error });
         return;
       }
 
       setMessage("Availability window cancelled.");
+      notify({ variant: result.warning ? "warning" : "success", title: "Availability cancelled", message: result.warning || "That window is no longer bookable." });
       router.refresh();
     } catch {
       setError("Availability could not be cancelled.");
+      notify({ variant: "error", title: "Availability was not cancelled", message: "Refresh your calendar and try again." });
     } finally {
       setPending(false);
     }
@@ -155,7 +168,7 @@ export function DoctorAvailabilityManager({
                 type="datetime-local"
                 required
                 value={startAt}
-                onChange={(event) => setStartAt(event.target.value)}
+                onChange={(event) => { setStartAt(event.target.value); setPublishedOnce(false); }}
                 className="shad-input w-full rounded-lg border p-3"
               />
             </label>
@@ -165,7 +178,7 @@ export function DoctorAvailabilityManager({
                 type="datetime-local"
                 required
                 value={endAt}
-                onChange={(event) => setEndAt(event.target.value)}
+                onChange={(event) => { setEndAt(event.target.value); setPublishedOnce(false); }}
                 className="shad-input w-full rounded-lg border p-3"
               />
             </label>
@@ -185,7 +198,7 @@ export function DoctorAvailabilityManager({
                 disabled={pending}
                 className="rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
               >
-                {pending ? "Saving..." : "Publish availability"}
+                {pending ? "Publishing..." : publishedOnce ? "Publish another window" : "Publish availability"}
               </button>
             </div>
           </form>
@@ -275,7 +288,7 @@ export function DoctorAvailabilityManager({
       )}
 
       {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
-      {message && <p role="status" className="text-sm text-green-400">{message}</p>}
+      {message && <p role="status" aria-live="polite" className="text-sm text-green-400">{message}</p>}
     </section>
   );
 }

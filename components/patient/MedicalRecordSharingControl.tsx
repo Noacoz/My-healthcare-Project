@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { useActionFeedback } from "@/components/feedback/DashboardFeedbackProvider";
 import { updateMedicalRecordSharing } from "@/lib/actions/clinical.actions";
 
 type SharingStatus = "private" | "shared" | "revoked";
@@ -45,6 +46,7 @@ export function MedicalRecordSharingControl({
     activeOverride?.doctorId ?? sharedWithDoctorId ?? "";
   const currentSharedDoctorName =
     activeOverride?.doctorName ?? sharedWithDoctorName ?? "";
+  const { notify } = useActionFeedback();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -75,9 +77,11 @@ export function MedicalRecordSharingControl({
         doctorName: result.sharedWithDoctorName || currentSharedDoctorName,
       });
       setMessage(result.message);
+      notify({ variant: result.warning ? "warning" : "success", title: share ? "Document shared" : "Access revoked", message: result.warning || result.message });
       if (result.warning) setError(result.warning);
     } catch {
       setError("Document access could not be changed. Please try again.");
+      notify({ variant: "error", title: "Document access not changed", message: "Please try again." });
     } finally {
       setBusy(false);
     }

@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { useActionFeedback } from "@/components/feedback/DashboardFeedbackProvider";
 import { updatePatientAppointment } from "@/lib/actions/patient-appointment.actions";
 import { parseDateTimeLocalInTimeZone } from "@/lib/timezone";
 
@@ -16,6 +17,7 @@ export function PatientAppointmentControls({
   timezone: string;
 }) {
   const router = useRouter();
+  const { notify } = useActionFeedback();
   const [mode, setMode] = useState<ActionMode>("closed");
   const [schedule, setSchedule] = useState("");
   const [reason, setReason] = useState("");
@@ -47,13 +49,14 @@ export function PatientAppointmentControls({
 
       setMode("closed");
       setSchedule("");
+      notify({ variant: "success", title: "Time change requested", message: "Your current appointment stays in place until the doctor responds." });
       router.refresh();
     } catch (submitError) {
-      setError(
-        submitError instanceof Error
-          ? submitError.message
-          : "The appointment could not be rescheduled."
-      );
+      const message = submitError instanceof Error
+        ? submitError.message
+        : "The appointment could not be rescheduled.";
+      setError(message);
+      notify({ variant: "error", title: "Time change not requested", message });
     } finally {
       setPending(false);
     }
@@ -73,13 +76,14 @@ export function PatientAppointmentControls({
 
       setMode("closed");
       setReason("");
+      notify({ variant: "success", title: "Appointment cancelled", message: "Your cancellation has been recorded and the clinic has been notified." });
       router.refresh();
     } catch (submitError) {
-      setError(
-        submitError instanceof Error
-          ? submitError.message
-          : "The appointment could not be cancelled."
-      );
+      const message = submitError instanceof Error
+        ? submitError.message
+        : "The appointment could not be cancelled.";
+      setError(message);
+      notify({ variant: "error", title: "Appointment not cancelled", message });
     } finally {
       setPending(false);
     }

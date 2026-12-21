@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { useActionFeedback } from "@/components/feedback/DashboardFeedbackProvider";
 import { reviewLabOrderResult } from "@/lib/actions/clinical.actions";
 
 export function LabResultReviewControl({
@@ -11,6 +12,7 @@ export function LabResultReviewControl({
   labOrderId: string;
 }) {
   const router = useRouter();
+  const { notify } = useActionFeedback();
   const [confirm, setConfirm] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -32,15 +34,22 @@ export function LabResultReviewControl({
 
       if (!result.success) {
         setError(result.error);
+        notify({ variant: "error", title: "Laboratory result not released", message: result.error });
         return;
       }
 
       setMessage(result.message);
-      if (result.warning) setError(result.warning);
+      if (result.warning) {
+        setError(result.warning);
+        notify({ variant: "warning", title: "Result released with a follow-up warning", message: result.warning });
+      } else {
+        notify({ variant: "success", title: "Laboratory result reviewed", message: result.message });
+      }
       setConfirm(false);
       router.refresh();
     } catch {
       setError("The laboratory result could not be reviewed. Please try again.");
+      notify({ variant: "error", title: "Laboratory review failed", message: "Refresh and try again." });
     } finally {
       setPending(false);
     }

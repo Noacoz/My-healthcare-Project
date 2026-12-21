@@ -8,7 +8,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 
+import { AdminActivityNotifier } from "@/components/admin/AdminActivityNotifier";
+import { DoctorWaitlistActivity } from "@/components/doctor/DoctorWaitlistActivity";
 import { LogoutButton } from "@/components/LogoutButton";
+import { NotificationCenter } from "@/components/notifications/NotificationCenter";
+import { PatientWaitlistActivity } from "@/components/patient/PatientWaitlistActivity";
 
 type DashboardRole = "admin" | "doctor" | "patient";
 type NavigationItem = { href: string; label: string; icon: LucideIcon; permission?: string };
@@ -130,6 +134,10 @@ export function DashboardShell({
             </div>
           </div>
           <div className="cp-topbar-actions">
+            <NotificationCenter />
+            {role === "admin" && pathname !== "/admin" && adminPermissions?.includes("audit:read") && <AdminActivityNotifier />}
+            {role === "doctor" && <DoctorWaitlistActivity />}
+            {role === "patient" && <PatientWaitlistActivity />}
             {crossRoleAccess && (
               <nav aria-label="Switch CarePulse portal" className="flex flex-wrap items-center gap-2">
                 <Link href="/admin" className="text-xs font-semibold text-green-300 transition hover:text-white">Admin</Link>

@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { useActionFeedback } from "@/components/feedback/DashboardFeedbackProvider";
 import { setDoctorAppointmentOutcome } from "@/lib/actions/clinical.actions";
 
 export function DoctorOutcomeControls({
@@ -13,6 +14,7 @@ export function DoctorOutcomeControls({
   schedule: Date | string;
 }) {
   const router = useRouter();
+  const { notify } = useActionFeedback();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [eligibleSchedule, setEligibleSchedule] = useState<string | null>(null);
@@ -66,12 +68,15 @@ export function DoctorOutcomeControls({
 
       if (!result.success) {
         setError(result.error);
+        notify({ variant: "error", title: "Appointment outcome not saved", message: result.error });
         return;
       }
 
+      notify({ variant: "success", title: outcome === "completed" ? "Visit completed" : "No-show recorded", message: "The appointment record has been updated and the patient has been notified." });
       router.refresh();
     } catch {
       setError("The appointment outcome could not be saved.");
+      notify({ variant: "error", title: "Appointment outcome not saved", message: "Try again after refreshing the appointment." });
     } finally {
       setPending(false);
     }

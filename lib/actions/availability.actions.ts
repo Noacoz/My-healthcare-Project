@@ -210,7 +210,7 @@ export async function createDoctorAvailability(input: unknown) {
       });
     });
 
-    await createCarePulseAuditEvent({
+    const auditRecorded = await createCarePulseAuditEvent({
       actorUserId: account.$id,
       actorRole: "doctor",
       action: "doctor_availability.created",
@@ -221,7 +221,11 @@ export async function createDoctorAvailability(input: unknown) {
 
     revalidatePath("/doctor");
     revalidatePath("/admin/doctors");
-    return { success: true as const, window: parseStringify(row) };
+    return {
+      success: true as const,
+      window: parseStringify(row),
+      warning: auditRecorded ? undefined : "The availability window was saved, but the administrator activity log could not be updated.",
+    };
   } catch (error: unknown) {
     const appwriteError = error as { code?: number; type?: string };
     if (error instanceof Error && error.message === "AVAILABILITY_WINDOW_OVERLAP") {
@@ -345,7 +349,7 @@ export async function cancelDoctorAvailability(windowId: string) {
       });
     });
 
-    await createCarePulseAuditEvent({
+    const auditRecorded = await createCarePulseAuditEvent({
       actorUserId: account.$id,
       actorRole: "doctor",
       action: "doctor_availability.cancelled",
@@ -356,7 +360,10 @@ export async function cancelDoctorAvailability(windowId: string) {
 
     revalidatePath("/doctor");
     revalidatePath("/admin/doctors");
-    return { success: true as const };
+    return {
+      success: true as const,
+      warning: auditRecorded ? undefined : "The availability change was saved, but the administrator activity log could not be updated.",
+    };
   } catch (error: unknown) {
     const appwriteError = error as { code?: number; type?: string };
     if (error instanceof Error && error.message === "AVAILABILITY_WINDOW_NOT_CANCELLABLE") {
@@ -462,7 +469,7 @@ export async function blockDoctorAvailability(input: unknown) {
       });
     });
 
-    await createCarePulseAuditEvent({
+    const auditRecorded = await createCarePulseAuditEvent({
       actorUserId: account.$id,
       actorRole: "doctor",
       action: "doctor_availability.blocked",
@@ -473,7 +480,11 @@ export async function blockDoctorAvailability(input: unknown) {
 
     revalidatePath("/doctor");
     revalidatePath("/admin/doctors");
-    return { success: true as const, window: parseStringify(row) };
+    return {
+      success: true as const,
+      window: parseStringify(row),
+      warning: auditRecorded ? undefined : "The time-off block was saved, but the administrator activity log could not be updated.",
+    };
   } catch (error: unknown) {
     const appwriteError = error as { code?: number; type?: string };
     if (error instanceof Error && error.message === "AVAILABILITY_BLOCK_HAS_BOOKING") {

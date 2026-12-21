@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { useActionFeedback } from "@/components/feedback/DashboardFeedbackProvider";
 import { saveClinicSchedulingRules } from "@/lib/actions/scheduling-rules.actions";
 import type { ClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import { getSupportedTimeZones } from "@/lib/timezone";
@@ -32,6 +33,7 @@ export function SchedulingRulesForm({ initialRules, ready, reason }: {
   reason?: string;
 }) {
   const router = useRouter();
+  const { notify } = useActionFeedback();
   const [rules, setRules] = useState<ClinicSchedulingRules>(initialRules);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -42,11 +44,13 @@ export function SchedulingRulesForm({ initialRules, ready, reason }: {
     setBusy(true); setError(""); setMessage("");
     try {
       const result = await saveClinicSchedulingRules(rules);
-      if (!result.success) { setError(result.error); return; }
+      if (!result.success) { setError(result.error); notify({ variant: "error", title: "Clinic rules not saved", message: result.error }); return; }
       setMessage("Clinic-wide scheduling rules saved. New booking and rescheduling checks will use these settings.");
+      notify({ variant: "success", title: "Clinic scheduling rules saved", message: "New booking and rescheduling checks will use the updated settings." });
       router.refresh();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Scheduling rules could not be saved.");
+      notify({ variant: "error", title: "Clinic rules not saved", message: "Please review the settings and try again." });
     } finally { setBusy(false); }
   }
 

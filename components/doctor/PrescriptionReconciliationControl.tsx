@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { useActionFeedback } from "@/components/feedback/DashboardFeedbackProvider";
 import { updatePrescriptionStatus } from "@/lib/actions/clinical.actions";
 
 type FinalStatus = "completed" | "discontinued";
@@ -17,6 +18,7 @@ export function PrescriptionReconciliationControl({
   reconciliationReady: boolean;
 }) {
   const router = useRouter();
+  const { notify } = useActionFeedback();
   const [status, setStatus] = useState(initialStatus);
   const [reason, setReason] = useState("");
   const [pending, setPending] = useState<FinalStatus | null>(null);
@@ -49,6 +51,7 @@ export function PrescriptionReconciliationControl({
 
       if (!result.success) {
         setError(result.error);
+        notify({ variant: "error", title: "Prescription status not changed", message: result.error });
         return;
       }
 
@@ -56,10 +59,16 @@ export function PrescriptionReconciliationControl({
       setMessage(result.message);
       setReason("");
       setConfirmation(null);
-      if (result.warning) setError(result.warning);
+      if (result.warning) {
+        setError(result.warning);
+        notify({ variant: "warning", title: "Prescription updated with a follow-up warning", message: result.warning });
+      } else {
+        notify({ variant: "success", title: "Prescription status updated", message: result.message });
+      }
       router.refresh();
     } catch {
       setError("The prescription status could not be updated. Please try again.");
+      notify({ variant: "error", title: "Prescription update failed", message: "Refresh and try again." });
     } finally {
       setPending(null);
     }

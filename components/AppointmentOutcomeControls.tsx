@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { useActionFeedback } from "@/components/feedback/DashboardFeedbackProvider";
 import { setAdminAppointmentOutcome } from "@/lib/actions/appointment.actions";
 
 export function AppointmentOutcomeControls({
@@ -13,6 +14,7 @@ export function AppointmentOutcomeControls({
   schedule: Date | string;
 }) {
   const router = useRouter();
+  const { notify } = useActionFeedback();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [eligibleSchedule, setEligibleSchedule] = useState<string | null>(null);
@@ -66,12 +68,15 @@ export function AppointmentOutcomeControls({
 
       if (!result.success) {
         setError(result.error);
+        notify({ variant: "error", title: "Appointment outcome not saved", message: result.error });
         return;
       }
 
+      notify({ variant: "success", title: outcome === "completed" ? "Appointment completed" : "No-show recorded", message: "The appointment record has been updated." });
       router.refresh();
     } catch {
       setError("The appointment outcome could not be saved.");
+      notify({ variant: "error", title: "Appointment outcome not saved", message: "Refresh the appointment and try again." });
     } finally {
       setPending(false);
     }
