@@ -223,8 +223,8 @@ const getMyNotificationsSource = notificationActionSource.slice(getMyNotificatio
 const ownNotificationFilter = getMyNotificationsSource.indexOf('Query.equal("recipientUserId", [actor.userId])');
 const notificationListQuery = getMyNotificationsSource.indexOf("tablesDB.listRows(");
 assert.ok(
-  ownNotificationFilter >= 0 && notificationListQuery >= 0 && ownNotificationFilter < notificationListQuery,
-  "notification list reads must be scoped to the authenticated recipient before querying Appwrite",
+  notificationListQuery >= 0 && ownNotificationFilter > notificationListQuery,
+  "notification listRows query must include the authenticated recipient filter",
 );
 assert.match(
   getMyNotificationsSource,
@@ -254,9 +254,9 @@ const unreadOnlyFilter = markAllNotificationsReadSource.indexOf('Query.equal("is
 const bulkListQuery = markAllNotificationsReadSource.indexOf("tablesDB.listRows(");
 const bulkNotificationUpdate = markAllNotificationsReadSource.indexOf("tablesDB.updateRow(");
 assert.ok(
-  bulkRecipientFilter >= 0 && unreadOnlyFilter > bulkRecipientFilter &&
-    bulkListQuery > unreadOnlyFilter && bulkNotificationUpdate > bulkListQuery,
-  "bulk read updates must select only unread rows belonging to the authenticated recipient",
+  bulkListQuery >= 0 && bulkRecipientFilter > bulkListQuery &&
+    unreadOnlyFilter > bulkRecipientFilter && bulkNotificationUpdate > bulkListQuery,
+  "bulk read listRows query must filter to unread rows belonging to the authenticated recipient before updates",
 );
 
 const operationsForNotificationSource = await readFile(
