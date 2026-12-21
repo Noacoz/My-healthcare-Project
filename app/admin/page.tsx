@@ -6,6 +6,7 @@ import { NotificationCenter } from "@/components/notifications/NotificationCente
 import { PasskeyModal } from "@/components/PasskeyModal";
 import { StatCard } from "@/components/StatCard";
 import { getAdminAppointmentAnalytics, getAdminPatientRegistrationAnalytics } from "@/lib/actions/analytics.actions";
+import { getAdminAppointmentWaitlist } from "@/lib/actions/waitlist.actions";
 import { getRecentAppointmentList } from "@/lib/actions/appointment.actions";
 import { getAdminAuditTrail } from "@/lib/actions/audit.actions";
 import { getAdminServiceCatalog } from "@/lib/actions/catalog.actions";
@@ -27,11 +28,12 @@ const AdminPage = async () => {
   };
 
   const emptyAnalytics = { ready: false as const, rows: [], total: 0, truncated: false, reason: "Analytics access is not included in this role." };
-  const [appointments, doctorDirectory, notifications, auditTrail, serviceCatalog, schedulingRules, appointmentAnalytics, patientAnalytics] = await Promise.all([
+  const [appointments, doctorDirectory, notifications, auditTrail, adminWaitlist, serviceCatalog, schedulingRules, appointmentAnalytics, patientAnalytics] = await Promise.all([
     permissions.has("appointments:read") ? getRecentAppointmentList() : Promise.resolve(emptyAppointments),
     permissions.has("doctors:read") ? getActiveDoctorDirectory() : Promise.resolve({ ready: true, registryAvailable: true, usingLegacyDirectory: false, doctors: [], reason: undefined }),
     getMyNotifications(),
     permissions.has("audit:read") ? getAdminAuditTrail() : Promise.resolve({ ready: false as const, events: [], reason: "Audit access is not included in this role." }),
+    permissions.has("appointments:manage") ? getAdminAppointmentWaitlist() : Promise.resolve({ ready: false as const, entries: [] }),
     permissions.has("departments:read") ? getAdminServiceCatalog().catch(() => null) : Promise.resolve(null),
     getClinicSchedulingRules(),
     permissions.has("appointments:read") ? getAdminAppointmentAnalytics(24) : Promise.resolve(emptyAnalytics),
@@ -46,6 +48,7 @@ const AdminPage = async () => {
   const departmentServiceChart = serviceCatalog ? departmentServiceChartData(serviceCatalog.departments as unknown as Array<{ $id: string; name: string; isActive?: boolean }>, serviceCatalog.services as unknown as Array<{ departmentId: string; isActive?: boolean }>) : [];
   const adminActions = [
     ...(permissions.has("appointments:manage") ? [{ title: "Appointment queue", description: "Review incoming requests and confirm or resolve scheduled visits.", href: "/admin/appointments", status: appointments.pendingCount + " pending", tone: appointments.pendingCount > 0 ? "attention" as const : "good" as const }] : []),
+    ...(permissions.has("appointments:manage") ? [{ title: "Cancellation waitlist", description: "Review patients waiting for released appointment slots and monitor active offers.", href: "/admin/waitlist", status: adminWaitlist.ready ? adminWaitlist.entries.filter((entry) => ["waiting", "offered"].includes(String(entry.status))).length + " active requests" : "Not configured", tone: adminWaitlist.ready ? "neutral" as const : "attention" as const }] : []),
     ...(permissions.has("doctors:read") ? [{ title: "Clinical workforce", description: doctorDirectory.registryAvailable ? "Review active doctor profiles and their published availability." : "The doctor registry needs administrator attention before confirmations can proceed.", href: "/admin/doctors", status: doctorDirectory.registryAvailable ? doctorDirectory.doctors.length + " active profiles" : "Setup required", tone: doctorDirectory.registryAvailable ? "good" as const : "attention" as const }] : []),
     ...(permissions.has("audit:read") ? [{ title: "Operations activity", description: "Review recent changes, including clinician availability and appointment workflow events.", href: "/admin/reports", status: auditTrail.ready ? auditTrail.events.length + " recent events" : "Activity unavailable", tone: auditTrail.ready ? "neutral" as const : "attention" as const }] : []),
     ...(permissions.has("iam:read") ? [{ title: "Access governance", description: "Review team roles and least-privilege access assignments.", href: "/admin/iam", status: "Review access", tone: "neutral" as const }] : []),

@@ -18,6 +18,7 @@ import { getDoctorAvailability } from "@/lib/actions/availability.actions";
 import { getDoctorClinicalData, getDoctorSharedMedicalRecords } from "@/lib/actions/clinical.actions";
 import { getMyNotifications } from "@/lib/actions/notification.actions";
 import { getDoctorPortalData } from "@/lib/actions/portal.actions";
+import { getDoctorAppointmentWaitlist } from "@/lib/actions/waitlist.actions";
 import { isCrossRoleAccount, requireDoctor } from "@/lib/auth";
 import { clinicDateKey, getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import { appointmentStatusDataByRange, monthlyRecordChartData, weekdayAppointmentDataByRange } from "@/lib/dashboard-analytics";
@@ -55,13 +56,14 @@ export default async function DoctorDashboard() {
     );
   }
 
-  const [clinicalData, notifications, availability, schedulingRules, sharedMedicalRecords, appointmentAnalytics] = await Promise.all([
+  const [clinicalData, notifications, availability, schedulingRules, sharedMedicalRecords, appointmentAnalytics, doctorWaitlist] = await Promise.all([
     getDoctorClinicalData(),
     getMyNotifications(),
     getDoctorAvailability(),
     getClinicSchedulingRules(),
     getDoctorSharedMedicalRecords(),
     getDoctorAppointmentAnalytics(24),
+    getDoctorAppointmentWaitlist(),
   ]);
   const clinicalNotes = clinicalData.notes as Array<{ $id: string }>;
   const prescriptions = clinicalData.prescriptions as Array<{ $id: string; status?: string }>;
@@ -102,6 +104,7 @@ export default async function DoctorDashboard() {
   const doctorActions = [
     { title: "Appointment requests", description: "Accept requests, respond to patient time changes or propose another suitable time.", href: "#appointments", status: appointmentRequestsNeedingReview + " to review", tone: appointmentRequestsNeedingReview > 0 ? "attention" as const : "good" as const },
     { title: "Published availability", description: "Check future booking windows and publish more time when your clinic schedule allows.", href: "#availability", status: upcomingAvailabilityCount + " upcoming windows", tone: upcomingAvailabilityCount > 0 ? "good" as const : "attention" as const },
+    { title: "Cancellation waitlist", description: "Review patients waiting for a released appointment slot and manage the next matching offers.", href: "/doctor/waitlist", status: doctorWaitlist.ready ? doctorWaitlist.entries.length + " active requests" : "Not configured", tone: doctorWaitlist.ready && doctorWaitlist.entries.length > 0 ? "attention" as const : "neutral" as const },
     { title: "Laboratory review", description: "Review results entered by the laboratory before they are released to patients.", href: "#lab-review", status: clinicalData.labOrdersReady ? labResultsAwaitingReview + " awaiting review" : "Not configured", tone: clinicalData.labOrdersReady && labResultsAwaitingReview === 0 ? "good" as const : "attention" as const },
   ];
 

@@ -16,6 +16,7 @@ import { getPatientClinicalData } from "@/lib/actions/clinical.actions";
 import { getAvailableDoctors } from "@/lib/actions/doctor-directory.actions";
 import { getMyNotifications } from "@/lib/actions/notification.actions";
 import { getPatientPortalData } from "@/lib/actions/portal.actions";
+import { getMyAppointmentWaitlist } from "@/lib/actions/waitlist.actions";
 import { requirePatient } from "@/lib/auth";
 import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import { appointmentStatusDataByRange, monthlyRecordChartData } from "@/lib/dashboard-analytics";
@@ -37,12 +38,13 @@ export default async function PatientDashboard({
     redirect("/patients/" + account.$id + "/register");
   }
 
-  const [clinicalData, notifications, doctorDirectory, schedulingRules, appointmentAnalytics] = await Promise.all([
+  const [clinicalData, notifications, doctorDirectory, schedulingRules, appointmentAnalytics, patientWaitlist] = await Promise.all([
     getPatientClinicalData(),
     getMyNotifications(),
     getAvailableDoctors(),
     getClinicSchedulingRules(),
     getPatientAppointmentAnalytics(24),
+    getMyAppointmentWaitlist(),
   ]);
   const records = clinicalData.records as Array<{
     $id: string;
@@ -142,8 +144,8 @@ export default async function PatientDashboard({
   const releasedLabResults = labOrders.filter((order) => order.resultReleased).length;
   const patientActions = [
     {
-      title: "Appointments",
-      description: proposedTimesWaiting > 0 ? "Your doctor has suggested a new time. Review the proposal before your original booking changes." : "Review upcoming visits, current requests and your appointment history.",
+      title: "Appointments & timeline",
+      description: proposedTimesWaiting > 0 ? "Your doctor has suggested a new time. Review the proposal before your original booking changes." : "Review upcoming visits, requests, and your appointment timeline.",
       href: "#appointments",
       status: proposedTimesWaiting > 0 ? proposedTimesWaiting + " proposal(s) to review" : upcomingCount + " upcoming",
       tone: proposedTimesWaiting > 0 ? "attention" as const : "good" as const,
@@ -161,6 +163,13 @@ export default async function PatientDashboard({
       href: "#health-history",
       status: "Review details",
       tone: "neutral" as const,
+    },
+    {
+      title: "Cancellation waitlist",
+      description: "Manage requests for released appointments and respond to time-limited offers without changing an existing booking.",
+      href: "/patients/" + account.$id + "/dashboard/appointments#waitlist",
+      status: patientWaitlist.ready ? patientWaitlist.entries.filter((entry) => ["waiting", "offered"].includes(String(entry.status))).length + " active request(s)" : "Not available",
+      tone: patientWaitlist.ready && patientWaitlist.entries.some((entry) => entry.status === "offered") ? "attention" as const : "neutral" as const,
     },
     {
       title: "Medical records",
