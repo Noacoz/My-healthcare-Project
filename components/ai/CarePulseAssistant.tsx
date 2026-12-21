@@ -12,8 +12,9 @@ const initialMessage: Message = {
     "Hi, I'm CarePulse AI. I can explain platform workflows and appointment statuses using built-in guidance. AI-generated appointment metrics are currently disabled while privacy and provider safeguards are reviewed. Never share patient or clinical information here.",
 };
 
+// Provider-backed appointment metrics stay out of the selectable UI until
+// the external AI approval gates are satisfied and the feature is released.
 const suggestions: Array<{ label: string; intent: AssistantIntent }> = [
-  { label: "Explain my appointment metrics", intent: "appointment_metrics" },
   { label: "What do appointment statuses mean?", intent: "appointment_statuses" },
   { label: "How can I use CarePulse?", intent: "platform_help" },
 ];
