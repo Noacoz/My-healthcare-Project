@@ -30,7 +30,7 @@ const { decideLabOrderProgress, canPatientViewLabResult, canDoctorReviewLabResul
 const { appointmentStatusChartData, appointmentStatusFromRows, appointmentStatusDataByRange, weekdayAppointmentDataByRange, departmentServiceChartData, monthlyRecordChartData } = await loadTypeScriptModule("lib/dashboard-analytics.ts");
 const { CAREPULSE_ROLES, getCarePulseRolePermissions, hasCarePulsePermission } = await loadTypeScriptModule("lib/iam.ts");
 const { matchesAppwriteColumnType } = await loadTypeScriptModule("lib/appwrite-schema.ts");
-const { buildOtpRateLimitRowId, evaluateOtpRateLimit, evaluateOtpVerificationAttempt } = await loadTypeScriptModule("lib/otp-rate-limit.ts");
+const { buildOtpRateLimitRowId, evaluateOtpRateLimit, evaluateOtpVerificationAttempt, OTP_RATE_LIMIT_TRANSACTION_TTL_SECONDS } = await loadTypeScriptModule("lib/otp-rate-limit.ts");
 const { isE164PhoneNumber } = await loadTypeScriptModule("lib/e164-phone.ts");
 const { getClinicDatesCovered, deriveScheduleLockRowId, buildAppointmentScheduleLocks, buildWaitlistMembershipLock, isClinicTimezoneChangeAllowed, APPOINTMENT_SCHEDULE_TRANSACTION_TTL_SECONDS } = await loadTypeScriptModule("lib/appointment-schedule-lock-logic.ts");
 const { hasActiveWaitlistOfferOverlap, resolveWaitlistAppointmentReason } = await loadTypeScriptModule("lib/waitlist-scheduling-logic.ts");
@@ -1918,9 +1918,19 @@ assert.ok(
   "the token attempt must be reserved transactionally before Appwrite session creation",
 );
 assert.ok(
-  patientAuthSource.includes("tablesDB.createTransaction({ ttl: 20 })") &&
-    patientAuthSource.includes("transactionId: transaction.$id"),
-  "OTP token reservations must use Appwrite transactions",
+  Number.isInteger(OTP_RATE_LIMIT_TRANSACTION_TTL_SECONDS) &&
+    OTP_RATE_LIMIT_TRANSACTION_TTL_SECONDS >= 60 &&
+    OTP_RATE_LIMIT_TRANSACTION_TTL_SECONDS <= 3600,
+  "OTP rate-limit transactions must use an Appwrite-supported TTL",
+);
+assert.equal(
+  (patientAuthSource.match(/ttl: OTP_RATE_LIMIT_TRANSACTION_TTL_SECONDS/g) || []).length,
+  2,
+  "OTP request and verification rate limits must both use the supported transaction TTL",
+);
+assert.ok(
+  patientAuthSource.includes("transactionId: transaction.$id"),
+  "OTP token reservations must stage writes in Appwrite transactions",
 );
 assert.ok(
   patientAuthSource.includes('if ((error as { code?: number })?.code === 409) return false;'),
