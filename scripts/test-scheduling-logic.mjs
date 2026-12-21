@@ -2009,6 +2009,18 @@ function clinicDateKeyForProperty(timestamp, timeZone) {
   return values.year + "-" + values.month + "-" + values.day;
 }
 
+function independentlyExpectedClinicDates(startAt, endAt, timeZone) {
+  if (!Number.isFinite(startAt) || !Number.isFinite(endAt) || endAt <= startAt) {
+    throw new RangeError("Invalid property-test interval.");
+  }
+  const dates = new Set();
+  for (let cursor = startAt; cursor < endAt; cursor += 60_000) {
+    dates.add(clinicDateKeyForProperty(cursor, timeZone));
+  }
+  dates.add(clinicDateKeyForProperty(endAt - 1, timeZone));
+  return [...dates].sort();
+}
+
 // Seeded schedule-lock invariants: row identities are stable, unique per
 // resource/day, sorted, and cover exactly the dates in each half-open interval.
 const propertyTimeZones = ["UTC", "Africa/Nairobi", "America/New_York", "Pacific/Auckland"];
@@ -2048,6 +2060,12 @@ for (let propertyCase = 0; propertyCase < 100; propertyCase += 1) {
   const expectedLockIdentities = new Set();
   function addExpectedLockDates(resourceType, resourceId, intervalStart, intervalEnd) {
     const dates = getClinicDatesCovered(intervalStart, intervalEnd, timeZone);
+    const independentlyExpectedDates = independentlyExpectedClinicDates(intervalStart, intervalEnd, timeZone);
+    assert.deepEqual(
+      dates,
+      independentlyExpectedDates,
+      "production clinic-local date coverage must match independent minute-granularity calculation",
+    );
     assert.deepEqual(
       dates,
       [...new Set(dates)].sort(),
@@ -2055,7 +2073,7 @@ for (let propertyCase = 0; propertyCase < 100; propertyCase += 1) {
     );
     assert.equal(dates[0], clinicDateKeyForProperty(intervalStart, timeZone));
     assert.equal(dates.at(-1), clinicDateKeyForProperty(intervalEnd - 1, timeZone));
-    for (const clinicDate of dates) {
+    for (const clinicDate of independentlyExpectedDates) {
       expectedLockIdentities.add(resourceType + "|" + resourceId + "|" + clinicDate);
     }
   }
