@@ -1,7 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { Query, z } from "node-appwrite";
+import { Query } from "node-appwrite";
+import { z } from "zod";
 
 import {
   APPOINTMENT_COLLECTION_ID,
