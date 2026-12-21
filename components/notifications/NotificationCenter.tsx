@@ -1,7 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+
+import { useActionFeedback } from "@/components/feedback/DashboardFeedbackProvider";
+import { getMyNotifications } from "@/lib/actions/notification.actions";
 
 import {
   markAllNotificationsRead,
@@ -29,9 +32,50 @@ export function NotificationCenter({
   reason?: string;
 }) {
   const router = useRouter();
+  const { notify } = useActionFeedback();
+  const [liveItems, setLiveItems] = useState(items);
+  const [liveUnreadCount, setLiveUnreadCount] = useState(unreadCount);
+  const seenIds = useRef(new Set(items.map((item) => item.$id)));
+  const pollInFlight = useRef(false);
   const [pendingId, setPendingId] = useState("");
   const [markingAll, setMarkingAll] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    const incoming = items.filter((item) => !seenIds.current.has(item.$id));
+    items.forEach((item) => seenIds.current.add(item.$id));
+    setLiveItems(items);
+    setLiveUnreadCount(unreadCount);
+    incoming.slice(0, 3).reverse().forEach((item) => notify({ variant: "info", title: item.title, message: item.message }));
+  }, [items, notify, unreadCount]);
+
+  useEffect(() => {
+    let active = true;
+    const refreshNotifications = async () => {
+      if (document.visibilityState !== "visible" || pollInFlight.current) return;
+      pollInFlight.current = true;
+      try {
+        const result = await getMyNotifications();
+        if (!active || !result.ready) return;
+        const nextItems = result.items as NotificationItem[];
+        const incoming = nextItems.filter((item) => !seenIds.current.has(item.$id));
+        nextItems.forEach((item) => seenIds.current.add(item.$id));
+        setLiveItems(nextItems);
+        setLiveUnreadCount(result.unreadCount);
+        incoming.slice(0, 3).reverse().forEach((item) => notify({ variant: "info", title: item.title, message: item.message }));
+      } catch {
+        // A transient poll failure must not interrupt the current dashboard.
+      } finally {
+        pollInFlight.current = false;
+      }
+    };
+    const intervalId = window.setInterval(refreshNotifications, 45_000);
+    const onFocus = () => void refreshNotifications();
+    const onVisibilityChange = () => { if (document.visibilityState === "visible") void refreshNotifications(); };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => { active = false; window.clearInterval(intervalId); window.removeEventListener("focus", onFocus); document.removeEventListener("visibilitychange", onVisibilityChange); };
+  }, [notify]);
 
   const markRead = async (notificationId: string) => {
     setPendingId(notificationId);
@@ -78,13 +122,13 @@ export function NotificationCenter({
       <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3">
         <span className="flex items-center gap-2 text-sm font-semibold">
           Notifications
-          {ready && unreadCount > 0 && (
+          {ready && liveUnreadCount > 0 && (
             <span className="rounded-full bg-green-700 px-2 py-0.5 text-xs tabular-nums text-white">
-              {unreadCount}
+              {liveUnreadCount}
             </span>
           )}
         </span>
-        <span className="text-xs text-dark-600">View activity</span>
+        <span className="text-xs text-dark-600" title="Checks for new activity every 45 seconds while this dashboard is active">Live activity · View all</span>
       </summary>
 
       <div className="space-y-3 border-t border-dark-400 p-4">
@@ -92,11 +136,11 @@ export function NotificationCenter({
           <p className="text-sm leading-6 text-dark-700">
             {reason || "Notifications are not available yet."}
           </p>
-        ) : items.length === 0 ? (
+        ) : liveItems.length === 0 ? (
           <p className="text-sm text-dark-700">You are all caught up.</p>
         ) : (
           <>
-            {unreadCount > 0 && (
+            {liveUnreadCount > 0 && (
               <div className="flex justify-end">
                 <button
                   type="button"
@@ -109,7 +153,7 @@ export function NotificationCenter({
               </div>
             )}
             <div className="max-h-80 space-y-2 overflow-y-auto">
-              {items.map((item) => (
+              {liveItems.map((item) => (
                 <article
                   key={item.$id}
                   className={

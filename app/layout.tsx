@@ -5,6 +5,7 @@ import { headers } from "next/headers";
 import { ThemeProvider } from "next-themes";
 
 import { AuthAwareAssistant } from "@/components/auth/AuthAwareAssistant";
+import { DashboardFeedbackProvider } from "@/components/feedback/DashboardFeedbackProvider";
 import { cn } from "@/lib/utils";
 
 const fontSans = FontSans({
@@ -27,8 +28,10 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     <html lang="en">
       <body className={cn("min-h-screen bg-dark-300 font-sans antialiased", fontSans.variable)}>
         <ThemeProvider attribute="class" defaultTheme="dark" nonce={nonce}>
-          {children}
-          <AuthAwareAssistant />
+          <DashboardFeedbackProvider>
+            {children}
+            <AuthAwareAssistant />
+          </DashboardFeedbackProvider>
         </ThemeProvider>
       </body>
     </html>
