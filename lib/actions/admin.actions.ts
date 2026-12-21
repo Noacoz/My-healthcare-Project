@@ -15,7 +15,6 @@ import { isCrossRoleAccount, requireAdminPermission } from "@/lib/auth";
 import { CAREPULSE_ROLES } from "@/lib/iam";
 import { createCarePulseAuditEvent } from "@/lib/server/operations";
 import { updateRowIfSnapshotCurrent } from "@/lib/transactional-row";
-import { createCarePulseAuditEvent } from "@/lib/server/operations";
 import { parseStringify } from "@/lib/utils";
 
 const doctorInputSchema = z.object({
