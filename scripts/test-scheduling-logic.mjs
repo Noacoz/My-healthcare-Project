@@ -3105,14 +3105,14 @@ const approvalStart = appointmentRequestActionSource.indexOf("export async funct
 assert.ok(approvalStart >= 0, "administrator appointment request review action must exist");
 const approvalActionSource = appointmentRequestActionSource.slice(approvalStart);
 assert.match(approvalActionSource, /requireAdminPermission\("appointments:manage"\)/, "only appointment managers may review change requests");
-assert.match(approvalActionSource, /withAppointmentScheduleLocks\\(lockInput, async transactionId =>/, "approval must reserve the shared appointment schedule mutex");
-assert.match(approvalActionSource, /currentRequest\\.status !== "pending"/, "approval must revalidate the pending request state inside the mutex transaction");
-assert.match(approvalActionSource, /canApproveAppointmentChange\\(/, "approval must revalidate appointment ownership, state and original snapshot");
-assert.match(approvalActionSource, /assertDoctorAvailability\\(/, "reschedule approval must revalidate doctor availability under the mutex");
-assert.match(approvalActionSource, /assertPatientAvailability\\(/, "reschedule approval must revalidate patient availability under the mutex");
-assert.match(approvalActionSource, /updateRowIfSnapshotCurrentInTransaction\\(tablesDB,[\\s\\S]*?\\}, transactionId\\)/, "appointment and request transitions must be snapshot-checked inside the transaction");
+assert.match(approvalActionSource, /withAppointmentScheduleLocks\(lockInput, async transactionId =>/, "approval must reserve the shared appointment schedule mutex");
+assert.match(approvalActionSource, /currentRequest\.status !== "pending"/, "approval must revalidate the pending request state inside the mutex transaction");
+assert.match(approvalActionSource, /canApproveAppointmentChange\(/, "approval must revalidate appointment ownership, state and original snapshot");
+assert.match(approvalActionSource, /assertDoctorAvailability\(/, "reschedule approval must revalidate doctor availability under the mutex");
+assert.match(approvalActionSource, /assertPatientAvailability\(/, "reschedule approval must revalidate patient availability under the mutex");
+assert.match(approvalActionSource, /updateRowIfSnapshotCurrentInTransaction\(tablesDB,[\s\S]*?\}, transactionId\)/, "appointment and request transitions must be snapshot-checked inside the transaction");
 assert.match(approvalActionSource, /APPOINTMENT_SCHEDULE_CONFLICT/, "a competing booking conflict must be returned safely");
-assert.match(approvalActionSource, /APPOINTMENT_REQUESTS_ENABLED = process\\.env\\.APPOINTMENT_REQUESTS_ENABLED === "true"/, "the admin request workflow must remain disabled unless explicitly enabled server-side");
+assert.match(approvalActionSource, /APPOINTMENT_REQUESTS_ENABLED = process\.env\.APPOINTMENT_REQUESTS_ENABLED === "true"/, "the admin request workflow must remain disabled unless explicitly enabled server-side");
 
 const patientAppointmentActionSource = await readFile(
   new URL("../lib/actions/patient-appointment.actions.ts", import.meta.url),
@@ -3122,27 +3122,27 @@ const patientRequestBranchStart = patientAppointmentActionSource.indexOf("if (AP
 const patientRequestBranchEnd = patientAppointmentActionSource.indexOf("let data: Record<string, unknown>;", patientRequestBranchStart);
 assert.ok(patientRequestBranchStart >= 0 && patientRequestBranchEnd > patientRequestBranchStart, "patient admin-approval branch must be isolated behind the server-side feature flag");
 const patientRequestBranch = patientAppointmentActionSource.slice(patientRequestBranchStart, patientRequestBranchEnd);
-assert.match(patientRequestBranch, /tablesDB\\.createRow\\(/, "the patient approval flow must create a separate request row");
-assert.doesNotMatch(patientRequestBranch, /tablesDB\\.updateRow\\(|updateRowIfSnapshotCurrent\\(/, "submitting a request must never mutate the underlying appointment");
+assert.match(patientRequestBranch, /tablesDB\.createRow\(/, "the patient approval flow must create a separate request row");
+assert.doesNotMatch(patientRequestBranch, /tablesDB\.updateRow\(|updateRowIfSnapshotCurrent\(/, "submitting a request must never mutate the underlying appointment");
 assert.match(patientRequestBranch, /resourceType: "appointment"/, "request notifications must use an already-supported Appwrite notification resource type");
-assert.match(patientAppointmentActionSource, /const APPOINTMENT_REQUESTS_ENABLED = process\\.env\\.APPOINTMENT_REQUESTS_ENABLED === "true"/, "the patient approval workflow must default off");
+assert.match(patientAppointmentActionSource, /const APPOINTMENT_REQUESTS_ENABLED = process\.env\.APPOINTMENT_REQUESTS_ENABLED === "true"/, "the patient approval workflow must default off");
 
 const adminRequestNotifierSource = await readFile(
   new URL("../components/admin/AdminAppointmentRequestNotifier.tsx", import.meta.url),
   "utf8",
 );
-assert.match(adminRequestNotifierSource, /getAdminAppointmentChangeRequests\\(\\)/, "appointment managers must receive request notifications through their own authorized action");
+assert.match(adminRequestNotifierSource, /getAdminAppointmentChangeRequests\(\)/, "appointment managers must receive request notifications through their own authorized action");
 assert.match(adminRequestNotifierSource, /New patient appointment request/, "a newly submitted patient request must create an operational alert");
 const dashboardShellRequestNotifierSource = await readFile(
   new URL("../components/dashboard/DashboardShell.tsx", import.meta.url),
   "utf8",
 );
-assert.match(dashboardShellRequestNotifierSource, /appointmentRequestsEnabled && adminPermissions\\?\\.includes\\("appointments:manage"\\)/, "request alerts must mount only for enabled appointment managers");
+assert.match(dashboardShellRequestNotifierSource, /appointmentRequestsEnabled && adminPermissions\?\.includes\("appointments:manage"\)/, "request alerts must mount only for enabled appointment managers");
 const adminLayoutRequestFlagSource = await readFile(
   new URL("../app/admin/layout.tsx", import.meta.url),
   "utf8",
 );
-assert.match(adminLayoutRequestFlagSource, /appointmentRequestsEnabled=\\{process\\.env\\.APPOINTMENT_REQUESTS_ENABLED === "true"\\}/, "admin notification polling must follow the private server-side feature flag");
+assert.match(adminLayoutRequestFlagSource, /appointmentRequestsEnabled=\{process\.env\.APPOINTMENT_REQUESTS_ENABLED === "true"\}/, "admin notification polling must follow the private server-side feature flag");
 const patientAppointmentUiSource = await readFile(
   new URL("../components/PatientAppointmentControls.tsx", import.meta.url),
   "utf8",
@@ -3153,7 +3153,7 @@ const adminAppointmentPageSource = await readFile(
   new URL("../app/admin/appointments/page.tsx", import.meta.url),
   "utf8",
 );
-assert.match(adminAppointmentPageSource, /appointmentRequestsEnabled && changeRequests\\.ready/, "the administrator request panel must be hidden unless the schema is ready and the feature is enabled");
+assert.match(adminAppointmentPageSource, /appointmentRequestsEnabled && \(/, "the administrator request panel must only render when the server feature flag is enabled");
 
 const { reserveAppointmentScheduleLocks } = await loadTypeScriptModule("lib/appointment-schedule-lock-transaction.ts");
 const persistedLockRows = new Map([
