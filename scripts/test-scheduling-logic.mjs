@@ -1992,6 +1992,226 @@ assert.throws(
 
 
 
+let propertySeed = 0x5eed1234;
+function nextPropertyInt(maxExclusive) {
+  propertySeed = (Math.imul(propertySeed, 1664525) + 1013904223) >>> 0;
+  return propertySeed % maxExclusive;
+}
+
+function clinicDateKeyForProperty(timestamp, timeZone) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date(timestamp));
+  const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+  return values.year + "-" + values.month + "-" + values.day;
+}
+
+// Seeded schedule-lock invariants: row identities are stable, unique per
+// resource/day, sorted, and cover exactly the dates in each half-open interval.
+const propertyTimeZones = ["UTC", "Africa/Nairobi", "America/New_York", "Pacific/Auckland"];
+const propertyLockSecret = "property-lock-secret-0123456789abcdef";
+const observedLockIdentities = new Map();
+for (let propertyCase = 0; propertyCase < 100; propertyCase += 1) {
+  const timeZone = propertyTimeZones[nextPropertyInt(propertyTimeZones.length)];
+  const scheduleStart = Date.UTC(2027, 0, 1) + nextPropertyInt(365 * 24 * 60) * 60_000;
+  const durationMinutes = 5 + nextPropertyInt(476);
+  const bufferMinutes = nextPropertyInt(121);
+  const doctorId = "property-doctor-" + propertyCase;
+  const patientUserId = "property-patient-" + propertyCase;
+  const bufferMs = bufferMinutes * 60_000;
+  const durationMs = durationMinutes * 60_000;
+  const hasPrevious = propertyCase % 3 === 0;
+  const previousStart = scheduleStart - (1 + nextPropertyInt(72 * 60)) * 60_000;
+  const previousDuration = 5 + nextPropertyInt(476);
+  const previous = hasPrevious
+    ? {
+        doctorId,
+        patientUserId,
+        schedule: new Date(previousStart).toISOString(),
+        durationMinutes: previousDuration,
+      }
+    : null;
+
+  const generatedLocks = buildAppointmentScheduleLocks({
+    doctorId,
+    patientUserId,
+    schedule: new Date(scheduleStart).toISOString(),
+    durationMinutes,
+    timeZone,
+    doctorBufferMinutes: bufferMinutes,
+    previous,
+  }, propertyLockSecret);
+
+  const expectedLockIdentities = new Set();
+  function addExpectedLockDates(resourceType, resourceId, intervalStart, intervalEnd) {
+    const dates = getClinicDatesCovered(intervalStart, intervalEnd, timeZone);
+    assert.deepEqual(
+      dates,
+      [...new Set(dates)].sort(),
+      "clinic-local date coverage must be unique and sorted",
+    );
+    assert.equal(dates[0], clinicDateKeyForProperty(intervalStart, timeZone));
+    assert.equal(dates.at(-1), clinicDateKeyForProperty(intervalEnd - 1, timeZone));
+    for (const clinicDate of dates) {
+      expectedLockIdentities.add(resourceType + "|" + resourceId + "|" + clinicDate);
+    }
+  }
+
+  addExpectedLockDates("doctor", doctorId, scheduleStart - bufferMs, scheduleStart + durationMs + bufferMs);
+  addExpectedLockDates("patient", patientUserId, scheduleStart, scheduleStart + durationMs);
+  if (previous) {
+    const previousStartMs = Date.parse(previous.schedule);
+    const previousDurationMs = previous.durationMinutes * 60_000;
+    addExpectedLockDates("doctor", doctorId, previousStartMs - bufferMs, previousStartMs + previousDurationMs + bufferMs);
+    addExpectedLockDates("patient", patientUserId, previousStartMs, previousStartMs + previousDurationMs);
+  }
+
+  const actualLockIdentities = generatedLocks.map(lock =>
+    lock.resourceType + "|" + lock.resourceId + "|" + lock.clinicDate
+  );
+  assert.deepEqual(
+    actualLockIdentities.slice().sort(),
+    [...expectedLockIdentities].sort(),
+    "schedule locks must exactly cover current and previous resource/date intervals",
+  );
+
+  const rowIds = generatedLocks.map(lock => lock.rowId);
+  assert.equal(new Set(rowIds).size, rowIds.length, "one schedule-lock row may exist per resource and clinic date");
+  assert.deepEqual(
+    rowIds,
+    rowIds.slice().sort((left, right) => left.localeCompare(right)),
+    "schedule-lock row IDs must be returned in stable sorted order",
+  );
+
+  for (const lock of generatedLocks) {
+    assert.match(lock.rowId, /^sl-[a-f0-9]{33}$/);
+    assert.equal(
+      lock.rowId,
+      deriveScheduleLockRowId(lock.resourceType, lock.resourceId, lock.clinicDate, propertyLockSecret),
+      "schedule-lock IDs must deterministically encode their resource/date identity",
+    );
+    assert.notEqual(
+      lock.rowId,
+      deriveScheduleLockRowId(lock.resourceType, lock.resourceId, lock.clinicDate, propertyLockSecret + "-other"),
+      "schedule-lock IDs must be isolated by the dedicated secret",
+    );
+    const identity = lock.resourceType + "|" + lock.resourceId + "|" + lock.clinicDate;
+    const existingIdentity = observedLockIdentities.get(lock.rowId);
+    assert.ok(
+      existingIdentity === undefined || existingIdentity === identity,
+      "different resource/date identities must not share a schedule-lock row ID",
+    );
+    observedLockIdentities.set(lock.rowId, identity);
+  }
+}
+
+// Seeded waitlist occupancy invariants compare the production helper with the
+// half-open interval overlap rule for active, expired and non-offered records.
+for (let propertyCase = 0; propertyCase < 120; propertyCase += 1) {
+  const now = Date.UTC(2027, 0, 1) + nextPropertyInt(365 * 24 * 60) * 60_000;
+  const windowStart = now + (nextPropertyInt(8 * 60) - 4 * 60) * 60_000;
+  const windowEnd = windowStart + (5 + nextPropertyInt(240)) * 60_000;
+  const providerBufferMinutes = nextPropertyInt(121);
+  const bufferMs = providerBufferMinutes * 60_000;
+  const offers = Array.from({ length: 5 }, () => ({
+    status: ["offered", "accepted", "declined", "cancelled"][nextPropertyInt(4)],
+    offeredSchedule: new Date(windowStart + (nextPropertyInt(8 * 60) - 4 * 60) * 60_000).toISOString(),
+    offerExpiresAt: new Date(now + (nextPropertyInt(60 * 60) - 12 * 60) * 60_000).toISOString(),
+    durationMinutes: 5 + nextPropertyInt(476),
+  }));
+  const expectedOverlap = offers.some(offer => {
+    if (offer.status !== "offered" || Date.parse(offer.offerExpiresAt) <= now) return false;
+    const offeredStart = Date.parse(offer.offeredSchedule);
+    const offeredEnd = offeredStart + offer.durationMinutes * 60_000;
+    return offeredStart < windowEnd + bufferMs && windowStart - bufferMs < offeredEnd;
+  });
+  assert.equal(
+    hasActiveWaitlistOfferOverlap(offers, windowStart, windowEnd, providerBufferMinutes, now),
+    expectedOverlap,
+    "waitlist occupancy must match the active, unexpired half-open overlap rule",
+  );
+}
+
+// Strict interval boundaries must not be treated as overlaps.
+const propertyBoundaryNow = Date.UTC(2027, 3, 1, 8, 0, 0);
+const propertyBoundaryStart = propertyBoundaryNow + 2 * 60 * 60 * 1000;
+const propertyBoundaryEnd = propertyBoundaryStart + 60 * 60 * 1000;
+const propertyBoundaryBufferMs = 15 * 60 * 1000;
+const touchingAfter = {
+  status: "offered",
+  offeredSchedule: new Date(propertyBoundaryEnd + propertyBoundaryBufferMs).toISOString(),
+  offerExpiresAt: new Date(propertyBoundaryNow + 6 * 60 * 60 * 1000).toISOString(),
+  durationMinutes: 30,
+};
+const touchingBefore = {
+  status: "offered",
+  offeredSchedule: new Date(propertyBoundaryStart - propertyBoundaryBufferMs - 30 * 60 * 1000).toISOString(),
+  offerExpiresAt: new Date(propertyBoundaryNow + 6 * 60 * 60 * 1000).toISOString(),
+  durationMinutes: 30,
+};
+assert.equal(hasActiveWaitlistOfferOverlap([touchingAfter], propertyBoundaryStart, propertyBoundaryEnd, 15, propertyBoundaryNow), false);
+assert.equal(hasActiveWaitlistOfferOverlap([touchingBefore], propertyBoundaryStart, propertyBoundaryEnd, 15, propertyBoundaryNow), false);
+
+// Seeded OTP properties exercise namespace separation, deterministic HMAC IDs,
+// rate-limit thresholds, window expiry and per-token verification lockouts.
+const propertyOtpScopes = ["email", "ip", "verify-ip"];
+for (let propertyCase = 0; propertyCase < 100; propertyCase += 1) {
+  const identifier = "property-identifier-" + propertyCase + "@example.test";
+  const secret = "property-otp-secret-" + propertyCase + "-0123456789abcdef";
+  const ids = propertyOtpScopes.map(scope => buildOtpRateLimitRowId(scope, identifier, secret));
+  assert.equal(new Set(ids).size, propertyOtpScopes.length, "OTP rate-limit scopes must have distinct namespaces");
+  for (let index = 0; index < propertyOtpScopes.length; index += 1) {
+    const scope = propertyOtpScopes[index];
+    assert.equal(ids[index].length, 36, "OTP row IDs must fit the Appwrite row ID limit");
+    assert.equal(ids[index], buildOtpRateLimitRowId(scope, identifier, secret), "OTP HMAC IDs must be deterministic");
+    assert.notEqual(ids[index], buildOtpRateLimitRowId(scope, identifier, secret + "-rotated"));
+    assert.ok(!ids[index].includes(identifier), "raw identity data must not appear in OTP row IDs");
+  }
+}
+
+for (const limit of [1, 2, 3, 5, 10, 20]) {
+  for (let propertyCase = 0; propertyCase < 12; propertyCase += 1) {
+    const windowMs = (1 + nextPropertyInt(60)) * 60_000;
+    const start = Date.UTC(2027, 0, 1) + nextPropertyInt(365 * 24 * 60) * 60_000;
+    let record = null;
+    for (let attempt = 1; attempt <= limit; attempt += 1) {
+      const decision = evaluateOtpRateLimit(record, start + attempt * 1000, limit, windowMs);
+      assert.equal(decision.allowed, true, "each request below the configured OTP limit must be allowed");
+      assert.equal(decision.failures, attempt, "OTP failure/request count must increase monotonically within the window");
+      record = decision;
+    }
+    const denied = evaluateOtpRateLimit(record, start + (limit + 1) * 1000, limit, windowMs);
+    assert.equal(denied.allowed, false, "the first request beyond the OTP limit must be denied");
+    const reset = evaluateOtpRateLimit(record, Date.parse(record.lockedUntil) + 1, limit, windowMs);
+    assert.equal(reset.allowed, true, "an expired OTP window must reset");
+    assert.equal(reset.failures, 1, "an expired OTP window must start a fresh counter");
+  }
+}
+
+for (let propertyCase = 0; propertyCase < 60; propertyCase += 1) {
+  const maxAttempts = 2 + nextPropertyInt(9);
+  const windowMs = (1 + nextPropertyInt(20)) * 60_000;
+  const start = Date.UTC(2027, 0, 1) + nextPropertyInt(365 * 24 * 60) * 60_000;
+  let record = null;
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    const decision = evaluateOtpVerificationAttempt(record, start + attempt * 1000, maxAttempts, windowMs);
+    assert.equal(decision.allowed, true, "the configured final OTP attempt itself remains available for a correct code");
+    assert.equal(decision.failures, attempt);
+    record = decision;
+  }
+  const locked = evaluateOtpVerificationAttempt(record, start + (maxAttempts + 1) * 1000, maxAttempts, windowMs);
+  assert.equal(locked.allowed, false, "attempts after the configured maximum must be denied during lockout");
+  const reset = evaluateOtpVerificationAttempt(record, Date.parse(record.lockedUntil) + 1, maxAttempts, windowMs);
+  assert.equal(reset.allowed, true, "expired OTP verification lockouts must reset");
+  assert.equal(reset.failures, 1);
+  assert.equal(reset.lockedUntil, null);
+}
+
+console.log("PASS: seeded scheduling-lock, clinic-date, waitlist-overlap and OTP rate-limit invariants.");
+
 function createScheduleLockDbDouble() {
   const rows = new Map();
   const transactions = new Map();
