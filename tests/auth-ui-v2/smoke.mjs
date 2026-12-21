@@ -25,15 +25,32 @@ async function open(route, width = 1440, theme = "dark") {
   return page;
 }
 
+async function toggleThemeAndWait(page, targetTheme) {
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const currentTheme = await page.locator(".auth-v2").getAttribute("data-theme");
+    if (currentTheme === targetTheme) return;
+
+    const buttonName = currentTheme === "dark" ? "Use light mode" : "Use dark mode";
+    await page.getByRole("button", { name: buttonName }).click();
+    try {
+      await page.waitForFunction(
+        (expectedTheme) => document.querySelector(".auth-v2")?.getAttribute("data-theme") === expectedTheme,
+        targetTheme,
+        { timeout: 300 },
+      );
+      return;
+    } catch {
+      // The server-rendered control can be visible before React attaches its
+      // event handlers. Retry until the hydrated control changes its state.
+    }
+  }
+
+  throw new Error("Auth theme toggle did not respond after client hydration.");
+}
+
 async function ensureClientHydrated(page) {
-  await page.getByRole("button", { name: "Use light mode" }).click();
-  await page.waitForFunction(
-    () => document.querySelector(".auth-v2")?.getAttribute("data-theme") === "light",
-  );
-  await page.getByRole("button", { name: "Use dark mode" }).click();
-  await page.waitForFunction(
-    () => document.querySelector(".auth-v2")?.getAttribute("data-theme") === "dark",
-  );
+  await toggleThemeAndWait(page, "light");
+  await toggleThemeAndWait(page, "dark");
 }
 try {
   const surfaces = [
