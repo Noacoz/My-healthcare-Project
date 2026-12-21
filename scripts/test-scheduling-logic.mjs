@@ -2824,9 +2824,14 @@ const dashboardFeedbackSource = await readFile(
   new URL("../components/feedback/DashboardFeedbackProvider.tsx", import.meta.url),
   "utf8",
 );
-assert.match(dashboardFeedbackSource, /aria-live="polite"/, "global action feedback must be announced to assistive technology");
+assert.match(dashboardFeedbackSource, /role="region" aria-label="Action notifications" aria-live="polite"/, "the live action-feedback container must be a named landmark");
 assert.match(dashboardFeedbackSource, /window\.setTimeout/, "action feedback must dismiss without blocking the workflow");
 assert.match(dashboardFeedbackSource, /toast\.variant === "error"/, "errors must remain visible longer than routine confirmations");
+const authFrameSource = await readFile(
+  new URL("../components/auth/AuthFrame.tsx", import.meta.url),
+  "utf8",
+);
+assert.match(authFrameSource, /aria-label=\{language === "en" \? "Kiswahili" : "English"\}/, "language toggle accessible name must include its visible text");
 
 const notificationCenterSource = await readFile(
   new URL("../components/notifications/NotificationCenter.tsx", import.meta.url),
@@ -2836,6 +2841,12 @@ assert.match(notificationCenterSource, /getMyNotifications\(\)/, "live updates m
 assert.match(notificationCenterSource, /setInterval\(refreshNotifications, 45_000\)/, "notifications must refresh while the dashboard is active");
 assert.match(notificationCenterSource, /document\.visibilityState !== "visible"/, "notification polling must pause while the tab is hidden");
 assert.match(notificationCenterSource, /seenIds\.current\.has/, "notifications must not toast repeatedly across polling cycles");
+assert.match(notificationCenterSource, /<details className="relative">/, "the recipient inbox must be available through a keyboard-accessible dashboard control");
+const dashboardShellSource = await readFile(
+  new URL("../components/dashboard/DashboardShell.tsx", import.meta.url),
+  "utf8",
+);
+assert.match(dashboardShellSource, /<NotificationCenter \/>/, "the notification inbox must be mounted in the shared workspace shell");
 
 const availabilityManagerSource = await readFile(
   new URL("../components/doctor/DoctorAvailabilityManager.tsx", import.meta.url),
@@ -2845,6 +2856,15 @@ assert.match(availabilityManagerSource, /title: "Availability published"/, "a do
 assert.match(availabilityManagerSource, /publishedOnce \? "Publish another window" : "Publish availability"/, "the publish action must change state after it succeeds");
 assert.match(availabilityManagerSource, /title: "Time off saved"/, "time-off changes must be confirmed");
 assert.match(availabilityManagerSource, /title: "Availability cancelled"/, "availability cancellation must be confirmed");
+assert.match(availabilityManagerSource, /result\.warning \? "warning" : "success"/, "availability saves with failed audit follow-up must be reported as saved-with-warning");
+assert.match(availabilityManagerSource, /title: "Time off was not saved"/, "failed time-off actions must produce an error confirmation");
+assert.match(availabilityManagerSource, /title: "Availability was not cancelled"/, "failed availability cancellation must produce an error confirmation");
+const availabilityActionSource = await readFile(
+  new URL("../lib/actions/availability.actions.ts", import.meta.url),
+  "utf8",
+);
+assert.match(availabilityActionSource, /const auditRecorded = await createCarePulseAuditEvent/, "availability state changes must verify whether the audit event was recorded");
+assert.match(availabilityActionSource, /administrator activity log could not be updated/, "audit follow-up failure must be surfaced without claiming the saved availability action failed");
 
 for (const [file, marker] of [
   ["app/admin/page.tsx", "Operational priorities"],
@@ -2867,10 +2887,20 @@ const adminActivitySource = await readFile(
   "utf8",
 );
 assert.match(adminActivitySource, /getAdminAuditTrail\(\)/, "administrator activity must refresh using the existing permission-checked audit action");
-assert.match(adminActivitySource, /doctor_availability\.created/, "doctor availability publication must surface in the administrator activity feed");
-assert.match(adminActivitySource, /waitlist\.joined/, "new waitlist requests must surface in the administrator activity feed");
-assert.match(adminActivitySource, /waitlist\.cancelled/, "waitlist withdrawals must surface in the administrator activity feed");
-assert.match(adminActivitySource, /waitlist\.offer_declined/, "declined waitlist offers must surface in the administrator activity feed");
+assert.match(adminActivitySource, /getAdminAuditTrail\(\)/, "the activity list must continue using the permission-checked audit action");
+const adminNotifierSource = await readFile(
+  new URL("../components/admin/AdminActivityNotifier.tsx", import.meta.url),
+  "utf8",
+);
+assert.match(adminNotifierSource, /getAdminAuditTrail\(\)/, "workspace-wide admin alerts must use the permission-checked audit action");
+assert.match(adminNotifierSource, /doctor_availability\.created/, "doctor availability publication must alert administrators");
+assert.match(adminNotifierSource, /doctor_availability\.blocked/, "doctor time-off blocks must alert administrators");
+assert.match(adminNotifierSource, /doctor_availability\.cancelled/, "doctor availability cancellation must alert administrators");
+assert.match(adminNotifierSource, /waitlist\.joined/, "new waitlist requests must alert administrators");
+assert.match(adminNotifierSource, /waitlist\.cancelled/, "waitlist withdrawals must alert administrators");
+assert.match(adminNotifierSource, /waitlist\.offer_declined/, "declined waitlist offers must alert administrators");
+assert.match(adminNotifierSource, /setInterval\(refreshActivity, 45_000\)/, "admin alerts must refresh throughout the workspace");
+assert.match(dashboardShellSource, /adminPermissions\?\.includes\("audit:read"\)/, "admin audit alerts must only mount for users with audit permission");
 assert.match(adminActivitySource, /setInterval\(refreshActivity, 45_000\)/, "the administrator activity panel must refresh while visible");
 
 for (const file of [
