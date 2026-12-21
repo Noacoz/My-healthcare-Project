@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
-import { headers } from "next/headers";
 import { Plus_Jakarta_Sans as FontSans } from "next/font/google";
+import { headers } from "next/headers";
 import { ThemeProvider } from "next-themes";
 
 import { AuthAwareAssistant } from "@/components/auth/AuthAwareAssistant";
