@@ -114,7 +114,8 @@ export async function reviewAppointmentChangeRequest(input: unknown) {
       tableId: APPOINTMENT_REQUESTS_TABLE,
       rowId: values.requestId,
     });
-    if (request.status !== "pending" || request.pendingKey !== request.appointmentId) {
+    if (request.status !== "pending" || request.pendingKey !== request.appointmentId ||
+        !["cancel", "reschedule"].includes(String(request.requestType))) {
       return { success: false as const, error: "This request has already been reviewed or is no longer active." };
     }
 
