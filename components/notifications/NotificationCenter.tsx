@@ -4,9 +4,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { useActionFeedback } from "@/components/feedback/DashboardFeedbackProvider";
-import { getMyNotifications } from "@/lib/actions/notification.actions";
-
 import {
+  getMyNotifications,
   markAllNotificationsRead,
   markNotificationRead,
 } from "@/lib/actions/notification.actions";

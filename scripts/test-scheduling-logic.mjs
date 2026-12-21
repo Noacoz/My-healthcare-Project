@@ -2817,3 +2817,64 @@ assert.ok(doctorOutcome.includes("updateRowIfSnapshotCurrentInTransaction("), "d
 assert.ok(doctorOutcome.includes('expectedUpdatedAt: String(appointmentSnapshot.$updatedAt || "")'), "doctor outcome updates must compare the original appointment version");
 assert.ok(doctorOutcome.indexOf("transactionId, commit: true") < doctorOutcome.indexOf("const sideEffects"), "appointment outcome transaction must commit before notification and audit side effects");
 assert.ok(doctorOutcome.includes("transactionId, rollback: true"), "failed doctor outcome requests must roll back an open transaction");
+
+
+// Dashboard UX regression contracts: persistent inbox polling, action feedback and role-specific queues.
+const dashboardFeedbackSource = await readFile(
+  new URL("../components/feedback/DashboardFeedbackProvider.tsx", import.meta.url),
+  "utf8",
+);
+assert.match(dashboardFeedbackSource, /aria-live="polite"/, "global action feedback must be announced to assistive technology");
+assert.match(dashboardFeedbackSource, /window\.setTimeout/, "action feedback must dismiss without blocking the workflow");
+assert.match(dashboardFeedbackSource, /toast\.variant === "error"/, "errors must remain visible longer than routine confirmations");
+
+const notificationCenterSource = await readFile(
+  new URL("../components/notifications/NotificationCenter.tsx", import.meta.url),
+  "utf8",
+);
+assert.match(notificationCenterSource, /getMyNotifications\(\)/, "live updates must use the authenticated recipient-scoped notification action");
+assert.match(notificationCenterSource, /setInterval\(refreshNotifications, 45_000\)/, "notifications must refresh while the dashboard is active");
+assert.match(notificationCenterSource, /document\.visibilityState !== "visible"/, "notification polling must pause while the tab is hidden");
+assert.match(notificationCenterSource, /seenIds\.current\.has/, "notifications must not toast repeatedly across polling cycles");
+
+const availabilityManagerSource = await readFile(
+  new URL("../components/doctor/DoctorAvailabilityManager.tsx", import.meta.url),
+  "utf8",
+);
+assert.match(availabilityManagerSource, /title: "Availability published"/, "a doctor must receive confirmation when availability is published");
+assert.match(availabilityManagerSource, /publishedOnce \? "Publish another window" : "Publish availability"/, "the publish action must change state after it succeeds");
+assert.match(availabilityManagerSource, /title: "Time off saved"/, "time-off changes must be confirmed");
+assert.match(availabilityManagerSource, /title: "Availability cancelled"/, "availability cancellation must be confirmed");
+
+for (const [file, marker] of [
+  ["app/admin/page.tsx", "Operational priorities"],
+  ["app/doctor/page.tsx", "Your next actions"],
+  ["app/patients/[userId]/dashboard/page.tsx", "Your care at a glance"],
+]) {
+  const source = await readFile(new URL("../" + file, import.meta.url), "utf8");
+  assert.ok(source.includes(marker), file + " must include its role-specific action center");
+}
+
+const adminDashboardSource = await readFile(
+  new URL("../app/admin/page.tsx", import.meta.url),
+  "utf8",
+);
+assert.match(adminDashboardSource, /permissions\.has\("audit:read"\) \? getAdminAuditTrail\(\)/, "the dashboard audit feed must be loaded only for audit-authorized administrators");
+assert.match(adminDashboardSource, /Recent operations activity/, "the administrator landing page must surface recorded operations events");
+
+for (const file of [
+  "../components/doctor/DoctorAppointmentControls.tsx",
+  "../components/doctor/DoctorOutcomeControls.tsx",
+  "../components/doctor/DoctorEncounterForms.tsx",
+  "../components/doctor/ReviewLabResultButton.tsx",
+  "../components/PatientAppointmentControls.tsx",
+  "../components/patient/PatientAppointmentNegotiation.tsx",
+  "../components/MedicalRecordUploadForm.tsx",
+  "../components/patient/MedicalRecordSharingControl.tsx",
+  "../components/PatientClinicalHistoryEditor.tsx",
+  "../components/PatientProfileEditor.tsx",
+  "../components/admin/IamRoleManager.tsx",
+]) {
+  const source = await readFile(new URL(file, import.meta.url), "utf8");
+  assert.match(source, /useActionFeedback/, file + " must use the shared action feedback system");
+}
