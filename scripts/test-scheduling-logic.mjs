@@ -3015,3 +3015,237 @@ const adminOperationsActivitySource = await readFile(
 );
 assert.match(adminOperationsActivitySource, /showAuditTrailLink && <a href="\/admin\/reports"/, "the audit report link must be hidden when reports:read is not granted");
 assert.match(adminOperationsActivitySource, /id="operations-activity"/, "the permission-safe dashboard activity destination must exist");
+
+const adminDoctorEditorActionSource = await readFile(
+  new URL("../lib/actions/admin.actions.ts", import.meta.url),
+  "utf8",
+);
+const adminDoctorEditorStart = adminDoctorEditorActionSource.indexOf("export async function updateDoctorProfessionalProfile(");
+assert.ok(adminDoctorEditorStart >= 0, "administrator doctor identity correction action must exist");
+const adminDoctorEditorAction = adminDoctorEditorActionSource.slice(adminDoctorEditorStart);
+assert.match(adminDoctorEditorAction, /requireAdminPermission\("doctors:manage"\)/, "doctor identity correction must require doctors:manage");
+assert.match(adminDoctorEditorAction, /updateDoctorProfessionalProfileSchema\.safeParse\(input\)/, "doctor identity correction must validate a strict server-side schema");
+assert.match(adminDoctorEditorAction, /updateRowIfSnapshotCurrent\(tablesDB/, "doctor identity correction must use a snapshot-checked transaction");
+assert.match(adminDoctorEditorAction, /expectedUpdatedAt/, "doctor identity correction must reject stale profile edits");
+assert.match(adminDoctorEditorAction, /createCarePulseAuditEvent\(/, "doctor identity correction must record an audit event");
+assert.match(adminDoctorEditorAction, /warning: auditRecorded \? undefined/, "doctor identity correction must surface audit-write failure after a successful update");
+const adminDoctorDirectoryPageSource = await readFile(
+  new URL("../app/admin/doctors/page.tsx", import.meta.url),
+  "utf8",
+);
+assert.match(adminDoctorDirectoryPageSource, /canManageDoctors && \(/, "only doctors:manage users may see doctor identity mutation controls");
+assert.match(adminDoctorDirectoryPageSource, /<AdminDoctorProfileEditor/, "the administrator doctor directory must expose the audited identity editor");
+
+const {
+  canApproveAppointmentChange,
+  isValidPatientAppointmentChange,
+  isValidAppointmentChangeReview,
+} = await loadTypeScriptModule("lib/appointment-change-request.ts");
+
+assert.equal(isValidPatientAppointmentChange({
+  appointmentId: "appt-1",
+  type: "cancel",
+  cancellationReason: "No longer available",
+}), true);
+assert.equal(isValidPatientAppointmentChange({
+  appointmentId: "appt-1",
+  type: "reschedule",
+  schedule: new Date("2027-01-20T09:00:00.000Z"),
+  reason: "Need a later time",
+}), true);
+assert.equal(isValidPatientAppointmentChange({
+  appointmentId: "appt-1",
+  type: "reschedule",
+  schedule: "not-a-date",
+  reason: "Need a later time",
+}), false);
+assert.equal(isValidPatientAppointmentChange({
+  appointmentId: "appt-1",
+  type: "reschedule",
+  schedule: new Date("2027-01-20T09:00:00.000Z"),
+  reason: "Need a later time",
+  userId: "injected-user",
+}), false);
+assert.equal(isValidAppointmentChangeReview({
+  requestId: "request-1",
+  decision: "reject",
+  reviewReason: "The requested time is unavailable.",
+}), true);
+assert.equal(isValidAppointmentChangeReview({
+  requestId: "request-1",
+  decision: "reject",
+  reviewReason: " ",
+}), false);
+assert.equal(canApproveAppointmentChange({
+  appointmentUpdatedAt: "2026-12-21T10:00:00.000Z",
+  requestSnapshot: "2026-12-21T10:00:00.000Z",
+  appointmentUserId: "patient-1",
+  requestPatientUserId: "patient-1",
+  appointmentStatus: "scheduled",
+  requestOriginalStatus: "scheduled",
+  appointmentSchedule: "2027-01-20T09:00:00.000Z",
+  requestOriginalSchedule: "2027-01-20T09:00:00.000Z",
+}), true);
+assert.equal(canApproveAppointmentChange({
+  appointmentUpdatedAt: "2026-12-21T11:00:00.000Z",
+  requestSnapshot: "2026-12-21T10:00:00.000Z",
+  appointmentUserId: "patient-1",
+  requestPatientUserId: "patient-1",
+  appointmentStatus: "scheduled",
+  requestOriginalStatus: "scheduled",
+  appointmentSchedule: "2027-01-20T09:00:00.000Z",
+  requestOriginalSchedule: "2027-01-20T09:00:00.000Z",
+}), false, "stale appointment snapshots must never be approved");
+
+const appointmentRequestActionSource = await readFile(
+  new URL("../lib/actions/appointment-request.actions.ts", import.meta.url),
+  "utf8",
+);
+const approvalStart = appointmentRequestActionSource.indexOf("export async function reviewAppointmentChangeRequest(");
+assert.ok(approvalStart >= 0, "administrator appointment request review action must exist");
+const approvalActionSource = appointmentRequestActionSource.slice(approvalStart);
+assert.match(approvalActionSource, /requireAdminPermission\("appointments:manage"\)/, "only appointment managers may review change requests");
+assert.match(approvalActionSource, /withAppointmentScheduleLocks\(lockInput, async transactionId =>/, "approval must reserve the shared appointment schedule mutex");
+assert.match(approvalActionSource, /currentRequest\.status !== "pending"/, "approval must revalidate the pending request state inside the mutex transaction");
+assert.match(approvalActionSource, /canApproveAppointmentChange\(/, "approval must revalidate appointment ownership, state and original snapshot");
+assert.match(approvalActionSource, /assertDoctorAvailability\(/, "reschedule approval must revalidate doctor availability under the mutex");
+assert.match(approvalActionSource, /assertPatientAvailability\(/, "reschedule approval must revalidate patient availability under the mutex");
+assert.match(approvalActionSource, /updateRowIfSnapshotCurrentInTransaction\(tablesDB,[\s\S]*?\}, transactionId\)/, "appointment and request transitions must be snapshot-checked inside the transaction");
+assert.match(approvalActionSource, /APPOINTMENT_SCHEDULE_CONFLICT/, "a competing booking conflict must be returned safely");
+assert.match(appointmentRequestActionSource, /APPOINTMENT_REQUESTS_ENABLED = process\.env\.APPOINTMENT_REQUESTS_ENABLED === "true"/, "the admin request workflow must remain disabled unless explicitly enabled server-side");
+
+const patientAppointmentActionSource = await readFile(
+  new URL("../lib/actions/patient-appointment.actions.ts", import.meta.url),
+  "utf8",
+);
+const patientRequestBranchStart = patientAppointmentActionSource.indexOf("if (APPOINTMENT_REQUESTS_ENABLED) {");
+const patientRequestBranchEnd = patientAppointmentActionSource.indexOf("let data: Record<string, unknown>;", patientRequestBranchStart);
+assert.ok(patientRequestBranchStart >= 0 && patientRequestBranchEnd > patientRequestBranchStart, "patient admin-approval branch must be isolated behind the server-side feature flag");
+const patientRequestBranch = patientAppointmentActionSource.slice(patientRequestBranchStart, patientRequestBranchEnd);
+assert.match(patientRequestBranch, /tablesDB\.createRow\(/, "the patient approval flow must create a separate request row");
+assert.doesNotMatch(patientRequestBranch, /tablesDB\.updateRow\(|updateRowIfSnapshotCurrent\(/, "submitting a request must never mutate the underlying appointment");
+assert.match(patientRequestBranch, /resourceType: "appointment"/, "request notifications must use an already-supported Appwrite notification resource type");
+assert.match(patientAppointmentActionSource, /const APPOINTMENT_REQUESTS_ENABLED = process\.env\.APPOINTMENT_REQUESTS_ENABLED === "true"/, "the patient approval workflow must default off");
+
+const adminRequestNotifierSource = await readFile(
+  new URL("../components/admin/AdminAppointmentRequestNotifier.tsx", import.meta.url),
+  "utf8",
+);
+assert.match(adminRequestNotifierSource, /getAdminAppointmentChangeRequests\(\)/, "appointment managers must receive request notifications through their own authorized action");
+assert.match(adminRequestNotifierSource, /New patient appointment request/, "a newly submitted patient request must create an operational alert");
+const dashboardShellRequestNotifierSource = await readFile(
+  new URL("../components/dashboard/DashboardShell.tsx", import.meta.url),
+  "utf8",
+);
+assert.match(dashboardShellRequestNotifierSource, /appointmentRequestsEnabled && adminPermissions\?\.includes\("appointments:manage"\)/, "request alerts must mount only for enabled appointment managers");
+const adminLayoutRequestFlagSource = await readFile(
+  new URL("../app/admin/layout.tsx", import.meta.url),
+  "utf8",
+);
+assert.match(adminLayoutRequestFlagSource, /appointmentRequestsEnabled=\{process\.env\.APPOINTMENT_REQUESTS_ENABLED === "true"\}/, "admin notification polling must follow the private server-side feature flag");
+const patientAppointmentUiSource = await readFile(
+  new URL("../components/PatientAppointmentControls.tsx", import.meta.url),
+  "utf8",
+);
+assert.match(patientAppointmentUiSource, /approvalWorkflowEnabled/, "patient appointment controls must explain the enabled approval workflow");
+assert.match(patientAppointmentUiSource, /rescheduleReason/, "the reschedule request form must collect a reason when admin approval is enabled");
+const adminAppointmentPageSource = await readFile(
+  new URL("../app/admin/appointments/page.tsx", import.meta.url),
+  "utf8",
+);
+assert.match(adminAppointmentPageSource, /appointmentRequestsEnabled && \(/, "the administrator request panel must only render when the server feature flag is enabled");
+
+
+const persistedLockRows = new Map([
+  ["doctor-lock-2027-01-20", {
+    $id: "doctor-lock-2027-01-20",
+    resourceType: "doctor",
+    resourceId: "doctor-1",
+    clinicDate: "2027-01-20",
+    revision: 4,
+  }],
+]);
+const stagedLockWrites = new Map();
+const fakeLockDb = {
+  async getRow({ rowId, transactionId }) {
+    const staged = stagedLockWrites.get(transactionId)?.get(rowId);
+    if (staged) return { ...staged.data };
+    const persisted = persistedLockRows.get(rowId);
+    if (!persisted) {
+      const error = new Error("Not found");
+      error.code = 404;
+      throw error;
+    }
+    return { ...persisted };
+  },
+  async createRow({ rowId, transactionId, data }) {
+    const writes = stagedLockWrites.get(transactionId) || new Map();
+    writes.set(rowId, { data: { $id: rowId, ...data }, baseRevision: null });
+    stagedLockWrites.set(transactionId, writes);
+    return { $id: rowId, ...data };
+  },
+  async updateRow({ rowId, transactionId, data }) {
+    const current = await this.getRow({ rowId, transactionId });
+    const writes = stagedLockWrites.get(transactionId) || new Map();
+    const prior = writes.get(rowId);
+    writes.set(rowId, {
+      data: { ...current, ...data },
+      baseRevision: prior ? prior.baseRevision : persistedLockRows.get(rowId)?.revision ?? null,
+    });
+    stagedLockWrites.set(transactionId, writes);
+    return { ...current, ...data };
+  },
+  async commit(transactionId) {
+    const writes = stagedLockWrites.get(transactionId) || new Map();
+    for (const [rowId, write] of writes) {
+      const persisted = persistedLockRows.get(rowId);
+      const currentRevision = persisted?.revision ?? null;
+      if (currentRevision !== write.baseRevision) {
+        const error = new Error("Concurrent transaction conflict");
+        error.code = 409;
+        throw error;
+      }
+    }
+    for (const [rowId, write] of writes) persistedLockRows.set(rowId, write.data);
+    stagedLockWrites.delete(transactionId);
+  },
+};
+const lockDescriptor = [{
+  rowId: "doctor-lock-2027-01-20",
+  resourceType: "doctor",
+  resourceId: "doctor-1",
+  clinicDate: "2027-01-20",
+}];
+await Promise.all([
+  reserveAppointmentScheduleLocks(fakeLockDb, "carepulse", "appointment_schedule_locks", lockDescriptor, "request-a"),
+  reserveAppointmentScheduleLocks(fakeLockDb, "carepulse", "appointment_schedule_locks", lockDescriptor, "request-b"),
+]);
+await fakeLockDb.commit("request-a");
+await assert.rejects(
+  () => fakeLockDb.commit("request-b"),
+  error => error && error.code === 409,
+  "two concurrent requests for the same schedule lock must not both commit",
+);
+assert.equal(persistedLockRows.get("doctor-lock-2027-01-20").revision, 5);
+const appointmentRequestTestMigrationSource = await readFile(
+  new URL("../scripts/provision-appointment-requests-test-project.mjs", import.meta.url),
+  "utf8",
+);
+assert.match(appointmentRequestTestMigrationSource, /APPWRITE_TEST_PROJECT_ID/, "appointment request migration must require a dedicated test project");
+assert.match(appointmentRequestTestMigrationSource, /projectId === productionProjectId/, "appointment request migration must refuse the configured production project");
+assert.match(appointmentRequestTestMigrationSource, /APPWRITE_TEST_ENDPOINT/, "appointment request migration must not reuse production endpoint configuration");
+assert.match(appointmentRequestTestMigrationSource, /protocol !== "https:"/, "appointment request migration must require HTTPS");
+assert.match(appointmentRequestTestMigrationSource, /CAREPULSE_ALLOW_APPOINTMENT_REQUESTS_SCHEMA_CHANGE/, "appointment request migration must require an explicit apply guard");
+assert.match(appointmentRequestTestMigrationSource, /rowSecurity: true/, "appointment request table must enable row-level security");
+assert.match(appointmentRequestTestMigrationSource, /permissions: \[\]/, "appointment request table must have no table-level permissions");
+assert.doesNotMatch(appointmentRequestTestMigrationSource, /updateEnumColumn|notifications|appointment_change_request/, "appointment request migration must not change existing notification enums");
+const appwriteConfigForRequests = JSON.parse(await readFile(
+  new URL("../appwrite.config.json", import.meta.url),
+  "utf8",
+));
+assert.equal(
+  appwriteConfigForRequests.tables.some(table => table.$id === "appointment_requests"),
+  false,
+  "the unapproved appointment request table must not be added to the production Appwrite CLI schema",
+);
+

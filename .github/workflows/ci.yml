@@ -47,6 +47,7 @@ jobs:
           node --check scripts/provision-appointment-negotiation.mjs
           node --check scripts/provision-operations-suite.mjs
           node --check scripts/provision-appointment-schedule-locks.mjs
+          node --check scripts/provision-appointment-requests-test-project.mjs
 
       - name: Validate Cloudflare scheduler source and configuration
         run: |

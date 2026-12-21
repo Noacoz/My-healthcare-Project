@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CarePulse — Auth UI concepts</title>
+<style>
+:root{font-family:Inter,ui-sans-serif,system-ui,sans-serif;color-scheme:light dark}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);transition:background 160ms,color 160ms}
+body.calm{--bg:#f4f8f7;--surface:#fff;--ink:#163b39;--muted:#49635f;--accent:#0b6e69;--soft:#ddeee9;--border:#d6e4df}
+body.calm.dark{--bg:#10201f;--surface:#192d2b;--ink:#f2f8f6;--muted:#b7c7c3;--accent:#67d8c8;--soft:#274c46;--border:#38534f}
+body.night{--bg:#f3f6fa;--surface:#fff;--ink:#12253a;--muted:#526176;--accent:#125f68;--soft:#e0edf0;--border:#d9e2eb}
+body.night.dark{--bg:#0d1524;--surface:#182539;--ink:#f5f7fa;--muted:#b9c5d5;--accent:#69d9de;--soft:#1d354b;--border:#42546d}
+body.guided{--bg:#f9f7f1;--surface:#fff;--ink:#212c3d;--muted:#506075;--accent:#345a82;--soft:#e7edf5;--border:#e5e0d4}
+body.guided.dark{--bg:#121c2b;--surface:#1b293b;--ink:#f3f6fa;--muted:#bac5d2;--accent:#8bb7ea;--soft:#2c4058;--border:#3b4b60}
+button,input{font:inherit}button{cursor:pointer}button,.field{min-height:48px;border-radius:12px}button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+header{height:76px;display:flex;align-items:center;justify-content:space-between;padding:0 clamp(18px,5vw,72px);border-bottom:1px solid var(--border)}
+.brand{display:flex;align-items:center;gap:12px;font-weight:750;letter-spacing:-.04em}.pulse{width:34px;height:24px}.pulse path{stroke:var(--accent);stroke-width:2.5;fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:60;animation:pulse 2.3s ease-in-out infinite}@keyframes pulse{0%,100%{stroke-dashoffset:0}50%{stroke-dashoffset:18}}
+.controls{display:flex;gap:8px;flex-wrap:wrap}.controls select,.controls button{background:var(--surface);color:var(--ink);border:1px solid var(--border);padding:9px 12px}
+main{max-width:1180px;margin:auto;padding:clamp(24px,5vw,72px) 20px;display:grid;grid-template-columns:1fr minmax(300px,440px);gap:clamp(32px,7vw,90px);align-items:center}
+.intro h1{font-size:clamp(2.2rem,5vw,4.7rem);line-height:1.03;letter-spacing:-.055em;max-width:10ch;margin:18px 0}
+.intro p{font-size:1.06rem;color:var(--muted);max-width:45ch;line-height:1.7}.art{margin-top:38px;background:var(--soft);border-radius:22px;padding:28px;max-width:460px}
+.art svg{width:100%;height:auto}.rail{display:none;color:var(--muted);font-size:.8rem;margin-bottom:24px}.rail span{display:inline-block;background:var(--soft);padding:8px 12px;border-radius:20px;margin-right:6px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:24px;padding:clamp(22px,4vw,36px);box-shadow:0 18px 55px #142a2612}
+.card h2{font-size:1.75rem;letter-spacing:-.04em;margin:0 0 8px}.muted{color:var(--muted);line-height:1.55}.field-label{display:block;font-weight:650;margin:22px 0 8px}.field{width:100%;border:1px solid var(--border);background:var(--bg);color:var(--ink);padding:0 14px}.primary{margin-top:18px;width:100%;background:var(--accent);color:white;border:0;font-weight:700;padding:12px}.dark .primary{color:#092421}.privacy{font-size:.78rem;color:var(--muted);margin-top:18px}.otp{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}.otp input{text-align:center;width:100%;height:54px;min-width:0;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--ink);font-size:1.2rem}
+[hidden]{display:none!important}
+body.night .card{backdrop-filter:blur(12px);box-shadow:0 20px 70px #0015}
+body.guided .rail{display:block}
+@media(max-width:760px){main{grid-template-columns:1fr;gap:26px;padding-top:32px}.intro h1{max-width:15ch;font-size:2.5rem}.art{display:none}.card{padding:24px}.controls{max-width:58vw}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style></head>
+<body class="calm">
+<header><div class="brand"><svg class="pulse" viewBox="0 0 64 28" aria-hidden="true"><path d="M2 15h14l6-9 9 19 8-14 5 4h18"/></svg>CarePulse</div><div class="controls"><select id="concept" aria-label="Choose design concept"><option value="calm">Clinical Calm</option><option value="guided">Guided Journey</option><option value="night">Night Ward</option></select><button id="theme" type="button">Toggle theme</button></div></header>
+<main><section class="intro"><p class="muted">A calmer way to care, connected.</p><h1 id="headline">Care that keeps you moving forward.</h1><p id="subhead">Your health journey, clearly organised. Sign in to view your care and stay connected with your clinic.</p><div class="art"><svg viewBox="0 0 430 140" role="img" aria-label="Original pulse line illustration"><path d="M8 82h75l20-42 38 78 40-63 24 27h215" fill="none" stroke="var(--accent)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="385" cy="82" r="7" fill="var(--accent)"/></svg></div></section>
+<section class="card"><div class="rail" aria-label="Sign-in progress"><span>Email</span><span>Verification code</span></div><div id="email-step"><h2>Welcome back</h2><p class="muted">Enter your email to continue to your secure patient portal.</p><label class="field-label" for="email">Email address</label><input class="field" id="email" type="email" autocomplete="email" placeholder="you@example.com"><button class="primary" id="continue" type="button">Continue</button><p class="privacy">Your information stays private and is handled securely.</p></div><div id="code-step" hidden><h2>Check your email</h2><p class="muted">Enter the six-digit code. This prototype does not send or verify a real code.</p><label class="field-label" for="otp0">Verification code</label><div class="otp" id="otp"><input id="otp0" aria-label="Digit 1" inputmode="numeric" autocomplete="one-time-code" maxlength="1"><input aria-label="Digit 2" inputmode="numeric" maxlength="1"><input aria-label="Digit 3" inputmode="numeric" maxlength="1"><input aria-label="Digit 4" inputmode="numeric" maxlength="1"><input aria-label="Digit 5" inputmode="numeric" maxlength="1"><input aria-label="Digit 6" inputmode="numeric" maxlength="1"></div><button class="primary" id="back" type="button">Back to email</button></div></section></main>
+<script>
+const params=new URLSearchParams(location.search),concept=params.get('concept'),theme=params.get('theme');const select=document.querySelector('#concept');if(['calm','guided','night'].includes(concept))select.value=concept;if(theme==='dark')document.body.classList.add('dark');
+function apply(){document.body.className=select.value+(document.body.classList.contains('dark')?' dark':'');const guided=select.value==='guided';document.querySelector('#headline').textContent=guided?'One step at a time.':'Care that keeps you moving forward.';document.querySelector('#subhead').textContent=guided?'A clear path through every step of your care journey.':'Your health journey, clearly organised. Sign in to view your care and stay connected with your clinic.'}
+select.addEventListener('change',apply);document.querySelector('#theme').addEventListener('click',()=>{document.body.classList.toggle('dark');apply()});apply();
+document.querySelector('#continue').addEventListener('click',()=>{document.querySelector('#email-step').hidden=true;document.querySelector('#code-step').hidden=false;document.querySelector('#otp0').focus()});
+document.querySelector('#back').addEventListener('click',()=>{document.querySelector('#code-step').hidden=true;document.querySelector('#email-step').hidden=false;document.querySelector('#email').focus()});
+const inputs=[...document.querySelectorAll('#otp input')];inputs.forEach((input,index)=>{input.addEventListener('input',()=>{input.value=input.value.replace(/\D/g,'').slice(-1);if(input.value&&inputs[index+1])inputs[index+1].focus()});input.addEventListener('keydown',e=>{if(e.key==='Backspace'&&!input.value&&inputs[index-1])inputs[index-1].focus()});input.addEventListener('paste',e=>{e.preventDefault();const v=e.clipboardData.getData('text').replace(/\D/g,'').slice(0,6);inputs.forEach((el,i)=>el.value=v[i]||'');inputs[Math.min(v.length,5)].focus()})});
+</script></body></html>

@@ -9,6 +9,7 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { AdminActivityNotifier } from "@/components/admin/AdminActivityNotifier";
+import { AdminAppointmentRequestNotifier } from "@/components/admin/AdminAppointmentRequestNotifier";
 import { DoctorWaitlistActivity } from "@/components/doctor/DoctorWaitlistActivity";
 import { LogoutButton } from "@/components/LogoutButton";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
@@ -89,12 +90,14 @@ export function DashboardShell({
   crossRoleAccess = false,
   patientUserId,
   adminPermissions,
+  appointmentRequestsEnabled = false,
 }: {
   role: DashboardRole;
   children: ReactNode;
   crossRoleAccess?: boolean;
   patientUserId?: string;
   adminPermissions?: string[];
+  appointmentRequestsEnabled?: boolean;
 }) {
   const pathname = usePathname();
   const config = getNavigation(role, patientUserId, adminPermissions);
@@ -136,6 +139,7 @@ export function DashboardShell({
           <div className="cp-topbar-actions">
             <NotificationCenter />
             {role === "admin" && pathname !== "/admin" && adminPermissions?.includes("audit:read") && <AdminActivityNotifier />}
+            {role === "admin" && appointmentRequestsEnabled && adminPermissions?.includes("appointments:manage") && <AdminAppointmentRequestNotifier />}
             {role === "doctor" && <DoctorWaitlistActivity />}
             {role === "patient" && <PatientWaitlistActivity />}
             {crossRoleAccess && (

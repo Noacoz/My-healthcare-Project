@@ -1,5 +1,6 @@
 
 import { AdminDoctorForm } from "@/components/admin/AdminDoctorForm";
+import { AdminDoctorProfileEditor } from "@/components/admin/AdminDoctorProfileEditor";
 import { DoctorStatusButton } from "@/components/admin/DoctorStatusButton";
 import { PasskeyModal } from "@/components/PasskeyModal";
 import { getAdminDoctorDirectory } from "@/lib/actions/admin.actions";
@@ -84,7 +85,18 @@ export default async function AdminDoctorsPage() {
                         {doctor.isActive ? "Active" : "Inactive"}
                       </span>
                     </div>
-                    {canManageDoctors && <DoctorStatusButton doctorId={doctor.$id} isActive={doctor.isActive} />}
+                    {canManageDoctors && (
+                      <div className="space-y-2">
+                        <DoctorStatusButton doctorId={doctor.$id} isActive={doctor.isActive} />
+                        <AdminDoctorProfileEditor doctor={{
+                          $id: doctor.$id,
+                          name: doctor.name,
+                          specialty: doctor.specialty,
+                          department: doctor.department,
+                          licenseNumber: doctor.licenseNumber,
+                        }} />
+                      </div>
+                    )}
                   </article>
                 ))}
               </div>
