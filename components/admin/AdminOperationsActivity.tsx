@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { useActionFeedback } from "@/components/feedback/DashboardFeedbackProvider";
 import { getAdminAuditTrail } from "@/lib/actions/audit.actions";
 
 type AdminAuditEvent = {
@@ -22,7 +21,6 @@ export function AdminOperationsActivity({
   timezone: string;
 }) {
   const [events, setEvents] = useState(initialEvents.slice(0, 4));
-  const { notify } = useActionFeedback();
   const seenIds = useRef(new Set(initialEvents.map((event) => event.$id)));
   const pollInFlight = useRef(false);
 
@@ -42,31 +40,7 @@ export function AdminOperationsActivity({
         latest.forEach((event) => seenIds.current.add(event.$id));
         setEvents(latest.slice(0, 4));
 
-        const operationalAlerts: Record<string, { title: string; message: string }> = {
-          "doctor_availability.created": {
-            title: "Doctor availability published",
-            message: "A clinician has published a new appointment window. The clinic availability calendar has been updated.",
-          },
-          "waitlist.joined": {
-            title: "New cancellation waitlist request",
-            message: "A patient joined the cancellation waitlist. Review the active requests in the admin waitlist.",
-          },
-          "waitlist.cancelled": {
-            title: "Waitlist request withdrawn",
-            message: "A patient withdrew a cancellation waitlist request.",
-          },
-          "waitlist.offer_declined": {
-            title: "Waitlist offer declined",
-            message: "A patient declined a cancellation waitlist offer. The next matching patient can be considered.",
-          },
-        };
 
-        for (const event of incoming) {
-          const alert = operationalAlerts[event.action];
-          if (!alert) continue;
-          notify({ variant: "info", title: alert.title, message: alert.message });
-          if (incoming.length > 3) break;
-        }
       } catch {
         // A temporary audit read failure must not interrupt the administrator workspace.
       } finally {
@@ -95,7 +69,7 @@ export function AdminOperationsActivity({
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-dark-400 px-5 py-4">
         <div>
           <h2 id="admin-operations-activity-title" className="font-semibold">Recent operations activity</h2>
-          <p className="mt-1 text-xs text-dark-600">Live audit activity · clinician availability updates are surfaced as alerts.</p>
+          <p className="mt-1 text-xs text-dark-600">Recent audit events · live alerts are available throughout the administrator workspace.</p>
         </div>
         <a href="/admin/reports" className="text-xs font-semibold text-green-300 hover:text-white">Open audit trail</a>
       </div>
