@@ -163,7 +163,7 @@ export function CarePulseAssistant() {
 
           <footer className="border-t border-dark-400 p-3">
             <p className="px-1 text-[10px] leading-4 text-dark-600">
-              Choose a predefined topic. No free-text messages or chat history are sent. Appointment metrics AI remains disabled until the required privacy, retention, processor and cross-border approvals are verified. This assistant is not for medical advice or emergencies.
+              Choose a predefined topic. No free-text messages or chat history are sent. Appointment metrics AI remains disabled until privacy, retention, processor, cross-border and rate-limit safeguards are verified. This assistant is not for medical advice or emergencies.
             </p>
           </footer>
         </section>
