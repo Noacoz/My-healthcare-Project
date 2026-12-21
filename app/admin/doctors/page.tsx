@@ -1,7 +1,7 @@
 
 import { AdminDoctorForm } from "@/components/admin/AdminDoctorForm";
-import { DoctorStatusButton } from "@/components/admin/DoctorStatusButton";
 import { AdminDoctorProfileEditor } from "@/components/admin/AdminDoctorProfileEditor";
+import { DoctorStatusButton } from "@/components/admin/DoctorStatusButton";
 import { PasskeyModal } from "@/components/PasskeyModal";
 import { getAdminDoctorDirectory } from "@/lib/actions/admin.actions";
 import { requireAdminPermission } from "@/lib/auth";
