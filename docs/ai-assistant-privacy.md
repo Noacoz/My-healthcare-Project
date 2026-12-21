@@ -47,7 +47,7 @@ The route requires all of the following production variables to equal `true`:
 | `CAREPULSE_AI_CROSS_BORDER_REVIEW_APPROVED` | Complete and document the transfer assessment and required safeguards for processing by a provider whose data location may be outside Kenya. |
 | `CAREPULSE_AI_RATE_LIMIT_VERIFIED` | Verify that the project has an active route-specific WAF rate-limit rule and that the limit is effective before enabling any provider calls. |
 
-All five gates are independent. Having a Groq API key or enabling the model in Vercel does not satisfy them. None of these flags should be populated until the supporting evidence has been reviewed. The code change does not add or modify any Vercel environment variable.
+All six gates are independent. Having a Groq API key or enabling the model in Vercel does not satisfy them. None of these flags should be populated until the supporting evidence has been reviewed. The code change does not add or modify any Vercel environment variable.
 
 Groq's current data documentation says inference requests are not retained by default, but it may temporarily retain inputs and outputs for reliability or abuse investigations for up to 30 days. It describes Zero Data Retention as an opt-out from that storage. Groq also documents US-based GCP data storage. Re-check the provider's current terms and console settings before approval:
 
