@@ -2955,7 +2955,8 @@ const patientWaitlistActivitySource = await readFile(
   "utf8",
 );
 assert.match(patientWaitlistActivitySource, /getMyWaitlistActivity\(\)/, "patient waitlist monitoring must use the authenticated lightweight status action");
-assert.match(patientWaitlistActivitySource, /previousStatus === "waiting" && entry.status === "offered"/, "new waitlist offers must notify the patient");
+assert.match(patientWaitlistActivitySource, /if \(changed\) router\.refresh\(\)/, "patient waitlist changes must refresh the portal on any workspace route");
+assert.doesNotMatch(patientWaitlistActivitySource, /useActionFeedback|notify\(/, "the patient waitlist watcher must not duplicate the persistent inbox offer notification");
 assert.match(patientWaitlistActivitySource, /setInterval\(refreshWaitlist, 45_000\)/, "patient waitlist activity must refresh while the portal is visible");
 assert.match(dashboardShellSource, /role === "patient" && <PatientWaitlistActivity \/>/, "patient waitlist updates must be monitored on all patient workspace routes");
 const waitlistActionsSource = await readFile(
