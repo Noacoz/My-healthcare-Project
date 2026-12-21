@@ -12,6 +12,7 @@ import {
   isCarePulseExternalAssistantApproved,
   isCarePulseExternalAssistantRole,
   parseCarePulseAssistantIntent,
+  suppressAppointmentMetricBreakdown,
   type CarePulseAssistantIntent,
 } from "@/lib/ai-assistant-policy";
 
@@ -108,21 +109,21 @@ async function getOperationalMetrics(
     ),
   ]);
 
-  const suppressSmallCount = (count: number) =>
-    count < MINIMUM_AGGREGATE_COUNT ? null : count;
-
-  const statusCounts = Object.fromEntries(
-    APPOINTMENT_STATUSES.map((status, index) => [
-      status,
-      suppressSmallCount(statusResults[index].total),
-    ])
+  const safeMetrics = suppressAppointmentMetricBreakdown(
+    totalResult.total,
+    Object.fromEntries(
+      APPOINTMENT_STATUSES.map((status, index) => [
+        status,
+        statusResults[index].total,
+      ])
+    ),
+    MINIMUM_AGGREGATE_COUNT,
   );
 
   return {
-    totalAppointments: suppressSmallCount(totalResult.total),
-    statusCounts,
+    ...safeMetrics,
     suppressedValueMeaning:
-      "A null count means fewer than five records and is intentionally suppressed.",
+      "A null count means fewer than five records or a value suppressed to prevent subtraction-based disclosure.",
     minimumAggregateCount: MINIMUM_AGGREGATE_COUNT,
     scope:
       role === "admin"
