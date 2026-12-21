@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 
 import ts from "typescript";
 
@@ -107,6 +107,101 @@ assert.match(
   /APPOINTMENT_SCHEDULE_LOCKS_NOT_CONFIGURED:\s*"The clinic's scheduling protection is temporarily unavailable\. No appointment change was saved\. Contact the clinic administrator before retrying\."/,
   "doctor appointment controls must translate an unavailable schedule-lock service into a safe actionable message",
 );
+
+async function collectRuntimeSourceFiles(directoryUrl) {
+  const entries = await readdir(directoryUrl, { withFileTypes: true });
+  const files = [];
+  for (const entry of entries) {
+    const entryUrl = new URL(entry.name + (entry.isDirectory() ? "/" : ""), directoryUrl);
+    if (entry.isDirectory()) {
+      files.push(...await collectRuntimeSourceFiles(entryUrl));
+    } else if (/\.(?:ts|tsx|js|mjs)$/.test(entry.name)) {
+      files.push(entryUrl);
+    }
+  }
+  return files;
+}
+
+const auditWriterSource = await readFile(
+  new URL("../lib/server/operations.ts", import.meta.url),
+  "utf8",
+);
+const auditWriterStart = auditWriterSource.indexOf("export async function createCarePulseAuditEvent(");
+assert.ok(auditWriterStart >= 0, "the shared append-only audit writer must exist");
+const auditWriter = auditWriterSource.slice(auditWriterStart);
+assert.match(
+  auditWriter,
+  /tablesDB\.createRow\(/,
+  "audit events must be inserted as new rows",
+);
+assert.doesNotMatch(
+  auditWriter,
+  /tablesDB\.(?:updateRow|deleteRow|deleteRows)\s*\(/,
+  "the shared audit writer must not update or delete existing audit events",
+);
+assert.match(
+  auditWriter,
+  /tableId:\s*AUDIT_LOG_COLLECTION_ID/,
+  "the shared audit writer must target the protected audit table",
+);
+
+const auditReaderSource = await readFile(
+  new URL("../lib/actions/audit.actions.ts", import.meta.url),
+  "utf8",
+);
+const auditReaderStart = auditReaderSource.indexOf("export async function getAdminAuditTrail(");
+assert.ok(auditReaderStart >= 0, "the admin audit reader must exist");
+const auditReader = auditReaderSource.slice(auditReaderStart);
+const auditPermissionCheck = auditReader.indexOf('await requireAdminPermission("audit:read")');
+const auditRowsQuery = auditReader.indexOf("tablesDB.listRows(");
+assert.ok(
+  auditPermissionCheck >= 0 && auditRowsQuery > auditPermissionCheck,
+  "audit:read permission must be checked before audit rows are queried",
+);
+assert.match(
+  auditReader,
+  /Query\.orderDesc\("\$createdAt"\)/,
+  "audit trail must return newest events first",
+);
+assert.match(
+  auditReader,
+  /Query\.limit\(50\)/,
+  "audit trail reads must be bounded",
+);
+assert.doesNotMatch(
+  auditReader,
+  /tablesDB\.(?:createRow|updateRow|deleteRow|deleteRows)\s*\(/,
+  "the admin audit reader must remain read-only",
+);
+
+const reportsPageAuditSource = await readFile(
+  new URL("../app/admin/reports/page.tsx", import.meta.url),
+  "utf8",
+);
+assert.match(
+  reportsPageAuditSource,
+  /permissions\.has\("audit:read"\)\s*\?\s*getAdminAuditTrail\(\)/,
+  "reports page must not request audit events for roles without audit:read",
+);
+
+const auditTableAccessFiles = [
+  ...await collectRuntimeSourceFiles(new URL("../lib/actions/", import.meta.url)),
+  ...await collectRuntimeSourceFiles(new URL("../lib/server/", import.meta.url)),
+  ...await collectRuntimeSourceFiles(new URL("../app/api/", import.meta.url)),
+];
+for (const fileUrl of auditTableAccessFiles) {
+  const source = await readFile(fileUrl, "utf8");
+  const referencesAuditTable =
+    source.includes("AUDIT_LOG_COLLECTION_ID") || /["']audit_logs["']/.test(source);
+  if (!referencesAuditTable) continue;
+  const allowedCentralModule =
+    fileUrl.pathname.endsWith("/lib/server/operations.ts") ||
+    fileUrl.pathname.endsWith("/lib/actions/audit.actions.ts");
+  assert.ok(
+    allowedCentralModule,
+    "audit table access must stay centralized in the create-only writer and permission-gated reader: " + fileUrl.pathname,
+  );
+}
 
 const sessionPolicyNow = Date.parse("2026-12-21T06:00:00.000Z");
 assert.equal(
