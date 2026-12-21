@@ -44,7 +44,7 @@ export function DoctorProfileForm({
 
     try {
       const result = profile
-        ? await updateMyDoctorProfile(values)
+        ? await updateMyDoctorProfile({ phone })
         : await createMyDoctorProfile(values);
 
       if (!result.success) {
@@ -83,6 +83,14 @@ export function DoctorProfileForm({
 
       {profile && (
         <div className="rounded-xl border border-dark-500 bg-dark-300 p-4">
+          <p className="text-sm leading-6 text-dark-700">
+            Professional name, specialty, department and licence number are controlled by clinic administrator review. This form can update your contact phone only; contact the clinic administrator to request a professional identity or credential correction.
+          </p>
+        </div>
+      )}
+
+      {profile && (
+        <div className="rounded-xl border border-dark-500 bg-dark-300 p-4">
           <p className="text-xs font-semibold uppercase tracking-wide text-dark-600">Verified account email</p>
           <p className="mt-1 break-all text-sm text-white">{profile.email}</p>
           {!profile.isActive && (
@@ -104,7 +112,8 @@ export function DoctorProfileForm({
             onChange={(event) => setName(event.target.value)}
             className="shad-input w-full rounded-lg border p-3"
             placeholder="Dr. Jane Doe"
-          />
+          readOnly={Boolean(profile)}
+            />
         </label>
 
         <label className="space-y-2 text-sm text-dark-700">
@@ -129,7 +138,8 @@ export function DoctorProfileForm({
             onChange={(event) => setSpecialty(event.target.value)}
             className="shad-input w-full rounded-lg border p-3"
             placeholder="Family medicine"
-          />
+          readOnly={Boolean(profile)}
+            />
         </label>
 
         <label className="space-y-2 text-sm text-dark-700">
@@ -140,7 +150,8 @@ export function DoctorProfileForm({
             onChange={(event) => setDepartment(event.target.value)}
             className="shad-input w-full rounded-lg border p-3"
             placeholder="Outpatient"
-          />
+          readOnly={Boolean(profile)}
+            />
         </label>
 
         <label className="space-y-2 text-sm text-dark-700 md:col-span-2">
@@ -151,7 +162,8 @@ export function DoctorProfileForm({
             onChange={(event) => setLicenseNumber(event.target.value)}
             className="shad-input w-full rounded-lg border p-3"
             placeholder="Enter your verified licence number"
-          />
+          readOnly={Boolean(profile)}
+            />
           <span className="block text-xs text-dark-600">
             Enter accurate professional details. The clinic must verify credentials before activation.
           </span>
@@ -166,7 +178,7 @@ export function DoctorProfileForm({
             disabled={pending}
             className="rounded-xl bg-green-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-green-500 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {pending ? "Saving profile..." : profile ? "Save profile changes" : "Submit profile for review"}
+            {pending ? "Saving profile..." : profile ? "Save contact details" : "Submit profile for review"}
           </button>
         </div>
       </form>
