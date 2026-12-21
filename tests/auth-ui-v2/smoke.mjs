@@ -133,6 +133,7 @@ try {
   assert.equal(await patient.locator("footer").count(), 1);
   assert.ok(await patient.getByLabel("Full name").isVisible());
   assert.ok(await patient.getByLabel("Email address").isVisible());
+  assert.equal(await patient.locator(".PhoneInputCountrySelect").inputValue(), "KE", "The Kenyan patient portal must default phone entry to Kenya");
   await patient.keyboard.press("Tab");
   assert.notEqual(await patient.evaluate(() => document.activeElement?.tagName), "BODY");
   const focusOutline = await patient.evaluate(() => getComputedStyle(document.activeElement).outlineStyle);
