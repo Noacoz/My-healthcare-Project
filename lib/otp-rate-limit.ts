@@ -1,5 +1,8 @@
 import { createHmac } from "node:crypto";
 
+/** Appwrite TablesDB transaction TTL must be between 60 and 3,600 seconds. */
+export const OTP_RATE_LIMIT_TRANSACTION_TTL_SECONDS = 120;
+
 export type OtpRateLimitScope = "email" | "ip" | "verify-ip";
 
 export type OtpRateLimitRecord = {
