@@ -138,9 +138,9 @@ try {
   const focusOutline = await patient.evaluate(() => getComputedStyle(document.activeElement).outlineStyle);
   assert.notEqual(focusOutline, "none");
   const finishingBadge = patient.locator(".authv2-finishing-badge");
-  await patient.getByRole("button", { name: "Other sign-in options" }).click();
+  await patient.getByRole("button", { name: "Kiswahili" }).click();
   assert.equal((await finishingBadge.innerText()).trim(), "Huduma zilizounganishwa", "The finishing badge must switch to Swahili with the auth shell language");
-  await patient.getByRole("button", { name: "Chaguo zingine za kuingia" }).click();
+  await patient.getByRole("button", { name: "English" }).click();
   assert.equal((await finishingBadge.innerText()).trim(), "Care, connected", "The finishing badge must return to English");
   const pulseName = await patient.locator(".authv2-pulse-signal").evaluate((element) => getComputedStyle(element).animationName);
   assert.equal(pulseName, "authv2-pulse-run");
