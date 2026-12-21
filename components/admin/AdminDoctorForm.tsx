@@ -1,12 +1,14 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useActionFeedback } from "@/components/feedback/DashboardFeedbackProvider";
 import { useState } from "react";
 
 import { linkExistingDoctorAccount } from "@/lib/actions/admin.actions";
 
 export function AdminDoctorForm() {
   const router = useRouter();
+  const { notify } = useActionFeedback();
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [specialty, setSpecialty] = useState("");
@@ -33,10 +35,12 @@ export function AdminDoctorForm() {
 
       if (!result.success) {
         setError(result.error);
+        notify({ variant: "error", title: "Doctor account not linked", message: result.error });
         return;
       }
 
       setMessage(result.message);
+      notify({ variant: "success", title: "Doctor account linked", message: "The verified account has been linked to a clinical profile." });
       setEmail("");
       setName("");
       setSpecialty("");
@@ -45,6 +49,7 @@ export function AdminDoctorForm() {
       router.refresh();
     } catch {
       setError("The doctor profile could not be created.");
+      notify({ variant: "error", title: "Doctor account not linked", message: "Please verify the account and try again." });
     } finally {
       setPending(false);
     }

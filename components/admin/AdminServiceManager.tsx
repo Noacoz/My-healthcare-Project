@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { useActionFeedback } from "@/components/feedback/DashboardFeedbackProvider";
+
 import {
   createDepartment,
   createService,
@@ -37,6 +39,7 @@ export function AdminServiceManager({
   canManage?: boolean;
 }) {
   const router = useRouter();
+  const { notify } = useActionFeedback();
   const [departmentName, setDepartmentName] = useState("");
   const [departmentSlug, setDepartmentSlug] = useState("");
   const [departmentDescription, setDepartmentDescription] = useState("");
@@ -65,6 +68,7 @@ export function AdminServiceManager({
 
       if (!result.success) {
         setError(result.error);
+        notify({ variant: "error", title: "Department not created", message: result.error });
         return;
       }
 
@@ -72,9 +76,11 @@ export function AdminServiceManager({
       setDepartmentSlug("");
       setDepartmentDescription("");
       setMessage("Department created.");
+      notify({ variant: "success", title: "Department created", message: "The new department is available in the clinic catalogue." });
       router.refresh();
     } catch {
       setError("Department could not be created.");
+      notify({ variant: "error", title: "Department not created", message: "Please review the details and try again." });
     } finally {
       setPending(false);
     }
@@ -96,15 +102,18 @@ export function AdminServiceManager({
 
       if (!result.success) {
         setError(result.error);
+        notify({ variant: "error", title: "Service not created", message: result.error });
         return;
       }
 
       setServiceName("");
       setServiceDescription("");
       setMessage("Service created.");
+      notify({ variant: "success", title: "Service created", message: "The new service is available in the clinic catalogue." });
       router.refresh();
     } catch {
       setError("Service could not be created.");
+      notify({ variant: "error", title: "Service not created", message: "Please review the details and try again." });
     } finally {
       setPending(false);
     }
@@ -122,12 +131,15 @@ export function AdminServiceManager({
 
       if (!result.success) {
         setError(result.error);
+        notify({ variant: "error", title: "Department status not changed", message: result.error });
         return;
       }
 
+      notify({ variant: "success", title: department.isActive ? "Department deactivated" : "Department activated", message: "The clinic department status has been updated." });
       router.refresh();
     } catch {
       setError("Department status could not be changed.");
+      notify({ variant: "error", title: "Department status not changed", message: "Refresh the catalogue and try again." });
     } finally {
       setPending(false);
     }
@@ -142,12 +154,15 @@ export function AdminServiceManager({
 
       if (!result.success) {
         setError(result.error);
+        notify({ variant: "error", title: "Service status not changed", message: result.error });
         return;
       }
 
+      notify({ variant: "success", title: service.isActive ? "Service deactivated" : "Service activated", message: "The clinic service status has been updated." });
       router.refresh();
     } catch {
       setError("Service status could not be changed.");
+      notify({ variant: "error", title: "Service status not changed", message: "Refresh the catalogue and try again." });
     } finally {
       setPending(false);
     }

@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { useActionFeedback } from "@/components/feedback/DashboardFeedbackProvider";
+
 import { updateLabOrderProgress } from "@/lib/actions/clinical.actions";
 
 type LabOrder = {
@@ -57,6 +59,7 @@ export function AdminLabOrderManager({
   reason?: string;
 }) {
   const router = useRouter();
+  const { notify } = useActionFeedback();
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [pendingId, setPendingId] = useState("");
   const [feedback, setFeedback] = useState<Record<string, { message: string; error: boolean }>>({});
@@ -124,9 +127,12 @@ export function AdminLabOrderManager({
           ...current,
           [order.$id]: { message: result.error, error: true },
         }));
+        notify({ variant: "error", title: "Laboratory order not updated", message: result.error });
         return;
       }
 
+      const confirmationTitle = status === "collected" ? "Sample marked collected" : status === "processing" ? "Sample processing started" : status === "result_ready" ? "Lab result submitted for review" : "Lab order cancelled";
+      notify({ variant: result.warning ? "warning" : "success", title: confirmationTitle, message: result.warning || result.message });
       setFeedback((current) => ({
         ...current,
         [order.$id]: {
@@ -143,6 +149,7 @@ export function AdminLabOrderManager({
           error: true,
         },
       }));
+      notify({ variant: "error", title: "Laboratory order not updated", message: "Refresh the queue and try again." });
     } finally {
       setPendingId("");
     }
