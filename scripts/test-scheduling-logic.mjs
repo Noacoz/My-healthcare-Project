@@ -2876,13 +2876,13 @@ for (const [file, marker] of [
 }
 
 
-const patientDashboardSource = await readFile(
+const patientDashboardAppointmentActionsSource = await readFile(
   new URL("../app/patients/[userId]/dashboard/page.tsx", import.meta.url),
   "utf8",
 );
-assert.match(patientDashboardSource, /dashboard\/appointments/, "the patient dashboard appointment card must open the complete calendar and timeline route");
-assert.match(patientDashboardSource, /href: "#prescriptions"/, "the patient dashboard must link directly to the prescription summary");
-assert.match(patientDashboardSource, /id="prescriptions"/, "the patient prescription section must expose the dashboard card destination");
+assert.match(patientDashboardAppointmentActionsSource, /dashboard\/appointments/, "the patient dashboard appointment card must open the complete calendar and timeline route");
+assert.match(patientDashboardAppointmentActionsSource, /href: "#prescriptions"/, "the patient dashboard must link directly to the prescription summary");
+assert.match(patientDashboardAppointmentActionsSource, /id="prescriptions"/, "the patient prescription section must expose the dashboard card destination");
 const adminDashboardForCalendar = await readFile(
   new URL("../app/admin/page.tsx", import.meta.url),
   "utf8",
