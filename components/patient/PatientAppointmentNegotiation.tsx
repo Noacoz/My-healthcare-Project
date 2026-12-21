@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useActionFeedback } from "@/components/feedback/DashboardFeedbackProvider";
 import { useState } from "react";
 
 import { respondToDoctorAppointmentProposal } from "@/lib/actions/doctor-appointment.actions";
@@ -22,6 +23,7 @@ export function PatientAppointmentNegotiation({
   timezone: string;
 }) {
   const router = useRouter();
+  const { notify } = useActionFeedback();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -34,6 +36,7 @@ export function PatientAppointmentNegotiation({
       setMessage(response === "accept"
         ? "You accepted the new time. Your appointment is confirmed."
         : "You declined the proposed time. Use the appointment change request above to suggest another date.");
+      notify({ variant: "success", title: response === "accept" ? "New appointment time accepted" : "Proposed time declined", message: response === "accept" ? "Your appointment now uses the confirmed time." : "Your original appointment remains unchanged." });
       router.refresh();
     } catch (cause) {
       const code = cause instanceof Error ? cause.message : "";
@@ -46,6 +49,7 @@ export function PatientAppointmentNegotiation({
         : code === "DOCTOR_TIME_CONFLICT"
           ? "That time has just been booked by another patient. Request a different date."
           : cause instanceof Error ? cause.message : "Your response could not be saved.");
+      notify({ variant: "error", title: "Your response was not saved", message: cause instanceof Error ? cause.message : "Refresh your appointments and try again." });
     } finally { setBusy(false); }
   }
 

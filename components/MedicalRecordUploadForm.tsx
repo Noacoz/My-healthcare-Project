@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useActionFeedback } from "@/components/feedback/DashboardFeedbackProvider";
 import { useState } from "react";
 
 import { uploadMedicalRecord } from "@/lib/actions/clinical.actions";
@@ -13,6 +14,7 @@ export function MedicalRecordUploadForm({
   allowPatientSharing?: boolean;
 }) {
   const router = useRouter();
+  const { notify } = useActionFeedback();
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -35,15 +37,18 @@ export function MedicalRecordUploadForm({
 
       if (!result.success) {
         setError(result.error);
+        notify({ variant: "error", title: "Document not uploaded", message: result.error });
         return;
       }
 
       setMessage(result.message || "Medical record uploaded successfully.");
+      notify({ variant: result.warning ? "warning" : "success", title: "Medical document uploaded", message: result.warning || "Your document is now available in your records." });
       if (result.warning) setError(result.warning);
       formElement.reset();
       router.refresh();
     } catch {
       setError("The document could not be uploaded. Please try again.");
+      notify({ variant: "error", title: "Document not uploaded", message: "Please try again." });
     } finally {
       setPending(false);
     }
