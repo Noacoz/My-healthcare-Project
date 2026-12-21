@@ -12,15 +12,18 @@ type ActionMode = "closed" | "reschedule" | "cancel";
 export function PatientAppointmentControls({
   appointmentId,
   timezone,
+  approvalWorkflowEnabled = false,
 }: {
   appointmentId: string;
   timezone: string;
+  approvalWorkflowEnabled?: boolean;
 }) {
   const router = useRouter();
   const { notify } = useActionFeedback();
   const [mode, setMode] = useState<ActionMode>("closed");
   const [schedule, setSchedule] = useState("");
   const [reason, setReason] = useState("");
+  const [rescheduleReason, setRescheduleReason] = useState("");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
 
@@ -45,11 +48,19 @@ export function PatientAppointmentControls({
         appointmentId,
         type: "reschedule",
         schedule: selectedDate,
+        ...(approvalWorkflowEnabled ? { reason: rescheduleReason } : {}),
       });
 
       setMode("closed");
       setSchedule("");
-      notify({ variant: "success", title: "Time change requested", message: "Your current appointment stays in place until the doctor responds." });
+      setRescheduleReason("");
+      notify({
+        variant: "success",
+        title: approvalWorkflowEnabled ? "Time-change request submitted" : "Time change requested",
+        message: approvalWorkflowEnabled
+          ? "Your current appointment remains unchanged until an administrator reviews your request."
+          : "Your current appointment stays in place until the doctor responds.",
+      });
       router.refresh();
     } catch (submitError) {
       const message = submitError instanceof Error
@@ -76,7 +87,13 @@ export function PatientAppointmentControls({
 
       setMode("closed");
       setReason("");
-      notify({ variant: "success", title: "Appointment cancelled", message: "Your cancellation has been recorded and the clinic has been notified." });
+      notify({
+        variant: "success",
+        title: approvalWorkflowEnabled ? "Cancellation request submitted" : "Appointment cancelled",
+        message: approvalWorkflowEnabled
+          ? "Your current appointment remains unchanged until an administrator reviews your request."
+          : "Your cancellation has been recorded and the clinic has been notified.",
+      });
       router.refresh();
     } catch (submitError) {
       const message = submitError instanceof Error
@@ -112,7 +129,11 @@ export function PatientAppointmentControls({
 
       {mode === "reschedule" && (
         <form onSubmit={submitReschedule} className="space-y-3 rounded-xl border border-dark-500 bg-dark-400 p-4">
-          <p className="text-xs leading-5 text-dark-700">This sends a change request to your doctor. Your current appointment remains unchanged until the doctor confirms the new time.</p>
+          <p className="text-xs leading-5 text-dark-700">
+            {approvalWorkflowEnabled
+              ? "This sends a time-change request to the clinic. Your current appointment remains unchanged until an administrator approves it."
+              : "This sends a change request to your doctor. Your current appointment remains unchanged until the doctor confirms the new time."}
+          </p>
           <label className="block space-y-2 text-sm text-dark-700">
             <span>Preferred date and time ({timezone})</span>
             <input
@@ -123,14 +144,27 @@ export function PatientAppointmentControls({
               className="shad-input w-full rounded-md border p-3"
             />
           </label>
+          {approvalWorkflowEnabled && (
+            <label className="block space-y-2 text-sm text-dark-700">
+              <span>Reason for requesting a different time</span>
+              <textarea
+                required
+                minLength={2}
+                maxLength={500}
+                value={rescheduleReason}
+                onChange={(event) => setRescheduleReason(event.target.value)}
+                className="shad-textArea min-h-20 w-full rounded-md border p-3"
+              />
+            </label>
+          )}
           {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
           <div className="flex gap-2">
             <button
               type="submit"
-              disabled={pending}
+              disabled={pending || (approvalWorkflowEnabled && rescheduleReason.trim().length < 2)}
               className="rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
             >
-              {pending ? "Sending request..." : "Send time request"}
+              {pending ? "Sending request..." : approvalWorkflowEnabled ? "Submit time-change request" : "Send time request"}
             </button>
             <button
               type="button"
@@ -147,7 +181,7 @@ export function PatientAppointmentControls({
       {mode === "cancel" && (
         <form onSubmit={submitCancellation} className="space-y-3 rounded-xl border border-dark-500 bg-dark-400 p-4">
           <label className="block space-y-2 text-sm text-dark-700">
-            <span>Reason for cancellation</span>
+            <span>{approvalWorkflowEnabled ? "Reason for cancellation request" : "Reason for cancellation"}</span>
             <textarea
               required
               minLength={2}
@@ -165,7 +199,7 @@ export function PatientAppointmentControls({
               disabled={pending}
               className="rounded-lg bg-red-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
             >
-              {pending ? "Cancelling..." : "Confirm cancellation"}
+              {pending ? "Submitting..." : approvalWorkflowEnabled ? "Submit cancellation request" : "Confirm cancellation"}
             </button>
             <button
               type="button"
