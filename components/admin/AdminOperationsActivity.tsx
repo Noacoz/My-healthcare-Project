@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 
 import { useActionFeedback } from "@/components/feedback/DashboardFeedbackProvider";
-
 import { getAdminAuditTrail } from "@/lib/actions/audit.actions";
 
 type AdminAuditEvent = {
