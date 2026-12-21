@@ -1,6 +1,14 @@
 import { Query } from "node-appwrite";
 
 import {
+  getCarePulseStaticAssistantAnswer,
+  isCarePulseExternalAssistantApproved,
+  isCarePulseExternalAssistantRole,
+  parseCarePulseAssistantIntent,
+  suppressAppointmentMetricBreakdown,
+  type CarePulseAssistantIntent,
+} from "@/lib/ai-assistant-policy";
+import {
   APPOINTMENT_COLLECTION_ID,
   DATABASE_ID,
   DOCTOR_COLLECTION_ID,
@@ -12,7 +20,6 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 type AssistantRole = "admin" | "doctor" | "patient" | "visitor";
-type ChatMessage = { role: "user" | "assistant"; content: string };
 
 const APPOINTMENT_STATUSES = [
   "pending",
@@ -21,6 +28,9 @@ const APPOINTMENT_STATUSES = [
   "no_show",
   "cancelled",
 ] as const;
+
+const MAX_REQUEST_BYTES = 1024;
+const MINIMUM_AGGREGATE_COUNT = 5;
 
 async function resolveRole(): Promise<{
   role: AssistantRole;
@@ -43,12 +53,15 @@ async function resolveRole(): Promise<{
   try {
     const account = await requirePatient();
     return { role: "patient", accountId: account.$id };
-  } catch {}
-
-  return { role: "visitor" };
+  } catch {
+    return { role: "visitor" };
+  }
 }
 
-async function getOperationalMetrics(role: AssistantRole, accountId: string) {
+async function getOperationalMetrics(
+  role: "admin" | "doctor",
+  accountId: string,
+) {
   if (!DATABASE_ID || !APPOINTMENT_COLLECTION_ID) return null;
 
   let scopeQueries: string[] = [];
@@ -69,8 +82,6 @@ async function getOperationalMetrics(role: AssistantRole, accountId: string) {
 
     if (!profile || profile.isActive !== true) return null;
     scopeQueries = [Query.equal("doctorId", [String(profile.$id)])];
-  } else if (role === "patient") {
-    scopeQueries = [Query.equal("userId", [accountId])];
   }
 
   const base = {
@@ -98,64 +109,29 @@ async function getOperationalMetrics(role: AssistantRole, accountId: string) {
     ),
   ]);
 
-  const statusCounts = Object.fromEntries(
-    APPOINTMENT_STATUSES.map((status, index) => [
-      status,
-      statusResults[index].total,
-    ])
-  );
-  const knownStatusTotal = Object.values(statusCounts).reduce(
-    (sum, count) => sum + Number(count),
-    0
+  const safeMetrics = suppressAppointmentMetricBreakdown(
+    totalResult.total,
+    Object.fromEntries(
+      APPOINTMENT_STATUSES.map((status, index) => [
+        status,
+        statusResults[index].total,
+      ])
+    ),
+    MINIMUM_AGGREGATE_COUNT,
   );
 
   return {
-    totalAppointments: totalResult.total,
-    statusCounts,
-    otherStatusCount: Math.max(0, totalResult.total - knownStatusTotal),
+    ...safeMetrics,
+    suppressedValueMeaning:
+      "A null count means fewer than five records or a value suppressed to prevent subtraction-based disclosure.",
+    minimumAggregateCount: MINIMUM_AGGREGATE_COUNT,
     scope:
       role === "admin"
         ? "all clinic appointments"
-        : role === "doctor"
-          ? "appointments assigned to the signed-in doctor"
-          : "appointments belonging to the signed-in patient",
+        : "appointments assigned to the signed-in doctor",
     coverage:
-      "Counts come from Appwrite filtered totals, not the dashboard's recent-record display samples.",
+      "Counts are Appwrite filtered totals. No appointment rows, identifiers, names, contact details or clinical fields are included.",
   };
-}
-
-function validMessages(value: unknown): ChatMessage[] | null {
-  if (!Array.isArray(value) || value.length < 1 || value.length > 8) {
-    return null;
-  }
-
-  const messages: ChatMessage[] = [];
-  let totalCharacters = 0;
-
-  for (const item of value) {
-    if (
-      !item ||
-      typeof item !== "object" ||
-      !["user", "assistant"].includes((item as ChatMessage).role) ||
-      typeof (item as ChatMessage).content !== "string"
-    ) {
-      return null;
-    }
-
-    const content = (item as ChatMessage).content.trim();
-    if (!content || content.length > 1200) return null;
-
-    totalCharacters += content.length;
-    if (totalCharacters > 5000) return null;
-
-    messages.push({
-      role: (item as ChatMessage).role,
-      content,
-    });
-  }
-
-  if (messages[messages.length - 1]?.role !== "user") return null;
-  return messages;
 }
 
 function jsonResponse(body: Record<string, unknown>, status = 200) {
@@ -164,32 +140,78 @@ function jsonResponse(body: Record<string, unknown>, status = 200) {
     headers: {
       "Cache-Control": "private, no-store, max-age=0",
       "X-Content-Type-Options": "nosniff",
+      "X-Robots-Tag": "noindex, nofollow",
     },
   });
 }
 
-function instructionsFor(role: AssistantRole, metrics: unknown) {
-  const roleGuidance = {
-    admin:
-      "You are assisting a clinic administrator. Help interpret clinic-wide operational appointment metrics and explain workflow or reporting concepts.",
-    doctor:
-      "You are assisting a signed-in clinician. Help interpret only that clinician's aggregate appointment workload and explain CarePulse workflows. Never reveal or infer another clinician's or patient's information.",
-    patient:
-      "You are assisting a patient using the CarePulse portal. Explain portal features, appointment statuses, and how to contact their clinic. Do not disclose information about other patients or staff.",
-    visitor:
-      "You are answering general questions about CarePulse for a visitor. Explain public product features only. Do not imply that you can access an account or private records.",
-  }[role];
+function instructionsFor(
+  role: "admin" | "doctor",
+  metrics: unknown,
+) {
+  const roleGuidance = role === "admin"
+    ? "You are assisting a clinic administrator with clinic-wide aggregate appointment counts."
+    : "You are assisting a signed-in clinician with aggregate appointment counts assigned only to that clinician.";
 
   return [
-    "You are CarePulse AI, an operational and patient-portal assistant inside a healthcare management application.",
+    "You are CarePulse AI, a read-only operational reporting assistant.",
     roleGuidance,
-    "Use only the operational metrics included below. If metrics are unavailable, say so. Never invent counts, trends, appointments, policies, or capabilities.",
-    "The metrics are aggregate counts only. Do not ask for, expose, infer, or process patient names, contact details, identification numbers, diagnoses, prescriptions, medical records, or clinical notes.",
-    "You are not a medical professional and must not diagnose, recommend treatment, interpret symptoms, prescribe medication, or make clinical decisions. Direct medical questions to the patient's licensed clinician. For emergencies, tell the person to contact local emergency services immediately.",
-    "Do not make appointment changes, send notifications, access records, or claim to have performed actions. You are read-only and informational.",
-    "Be clear, practical, concise, and transparent about the limits of the available data.",
-    "Operational context (JSON): " + JSON.stringify(metrics ?? { available: false }),
+    "The application accepts only a fixed appointment-metrics intent. No user-entered text or chat history is supplied to you.",
+    "Use only the aggregate counts in the JSON context. A null count is deliberately suppressed because it is below the minimum reporting threshold; never infer or reconstruct it.",
+    "Do not infer patient outcomes, health status, diagnoses, treatment, clinician performance or any individual person's circumstances.",
+    "Do not request, reveal or process patient names, contact details, identifiers, appointment details, diagnoses, prescriptions, medical records or clinical notes.",
+    "Do not provide medical advice, diagnosis, treatment recommendations or clinical decisions. Direct medical questions to a licensed clinician. For emergencies, direct the person to local emergency services.",
+    "Do not claim to change appointments, send notifications or access records. You are informational and read-only.",
+    "Explain only the counts provided. Be concise and state when data is suppressed or unavailable.",
+    "Operational aggregate context (JSON): " + JSON.stringify(metrics),
   ].join("\n\n");
+}
+
+type IntentReadResult =
+  | { ok: true; intent: CarePulseAssistantIntent }
+  | { ok: false; error: { message: string; status: number } };
+
+async function readIntent(request: Request): Promise<IntentReadResult> {
+  const contentType = request.headers.get("content-type") || "";
+  if (!contentType.toLowerCase().includes("application/json")) {
+    return { ok: false, error: { message: "Send a JSON assistant request.", status: 415 } };
+  }
+
+  const declaredLength = Number(request.headers.get("content-length") || 0);
+  if (Number.isFinite(declaredLength) && declaredLength > MAX_REQUEST_BYTES) {
+    return { ok: false, error: { message: "The request is too large.", status: 413 } };
+  }
+
+  let rawBody: string;
+  try {
+    rawBody = await request.text();
+  } catch {
+    return { ok: false, error: { message: "The request body could not be read.", status: 400 } };
+  }
+
+  if (Buffer.byteLength(rawBody, "utf8") > MAX_REQUEST_BYTES) {
+    return { ok: false, error: { message: "The request is too large.", status: 413 } };
+  }
+
+  let body: unknown;
+  try {
+    body = JSON.parse(rawBody);
+  } catch {
+    return { ok: false, error: { message: "Send a valid JSON request.", status: 400 } };
+  }
+
+  const intent = parseCarePulseAssistantIntent(body);
+  if (!intent) {
+    return {
+      ok: false,
+      error: {
+        message: "Choose one of the available CarePulse assistant topics.",
+        status: 400,
+      },
+    };
+  }
+
+  return { ok: true, intent };
 }
 
 export async function POST(request: Request) {
@@ -198,57 +220,64 @@ export async function POST(request: Request) {
     return jsonResponse({ error: "This request is not allowed." }, 403);
   }
 
-  // External model processing is disabled by default for this clinical application.
-  // It must be explicitly enabled only after privacy, consent and processor reviews.
-  if (process.env.CAREPULSE_EXTERNAL_AI_ENABLED !== "true") {
-    return jsonResponse(
-      { error: "The CarePulse assistant is temporarily unavailable while privacy safeguards are being reviewed." },
-      503
-    );
+  const parsed = await readIntent(request);
+  if (!parsed.ok) {
+    return jsonResponse({ error: parsed.error.message }, parsed.error.status);
   }
 
-  const contentLength = Number(request.headers.get("content-length") || 0);
-  if (contentLength > 12000) {
-    return jsonResponse({ error: "The message is too large." }, 413);
+  const staticAnswer = getCarePulseStaticAssistantAnswer(parsed.intent);
+  if (staticAnswer) {
+    return jsonResponse({ answer: staticAnswer, role: "help" });
   }
 
   const identity = await resolveRole();
-  const body = await request.json().catch(() => null);
-  const messages = validMessages(body?.messages);
 
-  if (!messages) {
+  if (!isCarePulseExternalAssistantRole(identity.role) || !identity.accountId) {
+    return jsonResponse({
+      answer: "AI-generated appointment workload summaries are limited to authorised administrators and clinicians. Review your own appointments in the patient portal.",
+      role: identity.role,
+    });
+  }
+
+  // Fail closed unless every independent privacy/processor approval has been
+  // explicitly recorded in the production environment.
+  if (!isCarePulseExternalAssistantApproved(process.env)) {
     return jsonResponse(
-      { error: "Send a valid message of up to 1,200 characters." },
-      400
+      {
+        error: "AI appointment insights remain disabled until privacy, processor, retention, cross-border and rate-limit safeguards are verified.",
+      },
+      503,
     );
   }
 
   const groqApiKey = process.env.GROQ_API_KEY;
-
   if (!groqApiKey) {
     return jsonResponse(
-      { error: "The AI assistant is not configured yet. Please contact the CarePulse administrator." },
-      503
+      { error: "The AI provider is not configured. Contact the CarePulse administrator." },
+      503,
     );
   }
 
-  let metrics: unknown = null;
-  if (
-    identity.accountId &&
-    ["admin", "doctor", "patient"].includes(identity.role)
-  ) {
-    try {
-      metrics = await getOperationalMetrics(
-        identity.role,
-        identity.accountId
-      );
-    } catch (error: unknown) {
-      const appwriteError = error as { code?: number; type?: string };
-      console.error("CarePulse AI metrics lookup failed:", {
-        code: appwriteError?.code,
-        type: appwriteError?.type,
-      });
-    }
+  let metrics: Awaited<ReturnType<typeof getOperationalMetrics>>;
+  try {
+    metrics = await getOperationalMetrics(identity.role, identity.accountId);
+  } catch (error: unknown) {
+    const appwriteError = error as { code?: number; type?: string };
+    console.error("CarePulse AI aggregate metrics lookup failed:", {
+      code: appwriteError?.code,
+      type: appwriteError?.type,
+    });
+    return jsonResponse(
+      { error: "Authorised aggregate metrics are temporarily unavailable." },
+      503,
+    );
+  }
+
+  if (!metrics) {
+    return jsonResponse(
+      { error: "Authorised aggregate metrics are not available for this account." },
+      503,
+    );
   }
 
   try {
@@ -264,59 +293,65 @@ export async function POST(request: Request) {
           model: process.env.CARE_PULSE_AI_MODEL || "openai/gpt-oss-120b",
           messages: [
             { role: "system", content: instructionsFor(identity.role, metrics) },
-            ...messages,
+            {
+              role: "user",
+              content: "Explain the supplied aggregate appointment counts. Do not add assumptions.",
+            },
           ],
-          max_tokens: 650,
-          temperature: 0.2,
+          max_tokens: 350,
+          temperature: 0.1,
         }),
         cache: "no-store",
-        signal: AbortSignal.timeout(25000),
+        signal: AbortSignal.timeout(15000),
       }
     );
 
     if (!response.ok) {
-      console.error("CarePulse AI Gateway request failed:", {
+      console.error("CarePulse AI provider request failed:", {
         status: response.status,
       });
 
       if (response.status === 401 || response.status === 403) {
         return jsonResponse(
-          { error: "The AI provider rejected the server credentials. Please contact the CarePulse administrator." },
-          503
+          { error: "The AI provider rejected the server credentials. Contact the CarePulse administrator." },
+          503,
         );
       }
 
       if (response.status === 429) {
         return jsonResponse(
-          { error: "The AI assistant is temporarily at capacity. Please wait a moment and try again." },
-          429
+          { error: "The AI assistant is temporarily at capacity. Try again later." },
+          429,
         );
       }
 
       return jsonResponse(
-        { error: "The AI assistant could not process that request. Please try again." },
-        502
+        { error: "The AI assistant could not process that request. Try again later." },
+        502,
       );
     }
 
     const result = await response.json();
-    const answer = result?.choices?.[0]?.message?.content;
+    const candidate = result?.choices?.[0]?.message?.content;
+    const answer = typeof candidate === "string"
+      ? candidate.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "").trim().slice(0, 1800)
+      : "";
 
-    if (typeof answer !== "string" || !answer.trim()) {
+    if (!answer) {
       return jsonResponse(
-        { error: "The AI assistant returned an empty response. Please try again." },
-        502
+        { error: "The AI assistant returned an empty response. Try again later." },
+        502,
       );
     }
 
-    return jsonResponse({ answer: answer.trim(), role: identity.role });
+    return jsonResponse({ answer, role: identity.role });
   } catch (error: unknown) {
     console.error("CarePulse AI request failed:", {
       name: error instanceof Error ? error.name : "UNKNOWN",
     });
     return jsonResponse(
-      { error: "The AI assistant could not complete that request. Please try again." },
-      502
+      { error: "The AI assistant could not complete that request. Try again later." },
+      502,
     );
   }
 }
