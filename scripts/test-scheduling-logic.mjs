@@ -203,6 +203,99 @@ for (const fileUrl of auditTableAccessFiles) {
   );
 }
 
+const notificationActionSource = await readFile(
+  new URL("../lib/actions/notification.actions.ts", import.meta.url),
+  "utf8",
+);
+const getCurrentActorStart = notificationActionSource.indexOf("async function getCurrentActor()");
+const getCurrentActorEnd = notificationActionSource.indexOf("\nfunction requireNotificationConfig(", getCurrentActorStart);
+const getCurrentActorSource = notificationActionSource.slice(getCurrentActorStart, getCurrentActorEnd);
+for (const guard of ["requireAdmin", "requirePatient", "requireDoctor"]) {
+  assert.ok(
+    getCurrentActorSource.includes("check: " + guard),
+    "notification actor resolution must use the authenticated " + guard + " role guard",
+  );
+}
+
+const getMyNotificationsStart = notificationActionSource.indexOf("export async function getMyNotifications(");
+const getMyNotificationsEnd = notificationActionSource.indexOf("\nexport async function markNotificationRead(", getMyNotificationsStart);
+const getMyNotificationsSource = notificationActionSource.slice(getMyNotificationsStart, getMyNotificationsEnd);
+const ownNotificationFilter = getMyNotificationsSource.indexOf('Query.equal("recipientUserId", [actor.userId])');
+const notificationListQuery = getMyNotificationsSource.indexOf("tablesDB.listRows(");
+assert.ok(
+  notificationListQuery >= 0 && ownNotificationFilter > notificationListQuery,
+  "notification listRows query must include the authenticated recipient filter",
+);
+assert.match(
+  getMyNotificationsSource,
+  /Query\.limit\(30\)/,
+  "notification list reads must remain bounded",
+);
+
+const markNotificationReadStart = notificationActionSource.indexOf("export async function markNotificationRead(");
+const markNotificationReadEnd = notificationActionSource.indexOf("\nexport async function markAllNotificationsRead(", markNotificationReadStart);
+const markNotificationReadSource = notificationActionSource.slice(markNotificationReadStart, markNotificationReadEnd);
+const notificationOwnershipCheck = markNotificationReadSource.indexOf("if (row.recipientUserId !== actor.userId || row.isRead === true)");
+const singleNotificationUpdate = markNotificationReadSource.indexOf("tablesDB.updateRow(");
+assert.ok(
+  notificationOwnershipCheck >= 0 && singleNotificationUpdate > notificationOwnershipCheck,
+  "a notification's recipient ownership must be verified before its read state is updated",
+);
+assert.match(
+  markNotificationReadSource,
+  /data:\s*\{\s*isRead:\s*true\s*\}/,
+  "a single-notification update may only mark the owned notification as read",
+);
+
+const markAllNotificationsReadStart = notificationActionSource.indexOf("export async function markAllNotificationsRead(");
+const markAllNotificationsReadSource = notificationActionSource.slice(markAllNotificationsReadStart);
+const bulkRecipientFilter = markAllNotificationsReadSource.indexOf('Query.equal("recipientUserId", [actor.userId])');
+const unreadOnlyFilter = markAllNotificationsReadSource.indexOf('Query.equal("isRead", [false])');
+const bulkListQuery = markAllNotificationsReadSource.indexOf("tablesDB.listRows(");
+const bulkNotificationUpdate = markAllNotificationsReadSource.indexOf("tablesDB.updateRow(");
+assert.ok(
+  bulkListQuery >= 0 && bulkRecipientFilter > bulkListQuery &&
+    unreadOnlyFilter > bulkRecipientFilter && bulkNotificationUpdate > bulkListQuery,
+  "bulk read listRows query must filter to unread rows belonging to the authenticated recipient before updates",
+);
+
+const operationsForNotificationSource = await readFile(
+  new URL("../lib/server/operations.ts", import.meta.url),
+  "utf8",
+);
+const notificationWriterStart = operationsForNotificationSource.indexOf("export async function createCarePulseNotification(");
+const notificationWriterEnd = operationsForNotificationSource.indexOf("\nexport async function createCarePulseAuditEvent(", notificationWriterStart);
+const notificationWriterSource = operationsForNotificationSource.slice(notificationWriterStart, notificationWriterEnd);
+assert.ok(notificationWriterStart >= 0 && notificationWriterEnd > notificationWriterStart);
+assert.match(notificationWriterSource, /tablesDB\.createRow\(/, "new notifications must be inserted as rows");
+assert.match(notificationWriterSource, /isRead:\s*false/, "new notifications must begin unread");
+assert.doesNotMatch(
+  notificationWriterSource,
+  /tablesDB\.(?:updateRow|deleteRow|deleteRows)\s*\(/,
+  "notification creation must not update or delete existing notification rows",
+);
+
+const notificationAppwriteConfig = JSON.parse(await readFile(
+  new URL("../appwrite.config.json", import.meta.url),
+  "utf8",
+));
+const notificationTableConfig = notificationAppwriteConfig.tables.find((table) => table.$id === "notifications");
+assert.ok(notificationTableConfig, "Appwrite CLI config must declare the notifications table");
+assert.equal(notificationTableConfig.enabled, true, "notifications table must be enabled");
+assert.equal(notificationTableConfig.rowSecurity, true, "notifications table must enforce row-level security");
+assert.deepEqual(notificationTableConfig.$permissions, [], "notifications table must not have table-wide permissions");
+assert.deepEqual(
+  notificationTableConfig.columns.find((column) => column.key === "recipientRole")?.elements,
+  ["patient", "doctor", "admin"],
+  "notification recipient roles must remain restricted to the application-supported roles",
+);
+assert.ok(
+  notificationTableConfig.indexes.some((index) =>
+    (index.attributes || index.columns || []).includes("recipientUserId")
+  ),
+  "notifications table must retain its recipient lookup index",
+);
+
 const sessionPolicyNow = Date.parse("2026-12-21T06:00:00.000Z");
 assert.equal(
   APPLICATION_SESSION_COOKIE_MAX_AGE_MS,
