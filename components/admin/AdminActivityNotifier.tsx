@@ -32,10 +32,6 @@ const operationalAlerts: Record<string, { title: string; message: string }> = {
     title: "Waitlist offer declined",
     message: "A patient declined a cancellation waitlist offer. The next matching patient can be considered.",
   },
-  "appointment.change_request_submitted": {
-    title: "Appointment change request submitted",
-    message: "A patient submitted a cancellation or reschedule request. Review it in Appointment operations.",
-  },
 };
 
 export function AdminActivityNotifier() {
