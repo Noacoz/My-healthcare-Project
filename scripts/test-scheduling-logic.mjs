@@ -75,7 +75,7 @@ assert.ok(
 );
 assert.match(
   doctorProfileUpdate,
-  /data:\s*\{\s*phone:\s*patch\.phone\s*\}/,
+  /data:\s*\{\s*phone:\s*patch\.phone,?\s*\}/,
   "the doctor self-service action may update only the phone column",
 );
 assert.doesNotMatch(
