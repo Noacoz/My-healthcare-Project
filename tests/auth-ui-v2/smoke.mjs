@@ -41,6 +41,9 @@ async function open(route, width = 1440, theme = "dark") {
   );
   assert.deepEqual(scriptsWithoutNonce, [], "Executable inline scripts must carry the response CSP nonce on " + route);
   await page.locator(".auth-v2").waitFor({ state: "visible" });
+  const finishingBadge = page.locator(".authv2-finishing-badge");
+  await finishingBadge.waitFor({ state: "visible" });
+  assert.equal((await finishingBadge.innerText()).trim(), "Care, connected", "The finishing badge must use the English default copy on " + route);
   assertNoCriticalBrowserDiagnostics(page, route);
   return page;
 }
@@ -134,6 +137,11 @@ try {
   assert.notEqual(await patient.evaluate(() => document.activeElement?.tagName), "BODY");
   const focusOutline = await patient.evaluate(() => getComputedStyle(document.activeElement).outlineStyle);
   assert.notEqual(focusOutline, "none");
+  const finishingBadge = patient.locator(".authv2-finishing-badge");
+  await patient.getByRole("button", { name: "Other sign-in options" }).click();
+  assert.equal((await finishingBadge.innerText()).trim(), "Huduma zilizounganishwa", "The finishing badge must switch to Swahili with the auth shell language");
+  await patient.getByRole("button", { name: "Chaguo zingine za kuingia" }).click();
+  assert.equal((await finishingBadge.innerText()).trim(), "Care, connected", "The finishing badge must return to English");
   const pulseName = await patient.locator(".authv2-pulse-signal").evaluate((element) => getComputedStyle(element).animationName);
   assert.equal(pulseName, "authv2-pulse-run");
   await patient.getByRole("button", { name: "Use light mode" }).click();
