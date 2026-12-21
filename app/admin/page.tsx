@@ -52,7 +52,7 @@ const AdminPage = async () => {
     ...(permissions.has("lab:manage") ? [{ title: "Laboratory operations", description: "Track laboratory processing and result-review queues using your assigned permissions.", href: "/admin/laboratory", status: "Open lab queue", tone: "neutral" as const }] : []),
     ...(permissions.has("scheduling:manage") ? [{ title: "Clinic scheduling rules", description: "Review booking windows, clinic timezone, capacity and scheduling constraints.", href: "/admin/scheduling", status: "Review rules", tone: "neutral" as const }] : []),
     ...(permissions.has("departments:read") ? [{ title: "Departments and services", description: "Maintain the active service catalogue used in patient appointment booking.", href: "/admin/services", status: serviceCatalog ? serviceCatalog.totalDepartments + " departments · " + serviceCatalog.totalServices + " services" : "Catalogue unavailable", tone: serviceCatalog ? "good" as const : "attention" as const }] : []),
-    ...(permissions.has("audit:read") ? [{ title: "Operations activity", description: "Review recent changes, including clinician availability and appointment workflow events.", href: "/admin/reports", status: auditTrail.ready ? auditTrail.events.length + " recent events" : "Activity unavailable", tone: auditTrail.ready ? "neutral" as const : "attention" as const }] : []),
+    ...(permissions.has("audit:read") ? [{ title: "Operations activity", description: "Review recent changes, including clinician availability and appointment workflow events.", href: permissions.has("reports:read") ? "/admin/reports" : "#operations-activity", status: auditTrail.ready ? auditTrail.events.length + " recent events" : "Activity unavailable", tone: auditTrail.ready ? "neutral" as const : "attention" as const }] : []),
     ...(permissions.has("iam:read") ? [{ title: "Access governance", description: "Review team roles and least-privilege access assignments.", href: "/admin/iam", status: "Review access", tone: "neutral" as const }] : []),
   ];
 
@@ -94,6 +94,7 @@ const AdminPage = async () => {
               $createdAt: string;
             }>}
             timezone={schedulingRules.timezone}
+            showAuditTrailLink={permissions.has("reports:read")}
           />
         )}
 
