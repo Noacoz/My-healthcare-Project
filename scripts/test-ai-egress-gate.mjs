@@ -69,14 +69,22 @@ const approvals = {
   CAREPULSE_AI_RATE_LIMIT_VERIFIED: "true",
 };
 assert.equal(isCarePulseExternalAssistantApproved({}), false);
-assert.equal(
-  isCarePulseExternalAssistantApproved({
-    ...approvals,
-    CAREPULSE_AI_ZDR_VERIFIED: undefined,
-  }),
-  false,
-  "the feature must fail closed when any approval is missing",
-);
+for (const flag of [
+  "CAREPULSE_AI_ZDR_VERIFIED",
+  "CAREPULSE_AI_DPA_APPROVED",
+  "CAREPULSE_AI_PRIVACY_REVIEW_APPROVED",
+  "CAREPULSE_AI_CROSS_BORDER_REVIEW_APPROVED",
+  "CAREPULSE_AI_RATE_LIMIT_VERIFIED",
+]) {
+  assert.equal(
+    isCarePulseExternalAssistantApproved({
+      ...approvals,
+      [flag]: undefined,
+    }),
+    false,
+    "the feature must fail closed when " + flag + " is missing",
+  );
+}
 assert.equal(
   isCarePulseExternalAssistantApproved({
     ...approvals,
