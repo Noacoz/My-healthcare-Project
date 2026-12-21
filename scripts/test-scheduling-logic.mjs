@@ -3015,3 +3015,24 @@ const adminOperationsActivitySource = await readFile(
 );
 assert.match(adminOperationsActivitySource, /showAuditTrailLink && <a href="\/admin\/reports"/, "the audit report link must be hidden when reports:read is not granted");
 assert.match(adminOperationsActivitySource, /id="operations-activity"/, "the permission-safe dashboard activity destination must exist");
+
+const adminDoctorEditorActionSource = await readFile(
+  new URL("../lib/actions/admin.actions.ts", import.meta.url),
+  "utf8",
+);
+const adminDoctorEditorStart = adminDoctorEditorActionSource.indexOf("export async function updateDoctorProfessionalProfile(");
+assert.ok(adminDoctorEditorStart >= 0, "administrator doctor identity correction action must exist");
+const adminDoctorEditorAction = adminDoctorEditorActionSource.slice(adminDoctorEditorStart);
+assert.match(adminDoctorEditorAction, /requireAdminPermission\("doctors:manage"\)/, "doctor identity correction must require doctors:manage");
+assert.match(adminDoctorEditorAction, /updateDoctorProfessionalProfileSchema\.safeParse\(input\)/, "doctor identity correction must validate a strict server-side schema");
+assert.match(adminDoctorEditorAction, /updateRowIfSnapshotCurrent\(tablesDB/, "doctor identity correction must use a snapshot-checked transaction");
+assert.match(adminDoctorEditorAction, /expectedUpdatedAt/, "doctor identity correction must reject stale profile edits");
+assert.match(adminDoctorEditorAction, /createCarePulseAuditEvent\(/, "doctor identity correction must record an audit event");
+assert.match(adminDoctorEditorAction, /warning: auditRecorded \? undefined/, "doctor identity correction must surface audit-write failure after a successful update");
+const adminDoctorDirectoryPageSource = await readFile(
+  new URL("../app/admin/doctors/page.tsx", import.meta.url),
+  "utf8",
+);
+assert.match(adminDoctorDirectoryPageSource, /canManageDoctors && \(/, "only doctors:manage users may see doctor identity mutation controls");
+assert.match(adminDoctorDirectoryPageSource, /<AdminDoctorProfileEditor/, "the administrator doctor directory must expose the audited identity editor");
+
