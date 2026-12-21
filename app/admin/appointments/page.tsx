@@ -1,5 +1,5 @@
-import { AdminAppointmentsTable } from "@/components/admin/AdminAppointmentsTable";
 import { AdminAppointmentChangeRequests } from "@/components/admin/AdminAppointmentChangeRequests";
+import { AdminAppointmentsTable } from "@/components/admin/AdminAppointmentsTable";
 import { ClinicWorkloadPanel } from "@/components/admin/ClinicWorkloadPanel";
 import { AppointmentCalendar } from "@/components/appointments/AppointmentCalendar";
 import { PasskeyModal } from "@/components/PasskeyModal";
