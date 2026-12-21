@@ -11,10 +11,10 @@ import {
 import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import { assertDoctorAvailability, assertPatientAvailability } from "@/lib/doctor-availability";
 import { withAppointmentScheduleLocks } from "@/lib/server/appointment-schedule-locks";
+import { APPWRITE_TRANSACTION_TTL_SECONDS } from "@/lib/transactional-row";
 import { createCarePulseAuditEvent, createCarePulseNotification } from "@/lib/server/operations";
 
 const WAITLIST_TABLE = "appointment_waitlist";
-const TRANSACTION_TTL_SECONDS = 30;
 
 type WaitlistRow = {
   $id: string;
@@ -100,7 +100,7 @@ async function claimWaitlistCandidate(
     };
   }
 
-  const transaction = await tablesDB.createTransaction({ ttl: TRANSACTION_TTL_SECONDS });
+  const transaction = await tablesDB.createTransaction({ ttl: APPWRITE_TRANSACTION_TTL_SECONDS });
   let transactionOpen = true;
 
   try {
@@ -143,7 +143,7 @@ async function claimWaitlistCandidate(
 
 
 async function expireWaitlistOfferIfDue(offerId: string, now: number) {
-  const transaction = await tablesDB.createTransaction({ ttl: TRANSACTION_TTL_SECONDS });
+  const transaction = await tablesDB.createTransaction({ ttl: APPWRITE_TRANSACTION_TTL_SECONDS });
   let transactionOpen = true;
 
   try {
