@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useActionFeedback } from "@/components/feedback/DashboardFeedbackProvider";
 import { useState } from "react";
 
 import {
@@ -25,6 +26,7 @@ export function DoctorProfileForm({
   profile: DoctorProfile | null;
 }) {
   const router = useRouter();
+  const { notify } = useActionFeedback();
   const [name, setName] = useState(profile?.name || "");
   const [phone, setPhone] = useState(profile?.phone || "");
   const [specialty, setSpecialty] = useState(profile?.specialty || "");
@@ -49,13 +51,16 @@ export function DoctorProfileForm({
 
       if (!result.success) {
         setError(result.error);
+        notify({ variant: "error", title: "Doctor profile not saved", message: result.error });
         return;
       }
 
       setMessage(result.message);
+      notify({ variant: "success", title: profile ? "Contact details saved" : "Profile submitted for review", message: result.message });
       router.refresh();
     } catch {
       setError("Your doctor profile could not be saved. Please try again.");
+      notify({ variant: "error", title: "Doctor profile not saved", message: "Please try again." });
     } finally {
       setPending(false);
     }

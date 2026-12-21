@@ -3,6 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
+import { useActionFeedback } from "@/components/feedback/DashboardFeedbackProvider";
 import { Dispatch, SetStateAction, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -57,6 +58,7 @@ export const AppointmentForm = ({
   timezone?: string;
 }) => {
   const router = useRouter();
+  const { notify } = useActionFeedback();
   const [isLoading, setIsLoading] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const availableDoctors = doctors ?? Doctors;
@@ -169,6 +171,7 @@ export const AppointmentForm = ({
         }
 
         form.reset();
+        notify({ variant: "success", title: "Appointment request submitted", message: "Your request has been sent to the clinic. Check your notifications for updates." });
 
         router.push(
           `/patients/${encodeURIComponent(userId)}/new-appointment/success?appointmentId=${encodeURIComponent(created.$id)}`
@@ -201,6 +204,7 @@ export const AppointmentForm = ({
               });
 
         if (updated) {
+          notify({ variant: "success", title: type === "schedule" ? "Appointment time updated" : "Appointment cancelled", message: type === "schedule" ? "The appointment change has been saved." : "The appointment cancellation has been recorded." });
           setOpen?.(false);
           form.reset();
         }
@@ -223,11 +227,11 @@ export const AppointmentForm = ({
         "Choose a time that matches the clinic booking interval.",
         "The doctor has reached the clinic's daily appointment capacity for that date.",
       ];
-      setSubmitError(
-        error instanceof Error && safeMessages.includes(error.message)
-          ? error.message
-          : "We could not complete this appointment request. Please try again."
-      );
+      const safeMessage = error instanceof Error && safeMessages.includes(error.message)
+        ? error.message
+        : "We could not complete this appointment request. Please try again.";
+      setSubmitError(safeMessage);
+      notify({ variant: "error", title: "Appointment request not completed", message: safeMessage });
     } finally {
       setIsLoading(false);
     }
