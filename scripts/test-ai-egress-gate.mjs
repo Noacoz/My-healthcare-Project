@@ -213,8 +213,13 @@ assert.ok(
 );
 assert.match(route, /const MAX_REQUEST_BYTES = 1024/);
 assert.match(route, /MINIMUM_AGGREGATE_COUNT = 5/);
-assert.match(route, /suppressSmallCount\(totalResult\.total\)/);
-assert.match(route, /suppressSmallCount\(statusResults\[index\]\.total\)/);
+assert.match(route, /suppressAppointmentMetricBreakdown\(/);
+assert.match(route, /suppressAppointmentMetricBreakdown\(\s*totalResult\.total/);
+assert.match(
+  route,
+  /suppressAppointmentMetricBreakdown\([\s\S]*?MINIMUM_AGGREGATE_COUNT/,
+  "the route must use the thresholded aggregate suppression policy",
+);
 assert.match(route, /role: "user",\s*content: "Explain the supplied aggregate appointment counts/);
 assert.doesNotMatch(route, /validMessages|ChatMessage|body\?\.messages|\.messages\s*\|\|/);
 assert.doesNotMatch(
@@ -253,7 +258,7 @@ for (const flag of [
 
 console.log("PASS: Strict assistant request allowlist rejects free text and chat history.");
 console.log("PASS: Only admin/doctor aggregate metrics may be sent to the external model.");
-console.log("PASS: Counts below five are suppressed before provider egress.");
+console.log("PASS: Counts below five and totals that enable subtraction-based disclosure are suppressed before provider egress.");
 console.log("PASS: Static guidance is answered locally without external model processing.");
 console.log("PASS: All independent privacy, retention, processor and transfer gates are required.");
 console.log("PASS: The assistant UI cannot submit free-text content.");
