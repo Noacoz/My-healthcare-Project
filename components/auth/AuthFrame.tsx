@@ -48,6 +48,10 @@ export function AuthFrame({ mode, children, wide = false }: { mode: AuthMode; ch
         </header>
         <main className={wide ? "authv2-main authv2-main-wide" : "authv2-main"}>
           <section className="authv2-intro" aria-labelledby="authv2-hero">
+            <p className="authv2-finishing-badge">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10h4l2.2-4.5 3.1 9 2.3-4.5H18" /></svg>
+              <span>{copy.finishingBadge}</span>
+            </p>
             <p className="authv2-eyebrow">{content.eyebrow}</p>
             <h1 id="authv2-hero">{content.heroTitle}</h1>
             <p className="authv2-intro-copy">{content.heroDescription}</p>
