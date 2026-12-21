@@ -176,6 +176,13 @@ export default async function PatientDashboard({
       status: records.length + " document(s)",
       tone: "neutral" as const,
     },
+    {
+      title: "Personal profile",
+      description: "Review your contact details and personal information used by your care team.",
+      href: "/patients/" + account.$id + "/dashboard/profile",
+      status: "Review my details",
+      tone: "neutral" as const,
+    },
   ];
 
   return (
