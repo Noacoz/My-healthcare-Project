@@ -2991,3 +2991,16 @@ assert.match(patientWaitlistPanelSource, /id="waitlist"/, "the patient waitlist 
 assert.match(patientWaitlistPanelSource, /title: "Waitlist request submitted"/, "joining the waitlist must confirm the action");
 assert.match(patientWaitlistPanelSource, /title: response === "accept" \? "Waitlist slot accepted" : "Waitlist offer declined"/, "waitlist offer responses must confirm the resulting state");
 assert.match(patientWaitlistPanelSource, /title: "Waitlist request withdrawn"/, "withdrawing a waitlist request must confirm the action");
+
+const adminPermissionSafeLinksSource = await readFile(
+  new URL("../app/admin/page.tsx", import.meta.url),
+  "utf8",
+);
+assert.match(adminPermissionSafeLinksSource, /permissions\.has\("reports:read"\) \? "\/admin\/reports" : "#operations-activity"/, "audit-only administrators must remain on the permission-authorized dashboard activity section");
+assert.match(adminPermissionSafeLinksSource, /showAuditTrailLink=\{permissions\.has\("reports:read"\)\}/, "the audit report link must only appear for administrators with report permission");
+const adminOperationsActivitySource = await readFile(
+  new URL("../components/admin/AdminOperationsActivity.tsx", import.meta.url),
+  "utf8",
+);
+assert.match(adminOperationsActivitySource, /showAuditTrailLink && <a href="\/admin\/reports"/, "the audit report link must be hidden when reports:read is not granted");
+assert.match(adminOperationsActivitySource, /id="operations-activity"/, "the permission-safe dashboard activity destination must exist");
