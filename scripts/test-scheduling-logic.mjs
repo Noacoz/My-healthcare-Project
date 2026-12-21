@@ -1049,6 +1049,12 @@ assert.ok(
   "schedule locks must use a dedicated stable secret, not the rotating Appwrite API key",
 );
 assert.ok(
+  scheduleLockSources[0].includes("APPOINTMENT_SCHEDULE_LOCK_SECRET.length < 32") &&
+    scheduleLockSources[0].includes("tablesDB.getTable") &&
+    scheduleLockSources[0].includes("isAppointmentScheduleLockTableReady(table)"),
+  "public availability lock readiness must fail closed unless a strong secret and valid live table schema are present",
+);
+assert.ok(
   scheduleLockSources[1].includes('Query.equal("status", ["offered"])') &&
     scheduleLockSources[1].includes("offerExpiresAt") &&
     scheduleLockSources[1].includes("activeOffersOnClinicDay"),
