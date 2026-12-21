@@ -12,6 +12,49 @@ export type ScheduleLockDescriptor = {
   rowId: string;
 };
 
+/**
+ * Validate the private lock table before advertising bookable slots.
+ * The lock writer uses deterministic row IDs and expects this exact schema.
+ */
+export function isAppointmentScheduleLockTableReady(table: unknown): boolean {
+  if (!table || typeof table !== "object") return false;
+  const metadata = table as Record<string, unknown>;
+  if (
+    metadata.enabled !== true ||
+    metadata.rowSecurity !== true ||
+    !Array.isArray(metadata.$permissions) ||
+    metadata.$permissions.length !== 0 ||
+    !Array.isArray(metadata.columns) ||
+    metadata.columns.length !== 4
+  ) return false;
+
+  const columns = new Map<string, Record<string, unknown>>();
+  for (const item of metadata.columns) {
+    if (!item || typeof item !== "object") return false;
+    const column = item as Record<string, unknown>;
+    if (typeof column.key !== "string" || column.status !== "available" || column.required !== true || column.array === true) {
+      return false;
+    }
+    columns.set(column.key, column);
+  }
+
+  const resourceType = columns.get("resourceType");
+  const resourceId = columns.get("resourceId");
+  const clinicDate = columns.get("clinicDate");
+  const revision = columns.get("revision");
+  return columns.size === 4 &&
+    resourceType?.type === "string" &&
+    resourceType.format === "enum" &&
+    Array.isArray(resourceType.elements) &&
+    resourceType.elements.length === 3 &&
+    resourceType.elements.includes("doctor") &&
+    resourceType.elements.includes("patient") &&
+    resourceType.elements.includes("waitlist") &&
+    resourceId?.type === "varchar" && resourceId.size === 36 &&
+    clinicDate?.type === "varchar" && clinicDate.size === 10 &&
+    revision?.type === "integer" && revision.min === 1 && revision.max === 2147483647;
+}
+
 function clinicDateKeyAt(timestamp: number, timeZone: string): string {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone,
