@@ -53,7 +53,7 @@ export function DoctorWorkloadPanel({
   const maxMinutes = Math.max(60, ...days.map(day => day.minutes));
 
   return (
-    <section className="space-y-4 rounded-2xl border border-dark-400 bg-dark-200 p-5 md:p-6">
+    <section id="workload" className="space-y-4 rounded-2xl border border-dark-400 bg-dark-200 p-5 md:p-6">
       <div><h2 className="text-xl font-semibold">Workload and capacity overview</h2><p className="mt-1 text-sm text-dark-700">Operational estimates for the next seven clinic days. Times and day boundaries use {timezone}.</p></div>
       <div className="grid gap-3 sm:grid-cols-3">
         <article className="rounded-xl border border-dark-400 bg-dark-300 p-4"><p className="text-xs text-dark-600">Awaiting review</p><p className="mt-2 text-2xl font-bold tabular-nums">{pending}</p></article>
