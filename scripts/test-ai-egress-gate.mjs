@@ -180,7 +180,18 @@ assert.equal(
     cancelled: 5,
   }).totalAppointments,
   45,
-  "the total may be disclosed when all category counts meet the threshold",
+  "the total may be disclosed when all category counts meet the threshold and cover every appointment",
+);
+assert.equal(
+  suppressAppointmentMetricBreakdown(50, {
+    pending: 10,
+    scheduled: 15,
+    completed: 10,
+    no_show: 5,
+    cancelled: 5,
+  }).totalAppointments,
+  null,
+  "an unexplained remainder must not be recoverable from the grand total",
 );
 
 
