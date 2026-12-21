@@ -3227,4 +3227,25 @@ await assert.rejects(
   "two concurrent requests for the same schedule lock must not both commit",
 );
 assert.equal(persistedLockRows.get("doctor-lock-2027-01-20").revision, 5);
+const appointmentRequestTestMigrationSource = await readFile(
+  new URL("../scripts/provision-appointment-requests-test-project.mjs", import.meta.url),
+  "utf8",
+);
+assert.match(appointmentRequestTestMigrationSource, /APPWRITE_TEST_PROJECT_ID/, "appointment request migration must require a dedicated test project");
+assert.match(appointmentRequestTestMigrationSource, /projectId === productionProjectId/, "appointment request migration must refuse the configured production project");
+assert.match(appointmentRequestTestMigrationSource, /APPWRITE_TEST_ENDPOINT/, "appointment request migration must not reuse production endpoint configuration");
+assert.match(appointmentRequestTestMigrationSource, /protocol !== "https:"/, "appointment request migration must require HTTPS");
+assert.match(appointmentRequestTestMigrationSource, /CAREPULSE_ALLOW_APPOINTMENT_REQUESTS_SCHEMA_CHANGE/, "appointment request migration must require an explicit apply guard");
+assert.match(appointmentRequestTestMigrationSource, /rowSecurity: true/, "appointment request table must enable row-level security");
+assert.match(appointmentRequestTestMigrationSource, /permissions: \[\]/, "appointment request table must have no table-level permissions");
+assert.doesNotMatch(appointmentRequestTestMigrationSource, /updateEnumColumn|notifications|appointment_change_request/, "appointment request migration must not change existing notification enums");
+const appwriteConfigForRequests = JSON.parse(await readFile(
+  new URL("../appwrite.config.json", import.meta.url),
+  "utf8",
+));
+assert.equal(
+  appwriteConfigForRequests.tables.some(table => table.$id === "appointment_requests"),
+  false,
+  "the unapproved appointment request table must not be added to the production Appwrite CLI schema",
+);
 
