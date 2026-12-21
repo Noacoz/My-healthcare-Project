@@ -16,6 +16,7 @@ import {
 } from "@/lib/auth";
 import { hasAdminPatientRoleConflict } from "@/lib/auth-role-boundaries";
 import { hasCarePulsePermission } from "@/lib/iam";
+import { getApplicationSessionCookieExpiryMs } from "@/lib/session-cookie-policy";
 
 type LoginResult = { ok: true } | { ok: false };
 
@@ -46,6 +47,11 @@ async function setSessionCookies(
   secret: string,
   expiresAt: string
 ) {
+  const cookieExpiryMs = getApplicationSessionCookieExpiryMs(expiresAt);
+  if (cookieExpiryMs === null) {
+    throw new Error("INVALID_SESSION_EXPIRY");
+  }
+
   const cookieStore = await cookies();
   for (const name of names) {
     cookieStore.set(name, secret, {
@@ -53,7 +59,7 @@ async function setSessionCookies(
       secure: process.env.NODE_ENV === "production",
       sameSite: "strict",
       path: "/",
-      expires: new Date(expiresAt),
+      expires: new Date(cookieExpiryMs),
     });
   }
 }
