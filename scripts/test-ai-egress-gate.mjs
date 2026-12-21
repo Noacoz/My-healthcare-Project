@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { readFile, readFileSync } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
+import { readFileSync } from "node:fs";
 import ts from "typescript";
 
 async function loadTypeScriptModule(relativePath) {
@@ -65,6 +66,7 @@ const approvals = {
   CAREPULSE_AI_DPA_APPROVED: "true",
   CAREPULSE_AI_PRIVACY_REVIEW_APPROVED: "true",
   CAREPULSE_AI_CROSS_BORDER_REVIEW_APPROVED: "true",
+  CAREPULSE_AI_RATE_LIMIT_VERIFIED: "true",
 };
 assert.equal(isCarePulseExternalAssistantApproved({}), false);
 assert.equal(
@@ -164,6 +166,7 @@ for (const flag of [
   "CAREPULSE_AI_DPA_APPROVED",
   "CAREPULSE_AI_PRIVACY_REVIEW_APPROVED",
   "CAREPULSE_AI_CROSS_BORDER_REVIEW_APPROVED",
+  "CAREPULSE_AI_RATE_LIMIT_VERIFIED",
 ]) {
   assert.ok(docs.includes(flag), "privacy documentation must list " + flag);
 }
