@@ -105,6 +105,8 @@ export default async function DoctorDashboard() {
     { title: "Published availability", description: "Check future booking windows and publish more time when your clinic schedule allows.", href: "#availability", status: upcomingAvailabilityCount + " upcoming windows", tone: upcomingAvailabilityCount > 0 ? "good" as const : "attention" as const },
     { title: "Cancellation waitlist", description: "Review patients waiting for a released appointment slot and manage the next matching offers.", href: "/doctor/waitlist", status: doctorWaitlist.ready ? doctorWaitlist.entries.length + " active requests" : "Not configured", tone: doctorWaitlist.ready && doctorWaitlist.entries.length > 0 ? "attention" as const : "neutral" as const },
     { title: "Laboratory review", description: "Review results entered by the laboratory before they are released to patients.", href: "#lab-review", status: clinicalData.labOrdersReady ? labResultsAwaitingReview + " awaiting review" : "Not configured", tone: clinicalData.labOrdersReady && labResultsAwaitingReview === 0 ? "good" as const : "attention" as const },
+    { title: "Capacity outlook", description: "Review the next seven clinic days and identify workload pressure before accepting more visits.", href: "#workload", status: "Next 7 clinic days", tone: "neutral" as const },
+    { title: "Professional profile", description: "Review your clinician profile and keep approved professional details current.", href: "/doctor/profile", status: "View my profile", tone: "neutral" as const },
   ];
 
   return (
