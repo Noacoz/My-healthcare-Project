@@ -9,6 +9,7 @@ await mkdir(outputDir, { recursive: true });
 const browser = await chromium.launch({ headless: true });
 const results = [];
 const externalRequests = new Set();
+const browserDiagnosticsByPage = new WeakMap();
 
 function record(name) {
   results.push({ name, result: "PASS" });
@@ -16,6 +17,15 @@ function record(name) {
 }
 async function open(route, width = 1440, theme = "dark") {
   const page = await browser.newPage({ viewport: { width, height: 1000 }, colorScheme: theme });
+  const browserDiagnostics = [];
+  browserDiagnosticsByPage.set(page, browserDiagnostics);
+  page.on("pageerror", (error) => browserDiagnostics.push("pageerror: " + error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error") browserDiagnostics.push("console: " + message.text());
+  });
+  page.on("requestfailed", (request) => {
+    browserDiagnostics.push("requestfailed: " + request.url() + " (" + (request.failure()?.errorText || "unknown") + ")");
+  });
   page.on("request", (request) => {
     try { const origin = new URL(request.url()).origin; if (origin !== baseURL) externalRequests.add(origin); } catch {}
   });
@@ -23,6 +33,58 @@ async function open(route, width = 1440, theme = "dark") {
   assert.equal(response?.status(), 200);
   await page.locator(".auth-v2").waitFor({ state: "visible" });
   return page;
+}
+
+async function toggleThemeAndWait(page, targetTheme) {
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const currentTheme = await page.locator(".auth-v2").getAttribute("data-theme");
+    if (currentTheme === targetTheme) return;
+
+    const buttonName = currentTheme === "dark" ? "Use light mode" : "Use dark mode";
+    await page.getByRole("button", { name: buttonName }).click();
+    try {
+      await page.waitForFunction(
+        (expectedTheme) => document.querySelector(".auth-v2")?.getAttribute("data-theme") === expectedTheme,
+        targetTheme,
+        { timeout: 300 },
+      );
+      return;
+    } catch {
+      // The server-rendered control can be visible before React attaches its
+      // event handlers. Retry until the hydrated control changes its state.
+    }
+  }
+
+  const diagnostics = await page.evaluate(() => {
+    const root = document.querySelector(".auth-v2");
+    const button = document.querySelector(".authv2-header-actions button");
+    const reactKeys = (element) => element
+      ? Object.keys(element).filter((key) => key.startsWith("__reactProps$") || key.startsWith("__reactFiber$"))
+      : [];
+    return {
+      readyState: document.readyState,
+      theme: root?.getAttribute("data-theme") || null,
+      mode: root?.getAttribute("data-mode") || null,
+      themeButtonText: button?.textContent?.trim() || null,
+      themeButtonReactKeys: reactKeys(button),
+      authRootReactKeys: reactKeys(root),
+      nextScripts: [...document.scripts].map((script) => script.src).filter((src) => src.includes("/_next/")).slice(-20),
+      nextChunkResources: performance.getEntriesByType("resource")
+        .map((entry) => entry.name)
+        .filter((name) => name.includes("/_next/static/chunks/"))
+        .slice(-30),
+    };
+  });
+  const browserDiagnostics = browserDiagnosticsByPage.get(page) || [];
+  throw new Error(
+    "Auth theme toggle did not respond after client hydration. Diagnostics: " +
+    JSON.stringify({ ...diagnostics, browserDiagnostics: browserDiagnostics.slice(-20) }),
+  );
+}
+
+async function ensureClientHydrated(page) {
+  await toggleThemeAndWait(page, "light");
+  await toggleThemeAndWait(page, "dark");
 }
 try {
   const surfaces = [
@@ -64,25 +126,44 @@ try {
   record("Landmarks, keyboard focus, pulse animation, theme toggle and reduced motion");
 
   const doctor = await open("/doctor/login");
+  await ensureClientHydrated(doctor);
   const doctorPassword = doctor.locator("#doctor-auth-password");
-  await doctor.getByRole("button", { name: "Show password" }).click();
+  assert.equal(await doctorPassword.getAttribute("type"), "password");
+  await doctor.locator(".authv2-password-toggle").click();
+  await doctor.waitForFunction(() => document.querySelector(".authv2-password-toggle")?.getAttribute("aria-label") === "Hide password");
+  await doctor.waitForFunction(() => document.querySelector("#doctor-auth-password")?.type === "text");
   assert.equal(await doctorPassword.getAttribute("type"), "text");
+  await doctor.locator(".authv2-password-toggle").click();
+  await doctor.waitForFunction(() => document.querySelector("#doctor-auth-password")?.type === "password");
   await doctor.close();
-  record("Doctor password reveal control");
+  record("Doctor password show/hide control");
 
   const staff = await open("/admin/staff-login");
+  await ensureClientHydrated(staff);
   const staffPassword = staff.locator("#staff-auth-password");
-  await staff.getByRole("button", { name: "Show password" }).click();
+  assert.equal(await staffPassword.getAttribute("type"), "password");
+  await staff.locator(".authv2-password-toggle").click();
+  await staff.waitForFunction(() => document.querySelector(".authv2-password-toggle")?.getAttribute("aria-label") === "Hide password");
+  await staff.waitForFunction(() => document.querySelector("#staff-auth-password")?.type === "text");
   assert.equal(await staffPassword.getAttribute("type"), "text");
+  await staff.locator(".authv2-password-toggle").click();
+  await staff.waitForFunction(() => document.querySelector("#staff-auth-password")?.type === "password");
   await staff.close();
-  record("Staff password reveal control");
+  record("Staff password show/hide control");
 
   const admin = await open("/?admin=true");
+  await ensureClientHydrated(admin);
   assert.ok(await admin.getByRole("heading", { name: "Administrator sign in" }).isVisible());
-  await admin.getByRole("button", { name: "Show password" }).click();
-  assert.equal(await admin.locator("#admin-auth-password").getAttribute("type"), "text");
+  const adminPassword = admin.locator("#admin-auth-password");
+  assert.equal(await adminPassword.getAttribute("type"), "password");
+  await admin.locator(".authv2-password-toggle").click();
+  await admin.waitForFunction(() => document.querySelector(".authv2-password-toggle")?.getAttribute("aria-label") === "Hide password");
+  await admin.waitForFunction(() => document.querySelector("#admin-auth-password")?.type === "text");
+  assert.equal(await adminPassword.getAttribute("type"), "text");
+  await admin.locator(".authv2-password-toggle").click();
+  await admin.waitForFunction(() => document.querySelector("#admin-auth-password")?.type === "password");
   await admin.close();
-  record("Administrator password reveal control");
+  record("Administrator password show/hide control");
 
   assert.deepEqual([...externalRequests].sort(), [], "Unexpected external request origins from auth pages: " + [...externalRequests].sort().join(", "));
   record("No external network origins from auth pages");

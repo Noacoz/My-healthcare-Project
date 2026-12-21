@@ -38,12 +38,13 @@ export function StaffLoginForm({ variant = "legacy" }: { variant?: "legacy" | "n
         <label className="authv2-label" htmlFor="staff-auth-email">{copy.email}
           <input id="staff-auth-email" type="email" required autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} className="authv2-input" placeholder="name@clinic.example" />
         </label>
-        <label className="authv2-label" htmlFor="staff-auth-password">{copy.password}
+        <div className="authv2-label">
+          <label htmlFor="staff-auth-password">{copy.password}</label>
           <span className="authv2-password-wrap">
             <input id="staff-auth-password" type={showPassword ? "text" : "password"} required autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} onKeyUp={(event) => setCapsLock(event.getModifierState("CapsLock"))} onBlur={() => setCapsLock(false)} className="authv2-input" placeholder={copy.password} />
             <button className="authv2-password-toggle" type="button" aria-label={showPassword ? copy.hidePassword : copy.showPassword} onClick={() => setShowPassword((value) => !value)}>{showPassword ? copy.hidePassword : copy.showPassword}</button>
           </span>
-        </label>
+        </div>
         <p className="authv2-caps-hint" role="status" aria-live="polite">{capsLock ? copy.capsLock : ""}</p>
         {error && <p role="alert" aria-live="polite" className="authv2-error">{error}</p>}
         <button type="submit" disabled={busy} className="authv2-primary">{busy ? copy.verifying : copy.signInStaff}</button>

@@ -2204,6 +2204,29 @@ assert.ok(!productionCsp.includes("script-src 'self' 'unsafe-inline'"));
 assert.throws(() => buildContentSecurityPolicy("", false));
 const developmentCsp = buildContentSecurityPolicy("dev-nonce", true);
 assert.ok(developmentCsp.includes("'unsafe-eval'"));
+const authUiWorkflowSource = await readFile(
+  new URL("../.github/workflows/auth-ui-v2.yml", import.meta.url),
+  "utf8",
+);
+assert.match(
+  authUiWorkflowSource,
+  /npm install --no-save --no-package-lock playwright@1\.66\.1 lighthouse@13\.9\.1/,
+  "auth UI browser verification tools must be installed at pinned versions",
+);
+assert.match(
+  authUiWorkflowSource,
+  /npx playwright install --with-deps chromium/,
+  "the Chromium download must use the locally installed pinned Playwright CLI",
+);
+const doctorLoginPageSource = await readFile(
+  new URL("../app/doctor/login/page.tsx", import.meta.url),
+  "utf8",
+);
+assert.match(
+  doctorLoginPageSource,
+  /export const dynamic = "force-dynamic"/,
+  "doctor sign-in must render dynamically so Next.js can apply the per-request CSP nonce to its client scripts",
+);
 const clientSentryConfig = await readFile(new URL("../instrumentation-client.ts", import.meta.url), "utf8");
 assert.ok(clientSentryConfig.includes("tracesSampleRate: 0.1"));
 assert.ok(!clientSentryConfig.includes("replayIntegration"));
