@@ -34,6 +34,10 @@ const { buildOtpRateLimitRowId, evaluateOtpRateLimit, evaluateOtpVerificationAtt
 const { isE164PhoneNumber } = await loadTypeScriptModule("lib/e164-phone.ts");
 const { getClinicDatesCovered, deriveScheduleLockRowId, buildAppointmentScheduleLocks, buildWaitlistMembershipLock, isClinicTimezoneChangeAllowed, APPOINTMENT_SCHEDULE_TRANSACTION_TTL_SECONDS } = await loadTypeScriptModule("lib/appointment-schedule-lock-logic.ts");
 const { hasActiveWaitlistOfferOverlap, resolveWaitlistAppointmentReason } = await loadTypeScriptModule("lib/waitlist-scheduling-logic.ts");
+assert.equal(OTP_RATE_LIMIT_TRANSACTION_TTL_SECONDS, 120, "OTP rate limits must use the shared 120-second transaction policy");
+assert.equal(ROW_SNAPSHOT_TRANSACTION_TTL_SECONDS, 120, "snapshot writes must use the shared 120-second transaction policy");
+assert.equal(ROW_SNAPSHOT_TRANSACTION_TTL_SECONDS, APPOINTMENT_SCHEDULE_TRANSACTION_TTL_SECONDS, "all scheduling transactions must use the same supported TTL");
+
 assert.equal(
   isClinicTimezoneChangeAllowed("Africa/Nairobi", "Africa/Nairobi", true),
   true,
@@ -75,7 +79,7 @@ assert.ok(
 );
 
 const { reserveAppointmentScheduleLocks } = await loadTypeScriptModule("lib/appointment-schedule-lock-transaction.ts");
-const { updateRowIfSnapshotCurrent } = await loadTypeScriptModule("lib/transactional-row.ts");
+const { updateRowIfSnapshotCurrent, ROW_SNAPSHOT_TRANSACTION_TTL_SECONDS } = await loadTypeScriptModule("lib/transactional-row.ts");
 
 assert.equal(
   matchesAppwriteColumnType({ type: "string", format: "enum" }, "enum"),
@@ -1386,7 +1390,27 @@ const committedRow = await updateRowIfSnapshotCurrent(snapshotDouble.api, {
 });
 assert.equal(committedRow.status, "scheduled");
 assert.equal(snapshotDouble.row.status, "scheduled");
+const invalidTtlDouble = createTransactionalRowDouble({
+  $id: "appointment-invalid-ttl",
+  $updatedAt: "version-invalid-ttl",
+  status: "pending",
+});
+await assert.rejects(
+  () => updateRowIfSnapshotCurrent(invalidTtlDouble.api, {
+    databaseId: "carepulse",
+    tableId: "appointments",
+    rowId: "appointment-invalid-ttl",
+    expectedUpdatedAt: "version-invalid-ttl",
+    data: { status: "scheduled" },
+    transactionTtlSeconds: 20,
+  }),
+  /INVALID_TRANSACTION_TTL/,
+  "snapshot transactions must reject Appwrite-invalid TTL overrides",
+);
+assert.equal(invalidTtlDouble.calls.length, 0, "invalid TTLs must be rejected before creating a transaction");
+
 assert.equal([...snapshotDouble.transactions.values()][0].committed, true);
+assert.equal([...snapshotDouble.transactions.values()][0].ttl, ROW_SNAPSHOT_TRANSACTION_TTL_SECONDS);
 assert.equal(snapshotDouble.calls.some(([name]) => name === "rollback"), false);
 
 const staleSnapshotDouble = createTransactionalRowDouble({
