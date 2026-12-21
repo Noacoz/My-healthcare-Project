@@ -1,4 +1,5 @@
 import { AdminAppointmentsTable } from "@/components/admin/AdminAppointmentsTable";
+import { AdminOperationsActivity } from "@/components/admin/AdminOperationsActivity";
 import { DashboardActionCenter } from "@/components/dashboard/DashboardActionCenter";
 import { DashboardAnalytics } from "@/components/dashboard/DashboardAnalytics";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
@@ -49,7 +50,6 @@ const AdminPage = async () => {
     ...(permissions.has("audit:read") ? [{ title: "Operations activity", description: "Review recent changes, including clinician availability and appointment workflow events.", href: "/admin/reports", status: auditTrail.ready ? auditTrail.events.length + " recent events" : "Activity unavailable", tone: auditTrail.ready ? "neutral" as const : "attention" as const }] : []),
     ...(permissions.has("iam:read") ? [{ title: "Access governance", description: "Review team roles and least-privilege access assignments.", href: "/admin/iam", status: "Review access", tone: "neutral" as const }] : []),
   ];
-  const recentAdminEvents = auditTrail.ready ? (auditTrail.events as unknown as Array<{ $id: string; actorRole: string; action: string; resourceType: string; summary?: string; $createdAt: string }>).slice(0, 4) : [];
 
   return (
     <div className="mx-auto flex max-w-7xl flex-col space-y-14">
@@ -92,27 +92,18 @@ const AdminPage = async () => {
           actions={adminActions}
         />
 
-        {permissions.has("audit:read") && auditTrail.ready && recentAdminEvents.length > 0 && (
-          <section className="overflow-hidden rounded-2xl border border-dark-400 bg-dark-200">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-dark-400 px-5 py-4">
-              <div>
-                <h2 className="font-semibold">Recent operations activity</h2>
-                <p className="mt-1 text-xs text-dark-600">Latest recorded changes, including doctor availability updates.</p>
-              </div>
-              <a href="/admin/reports" className="text-xs font-semibold text-green-300 hover:text-white">Open audit trail</a>
-            </div>
-            <div className="divide-y divide-dark-400">
-              {recentAdminEvents.map((event) => (
-                <article key={event.$id} className="flex flex-col justify-between gap-2 p-4 sm:flex-row sm:items-center">
-                  <div>
-                    <p className="text-sm font-medium">{event.summary || event.action.replaceAll(".", " ")}</p>
-                    <p className="mt-1 text-xs capitalize text-dark-600">{event.actorRole} · {event.resourceType} · {event.action.replaceAll(".", " ")}</p>
-                  </div>
-                  <time className="shrink-0 text-xs text-dark-600">{new Date(event.$createdAt).toLocaleString()}</time>
-                </article>
-              ))}
-            </div>
-          </section>
+        {permissions.has("audit:read") && auditTrail.ready && (
+          <AdminOperationsActivity
+            initialEvents={auditTrail.events as unknown as Array<{
+              $id: string;
+              actorRole: string;
+              action: string;
+              resourceType: string;
+              summary?: string;
+              $createdAt: string;
+            }>}
+            timezone={schedulingRules.timezone}
+          />
         )}
 
         {permissions.has("appointments:read") && <section className="admin-stat">

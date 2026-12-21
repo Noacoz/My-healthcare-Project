@@ -2860,7 +2860,15 @@ const adminDashboardSource = await readFile(
   "utf8",
 );
 assert.match(adminDashboardSource, /permissions\.has\("audit:read"\) \? getAdminAuditTrail\(\)/, "the dashboard audit feed must be loaded only for audit-authorized administrators");
-assert.match(adminDashboardSource, /Recent operations activity/, "the administrator landing page must surface recorded operations events");
+assert.match(adminDashboardSource, /AdminOperationsActivity/, "the administrator landing page must surface the live operations activity component");
+
+const adminActivitySource = await readFile(
+  new URL("../components/admin/AdminOperationsActivity.tsx", import.meta.url),
+  "utf8",
+);
+assert.match(adminActivitySource, /getAdminAuditTrail\(\)/, "administrator activity must refresh using the existing permission-checked audit action");
+assert.match(adminActivitySource, /doctor_availability\.created/, "doctor availability publication must surface in the administrator activity feed");
+assert.match(adminActivitySource, /setInterval\(refreshActivity, 45_000\)/, "the administrator activity panel must refresh while visible");
 
 for (const file of [
   "../components/doctor/DoctorAppointmentControls.tsx",
