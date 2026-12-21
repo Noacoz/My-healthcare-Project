@@ -2997,6 +2997,7 @@ const adminPermissionSafeLinksSource = await readFile(
   "utf8",
 );
 assert.match(adminPermissionSafeLinksSource, /permissions\.has\("reports:read"\) \? "\/admin\/reports" : "#operations-activity"/, "audit-only administrators must remain on the permission-authorized dashboard activity section");
+assert.match(adminPermissionSafeLinksSource, /permissions\.has\("audit:read"\) && \(auditTrail\.ready \|\| permissions\.has\("reports:read"\)\)/, "the activity action must not link to a missing dashboard section when audit data is unavailable");
 assert.match(adminPermissionSafeLinksSource, /showAuditTrailLink=\{permissions\.has\("reports:read"\)\}/, "the audit report link must only appear for administrators with report permission");
 const adminOperationsActivitySource = await readFile(
   new URL("../components/admin/AdminOperationsActivity.tsx", import.meta.url),
