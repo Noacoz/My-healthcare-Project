@@ -243,7 +243,7 @@ export async function POST(request: Request) {
   if (!isCarePulseExternalAssistantApproved(process.env)) {
     return jsonResponse(
       {
-        error: "AI appointment insights remain disabled until the privacy, processor, retention and cross-border reviews are approved.",
+        error: "AI appointment insights remain disabled until privacy, processor, retention, cross-border and rate-limit safeguards are verified.",
       },
       503,
     );
