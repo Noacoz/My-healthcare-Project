@@ -1392,7 +1392,7 @@ assert.equal(committedRow.status, "scheduled");
 assert.equal(snapshotDouble.row.status, "scheduled");
 const invalidTtlDouble = createTransactionalRowDouble({
   $id: "appointment-invalid-ttl",
-  $updatedAt: "version-invalid-ttl",
+  $updatedAt: "2026-12-21T04:00:00.000Z",
   status: "pending",
 });
 await assert.rejects(
@@ -1400,7 +1400,7 @@ await assert.rejects(
     databaseId: "carepulse",
     tableId: "appointments",
     rowId: "appointment-invalid-ttl",
-    expectedUpdatedAt: "version-invalid-ttl",
+    expectedUpdatedAt: "2026-12-21T04:00:00.000Z",
     data: { status: "scheduled" },
     transactionTtlSeconds: 20,
   }),
