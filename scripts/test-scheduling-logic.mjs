@@ -33,6 +33,7 @@ const { matchesAppwriteColumnType } = await loadTypeScriptModule("lib/appwrite-s
 const { buildOtpRateLimitRowId, evaluateOtpRateLimit, evaluateOtpVerificationAttempt, OTP_RATE_LIMIT_TRANSACTION_TTL_SECONDS } = await loadTypeScriptModule("lib/otp-rate-limit.ts");
 const { isE164PhoneNumber } = await loadTypeScriptModule("lib/e164-phone.ts");
 const { parseDoctorSelfServiceProfilePatch } = await loadTypeScriptModule("lib/doctor-profile-policy.ts");
+const { getApplicationSessionCookieExpiryMs, APPLICATION_SESSION_COOKIE_MAX_AGE_MS } = await loadTypeScriptModule("lib/session-cookie-policy.ts");
 const { getClinicDatesCovered, deriveScheduleLockRowId, buildAppointmentScheduleLocks, buildWaitlistMembershipLock, isClinicTimezoneChangeAllowed, isAppointmentScheduleLockTableReady, APPOINTMENT_SCHEDULE_TRANSACTION_TTL_SECONDS } = await loadTypeScriptModule("lib/appointment-schedule-lock-logic.ts");
 const { hasActiveWaitlistOfferOverlap, resolveWaitlistAppointmentReason } = await loadTypeScriptModule("lib/waitlist-scheduling-logic.ts");
 assert.deepEqual(
@@ -95,6 +96,33 @@ assert.equal(
   (doctorProfileFormSource.match(/readOnly=\{Boolean\(profile\)\}/g) || []).length,
   4,
   "professional name, specialty, department and licence fields must become read-only after profile submission",
+);
+
+const sessionPolicyNow = Date.parse("2026-12-21T06:00:00.000Z");
+assert.equal(
+  APPLICATION_SESSION_COOKIE_MAX_AGE_MS,
+  12 * 60 * 60 * 1000,
+  "administrator/staff/doctor browser cookies are capped at twelve hours",
+);
+assert.equal(
+  getApplicationSessionCookieExpiryMs("2026-12-24T06:00:00.000Z", sessionPolicyNow),
+  sessionPolicyNow + APPLICATION_SESSION_COOKIE_MAX_AGE_MS,
+  "longer Appwrite sessions must receive a twelve-hour application cookie expiry",
+);
+assert.equal(
+  getApplicationSessionCookieExpiryMs("2026-12-21T10:00:00.000Z", sessionPolicyNow),
+  Date.parse("2026-12-21T10:00:00.000Z"),
+  "an earlier Appwrite expiry must be preserved",
+);
+assert.equal(
+  getApplicationSessionCookieExpiryMs("2026-12-21T05:59:59.000Z", sessionPolicyNow),
+  null,
+  "expired Appwrite sessions must not create browser cookies",
+);
+assert.equal(
+  getApplicationSessionCookieExpiryMs("not-a-date", sessionPolicyNow),
+  null,
+  "invalid Appwrite session expiry values must fail closed",
 );
 
 assert.equal(OTP_RATE_LIMIT_TRANSACTION_TTL_SECONDS, 120, "OTP rate limits must use the shared 120-second transaction policy");
@@ -2207,6 +2235,13 @@ assert.equal(hasAdminPatientRoleConflict(["admin", "doctor"]), false, "admin and
 
 const adminAuthGuardSource = await readFile(new URL("../lib/auth.ts", import.meta.url), "utf8");
 const adminLoginSource = await readFile(new URL("../lib/actions/auth.actions.ts", import.meta.url), "utf8");
+const sessionCookieWriterStart = adminLoginSource.indexOf("async function setSessionCookies(");
+const sessionCookieWriterEnd = adminLoginSource.indexOf("\nasync function clearRoleSessions(", sessionCookieWriterStart + 1);
+const sessionCookieWriter = adminLoginSource.slice(sessionCookieWriterStart, sessionCookieWriterEnd);
+assert.ok(sessionCookieWriter.includes("getApplicationSessionCookieExpiryMs(expiresAt)"), "all staff, administrator and doctor login cookies must apply the application expiry cap");
+assert.ok(sessionCookieWriter.includes("expires: new Date(cookieExpiryMs)"), "session cookies must use the capped expiry, not the full Appwrite expiry");
+assert.doesNotMatch(sessionCookieWriter, /expires:\s*new Date\(expiresAt\)/, "session cookies must not inherit a longer Appwrite session lifetime");
+
 assert.match(adminAuthGuardSource, /hasAdminPatientRoleConflict\(user\.labels\)/, "admin authorization guards must enforce the conflicting-label policy");
 assert.match(adminLoginSource, /role === "admin" && hasAdminPatientRoleConflict\(account\.labels\)/, "administrator login must reject conflicting labels before setting administrator session cookies");
 
