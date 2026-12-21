@@ -61,14 +61,12 @@ export function AdminOperationsActivity({
           },
         };
 
-        incoming
-          .filter((event) => operationalAlerts[event.action])
-          .slice(0, 3)
-          .reverse()
-          .forEach((event) => {
-            const alert = operationalAlerts[event.action];
-            notify({ variant: "info", title: alert.title, message: alert.message });
-          });
+        for (const event of incoming) {
+          const alert = operationalAlerts[event.action];
+          if (!alert) continue;
+          notify({ variant: "info", title: alert.title, message: alert.message });
+          if (incoming.length > 3) break;
+        }
       } catch {
         // A temporary audit read failure must not interrupt the administrator workspace.
       } finally {

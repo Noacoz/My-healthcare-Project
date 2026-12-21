@@ -1,3 +1,4 @@
+
 import { AdminAppointmentsTable } from "@/components/admin/AdminAppointmentsTable";
 import { AdminOperationsActivity } from "@/components/admin/AdminOperationsActivity";
 import { DashboardActionCenter } from "@/components/dashboard/DashboardActionCenter";
@@ -5,10 +6,10 @@ import { DashboardAnalytics } from "@/components/dashboard/DashboardAnalytics";
 import { PasskeyModal } from "@/components/PasskeyModal";
 import { StatCard } from "@/components/StatCard";
 import { getAdminAppointmentAnalytics, getAdminPatientRegistrationAnalytics } from "@/lib/actions/analytics.actions";
-import { getAdminAppointmentWaitlist } from "@/lib/actions/waitlist.actions";
 import { getRecentAppointmentList } from "@/lib/actions/appointment.actions";
 import { getAdminAuditTrail } from "@/lib/actions/audit.actions";
 import { getAdminServiceCatalog } from "@/lib/actions/catalog.actions";
+import { getAdminAppointmentWaitlist } from "@/lib/actions/waitlist.actions";
 import { requireAdminWorkspace } from "@/lib/auth";
 import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import { appointmentStatusDataByRange, departmentServiceChartData, monthlyRecordChartData } from "@/lib/dashboard-analytics";
