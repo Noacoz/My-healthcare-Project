@@ -65,24 +65,37 @@ try {
 
   const doctor = await open("/doctor/login");
   const doctorPassword = doctor.locator("#doctor-auth-password");
+  assert.equal(await doctorPassword.getAttribute("type"), "password");
   await doctor.getByRole("button", { name: "Show password" }).click();
+  await doctor.waitForFunction(() => document.querySelector("#doctor-auth-password")?.getAttribute("type") === "text");
   assert.equal(await doctorPassword.getAttribute("type"), "text");
+  await doctor.getByRole("button", { name: "Hide password" }).click();
+  await doctor.waitForFunction(() => document.querySelector("#doctor-auth-password")?.getAttribute("type") === "password");
   await doctor.close();
-  record("Doctor password reveal control");
+  record("Doctor password show/hide control");
 
   const staff = await open("/admin/staff-login");
   const staffPassword = staff.locator("#staff-auth-password");
+  assert.equal(await staffPassword.getAttribute("type"), "password");
   await staff.getByRole("button", { name: "Show password" }).click();
+  await staff.waitForFunction(() => document.querySelector("#staff-auth-password")?.getAttribute("type") === "text");
   assert.equal(await staffPassword.getAttribute("type"), "text");
+  await staff.getByRole("button", { name: "Hide password" }).click();
+  await staff.waitForFunction(() => document.querySelector("#staff-auth-password")?.getAttribute("type") === "password");
   await staff.close();
-  record("Staff password reveal control");
+  record("Staff password show/hide control");
 
   const admin = await open("/?admin=true");
   assert.ok(await admin.getByRole("heading", { name: "Administrator sign in" }).isVisible());
+  const adminPassword = admin.locator("#admin-auth-password");
+  assert.equal(await adminPassword.getAttribute("type"), "password");
   await admin.getByRole("button", { name: "Show password" }).click();
-  assert.equal(await admin.locator("#admin-auth-password").getAttribute("type"), "text");
+  await admin.waitForFunction(() => document.querySelector("#admin-auth-password")?.getAttribute("type") === "text");
+  assert.equal(await adminPassword.getAttribute("type"), "text");
+  await admin.getByRole("button", { name: "Hide password" }).click();
+  await admin.waitForFunction(() => document.querySelector("#admin-auth-password")?.getAttribute("type") === "password");
   await admin.close();
-  record("Administrator password reveal control");
+  record("Administrator password show/hide control");
 
   assert.deepEqual([...externalRequests].sort(), [], "Unexpected external request origins from auth pages: " + [...externalRequests].sort().join(", "));
   record("No external network origins from auth pages");
