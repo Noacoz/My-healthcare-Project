@@ -133,21 +133,19 @@ export function CarePulseAssistant() {
               </div>
             ))}
 
-            {messages.length === 1 && (
-              <div className="flex flex-wrap gap-2 pl-9">
-                {suggestions.map((suggestion) => (
-                  <button
-                    key={suggestion.intent}
-                    type="button"
-                    onClick={() => void sendIntent(suggestion.intent, suggestion.label)}
-                    disabled={loading}
-                    className="rounded-full border border-dark-500 px-3 py-2 text-left text-xs text-dark-700 transition hover:border-green-500/60 hover:text-green-300 disabled:opacity-50"
-                  >
-                    {suggestion.label}
-                  </button>
-                ))}
-              </div>
-            )}
+            <div className="flex flex-wrap gap-2 pl-9">
+              {suggestions.map((suggestion) => (
+                <button
+                  key={suggestion.intent}
+                  type="button"
+                  onClick={() => void sendIntent(suggestion.intent, suggestion.label)}
+                  disabled={loading}
+                  className="rounded-full border border-dark-500 px-3 py-2 text-left text-xs text-dark-700 transition hover:border-green-500/60 hover:text-green-300 disabled:opacity-50"
+                >
+                  {suggestion.label}
+                </button>
+              ))}
+            </div>
 
             {loading && (
               <div className="flex items-center gap-2 pl-9 text-xs text-dark-600">
