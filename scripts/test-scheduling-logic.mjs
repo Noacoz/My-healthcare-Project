@@ -77,9 +77,9 @@ assert.ok(
 );
 
 const { reserveAppointmentScheduleLocks } = await loadTypeScriptModule("lib/appointment-schedule-lock-transaction.ts");
-const { updateRowIfSnapshotCurrent, ROW_SNAPSHOT_TRANSACTION_TTL_SECONDS } = await loadTypeScriptModule("lib/transactional-row.ts");
-assert.equal(ROW_SNAPSHOT_TRANSACTION_TTL_SECONDS, 120, "snapshot writes must use the shared 120-second transaction policy");
-assert.equal(ROW_SNAPSHOT_TRANSACTION_TTL_SECONDS, APPOINTMENT_SCHEDULE_TRANSACTION_TTL_SECONDS, "all scheduling transactions must use the same supported TTL");
+const { updateRowIfSnapshotCurrent, APPWRITE_TRANSACTION_TTL_SECONDS } = await loadTypeScriptModule("lib/transactional-row.ts");
+assert.equal(APPWRITE_TRANSACTION_TTL_SECONDS, 120, "snapshot writes must use the shared 120-second transaction policy");
+assert.equal(APPWRITE_TRANSACTION_TTL_SECONDS, APPOINTMENT_SCHEDULE_TRANSACTION_TTL_SECONDS, "all scheduling transactions must use the same supported TTL");
 
 assert.equal(
   matchesAppwriteColumnType({ type: "string", format: "enum" }, "enum"),
@@ -1410,7 +1410,7 @@ await assert.rejects(
 assert.equal(invalidTtlDouble.calls.length, 0, "invalid TTLs must be rejected before creating a transaction");
 
 assert.equal([...snapshotDouble.transactions.values()][0].committed, true);
-assert.equal([...snapshotDouble.transactions.values()][0].ttl, ROW_SNAPSHOT_TRANSACTION_TTL_SECONDS);
+assert.equal([...snapshotDouble.transactions.values()][0].ttl, APPWRITE_TRANSACTION_TTL_SECONDS);
 assert.equal(snapshotDouble.calls.some(([name]) => name === "rollback"), false);
 
 const staleSnapshotDouble = createTransactionalRowDouble({
@@ -2103,6 +2103,10 @@ assert.ok(medicalRecordAuditGate < medicalRecordFileRead, "medical-record downlo
 assert.match(medicalRecordDownloadSource.slice(medicalRecordAuditGate, medicalRecordFileRead), /throw new Error\("MEDICAL_RECORD_AUDIT_UNAVAILABLE"\)/, "audit failure must stop the download with a safe internal error");
 
 const waitlistServerSource = await readFile(new URL("../lib/server/waitlist.ts", import.meta.url), "utf8");
+const waitlistTransactionTtlCalls = waitlistServerSource.match(/tablesDB\.createTransaction\(\{ ttl: APPWRITE_TRANSACTION_TTL_SECONDS \}\)/g) || [];
+assert.equal(waitlistTransactionTtlCalls.length, 2, "waitlist transactions must use the shared supported TTL");
+assert.doesNotMatch(waitlistServerSource, /ttl:\s*30\b/, "waitlist transactions must not use the invalid 30-second TTL");
+
 const nextOfferFailureLog = waitlistServerSource.match(/console\.error\("Next waitlist offer failed:",\s*\{[\s\S]*?\}\);/);
 assert.ok(nextOfferFailureLog, "waitlist follow-up failure must retain a structured operational log");
 assert.doesNotMatch(nextOfferFailureLog[0], /error\.message|message:/, "waitlist follow-up logs must not include raw exception text");
@@ -2110,13 +2114,17 @@ assert.match(nextOfferFailureLog[0], /code: appwriteError\?\.code/);
 assert.match(nextOfferFailureLog[0], /type: appwriteError\?\.type/);
 
 const doctorOutcomeSource = await readFile(new URL("../lib/actions/clinical.actions.ts", import.meta.url), "utf8");
+const reminderCronSource = await readFile(new URL("../app/api/cron/appointment-reminders/route.ts", import.meta.url), "utf8");
+assert.equal((reminderCronSource.match(/ttl: APPWRITE_TRANSACTION_TTL_SECONDS/g) || []).length, 1, "reminder claims must use the shared supported TTL");
+assert.doesNotMatch(reminderCronSource, /ttl:\s*30\b/, "reminder claims must not use the invalid 30-second TTL");
+
 const doctorOutcomeStart = doctorOutcomeSource.indexOf("export async function setDoctorAppointmentOutcome(");
 const doctorOutcomeEnd = doctorOutcomeSource.indexOf("\nexport async function ", doctorOutcomeStart + 1);
 const doctorOutcome = doctorOutcomeSource.slice(doctorOutcomeStart, doctorOutcomeEnd);
-assert.ok(doctorOutcome.includes("tablesDB.createTransaction({ ttl: ROW_SNAPSHOT_TRANSACTION_TTL_SECONDS })"), "doctor appointment outcomes must use the supported Appwrite transaction TTL");
-const clinicalTransactionTtlCalls = clinicalActionsSource.match(/tablesDB\.createTransaction\(\{\s*ttl: ROW_SNAPSHOT_TRANSACTION_TTL_SECONDS\s*\}\)/g) || [];
+assert.ok(doctorOutcome.includes("tablesDB.createTransaction({ ttl: APPWRITE_TRANSACTION_TTL_SECONDS })"), "doctor appointment outcomes must use the supported Appwrite transaction TTL");
+const clinicalTransactionTtlCalls = doctorOutcomeSource.match(/tablesDB\.createTransaction\(\{\s*ttl: APPWRITE_TRANSACTION_TTL_SECONDS\s*\}\)/g) || [];
 assert.equal(clinicalTransactionTtlCalls.length, 5, "all clinical workflow transactions must use the shared supported TTL");
-assert.doesNotMatch(clinicalActionsSource, /tablesDB\.createTransaction\(\{\s*ttl:\s*30\s*\}\)/, "clinical workflow transactions must not use the invalid 30-second TTL");
+assert.doesNotMatch(doctorOutcomeSource, /tablesDB\.createTransaction\(\{\s*ttl:\s*30\s*\}\)/, "clinical workflow transactions must not use the invalid 30-second TTL");
 assert.ok(doctorOutcome.includes("updateRowIfSnapshotCurrentInTransaction("), "doctor outcome updates must use the shared snapshot-checked transaction helper");
 assert.ok(doctorOutcome.includes('expectedUpdatedAt: String(appointmentSnapshot.$updatedAt || "")'), "doctor outcome updates must compare the original appointment version");
 assert.ok(doctorOutcome.indexOf("transactionId, commit: true") < doctorOutcome.indexOf("const sideEffects"), "appointment outcome transaction must commit before notification and audit side effects");
