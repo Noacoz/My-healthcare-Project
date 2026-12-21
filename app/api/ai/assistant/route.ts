@@ -166,41 +166,43 @@ function instructionsFor(
   ].join("\n\n");
 }
 
-async function readIntent(request: Request): Promise<
-  | { intent: CarePulseAssistantIntent; error?: never }
-  | { intent?: never; error: { message: string; status: number } }
-> {
+type IntentReadResult =
+  | { ok: true; intent: CarePulseAssistantIntent }
+  | { ok: false; error: { message: string; status: number } };
+
+async function readIntent(request: Request): Promise<IntentReadResult> {
   const contentType = request.headers.get("content-type") || "";
   if (!contentType.toLowerCase().includes("application/json")) {
-    return { error: { message: "Send a JSON assistant request.", status: 415 } };
+    return { ok: false, error: { message: "Send a JSON assistant request.", status: 415 } };
   }
 
   const declaredLength = Number(request.headers.get("content-length") || 0);
   if (Number.isFinite(declaredLength) && declaredLength > MAX_REQUEST_BYTES) {
-    return { error: { message: "The request is too large.", status: 413 } };
+    return { ok: false, error: { message: "The request is too large.", status: 413 } };
   }
 
   let rawBody: string;
   try {
     rawBody = await request.text();
   } catch {
-    return { error: { message: "The request body could not be read.", status: 400 } };
+    return { ok: false, error: { message: "The request body could not be read.", status: 400 } };
   }
 
   if (Buffer.byteLength(rawBody, "utf8") > MAX_REQUEST_BYTES) {
-    return { error: { message: "The request is too large.", status: 413 } };
+    return { ok: false, error: { message: "The request is too large.", status: 413 } };
   }
 
   let body: unknown;
   try {
     body = JSON.parse(rawBody);
   } catch {
-    return { error: { message: "Send a valid JSON request.", status: 400 } };
+    return { ok: false, error: { message: "Send a valid JSON request.", status: 400 } };
   }
 
   const intent = parseCarePulseAssistantIntent(body);
   if (!intent) {
     return {
+      ok: false,
       error: {
         message: "Choose one of the available CarePulse assistant topics.",
         status: 400,
@@ -208,7 +210,7 @@ async function readIntent(request: Request): Promise<
     };
   }
 
-  return { intent };
+  return { ok: true, intent };
 }
 
 export async function POST(request: Request) {
@@ -218,7 +220,7 @@ export async function POST(request: Request) {
   }
 
   const parsed = await readIntent(request);
-  if (parsed.error) {
+  if (!parsed.ok) {
     return jsonResponse({ error: parsed.error.message }, parsed.error.status);
   }
 
