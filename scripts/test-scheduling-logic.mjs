@@ -2908,9 +2908,13 @@ const doctorCapacitySource = await readFile(
   "utf8",
 );
 assert.match(doctorCapacitySource, /id="workload"/, "doctor capacity action must link to the workload panel");
+const doctorDashboardSource = await readFile(
+  new URL("../app/doctor/page.tsx", import.meta.url),
+  "utf8",
+);
 assert.match(doctorDashboardSource, /title: "Capacity outlook"/, "doctor dashboard must expose its workload outlook");
 assert.match(doctorDashboardSource, /title: "Professional profile"/, "doctor dashboard must expose profile maintenance");
-assert.match(patientDashboardSource, /title: "Personal profile"/, "patient dashboard must expose personal profile maintenance");
+assert.match(patientDashboardAppointmentActionsSource, /title: "Personal profile"/, "patient dashboard must expose personal profile maintenance");
 
 const adminActivitySource = await readFile(
   new URL("../components/admin/AdminOperationsActivity.tsx", import.meta.url),
@@ -2932,10 +2936,7 @@ assert.match(adminNotifierSource, /waitlist\.offer_declined/, "declined waitlist
 assert.match(adminNotifierSource, /setInterval\(refreshActivity, 45_000\)/, "admin alerts must refresh throughout the workspace");
 assert.match(dashboardShellSource, /adminPermissions\?\.includes\("audit:read"\)/, "admin audit alerts must only mount for users with audit permission");
 assert.match(adminActivitySource, /setInterval\(refreshActivity, 45_000\)/, "the administrator activity panel must refresh while visible");
-const doctorDashboardSource = await readFile(
-  new URL("../app/doctor/page.tsx", import.meta.url),
-  "utf8",
-);
+
 
 
 const doctorWaitlistActivitySource = await readFile(
