@@ -11,12 +11,10 @@ import { DoctorEncounterForms } from "@/components/doctor/DoctorEncounterForms";
 import { DoctorLabReviewPanel } from "@/components/doctor/DoctorLabReviewPanel";
 import { DoctorOutcomeControls } from "@/components/doctor/DoctorOutcomeControls";
 import { DoctorWorkloadPanel } from "@/components/doctor/DoctorWorkloadPanel";
-import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 import { StatusBadge } from "@/components/StatusBadge";
 import { getDoctorAppointmentAnalytics } from "@/lib/actions/analytics.actions";
 import { getDoctorAvailability } from "@/lib/actions/availability.actions";
 import { getDoctorClinicalData, getDoctorSharedMedicalRecords } from "@/lib/actions/clinical.actions";
-import { getMyNotifications } from "@/lib/actions/notification.actions";
 import { getDoctorPortalData } from "@/lib/actions/portal.actions";
 import { getDoctorAppointmentWaitlist } from "@/lib/actions/waitlist.actions";
 import { isCrossRoleAccount, requireDoctor } from "@/lib/auth";
@@ -56,9 +54,8 @@ export default async function DoctorDashboard() {
     );
   }
 
-  const [clinicalData, notifications, availability, schedulingRules, sharedMedicalRecords, appointmentAnalytics, doctorWaitlist] = await Promise.all([
+  const [clinicalData, availability, schedulingRules, sharedMedicalRecords, appointmentAnalytics, doctorWaitlist] = await Promise.all([
     getDoctorClinicalData(),
-    getMyNotifications(),
     getDoctorAvailability(),
     getClinicSchedulingRules(),
     getDoctorSharedMedicalRecords(),
@@ -141,20 +138,6 @@ export default async function DoctorDashboard() {
             <p className="mt-1 text-xs text-dark-700">Remaining scheduled visits today</p>
           </article>
         </section>
-
-        <NotificationCenter
-          ready={notifications.ready}
-          items={notifications.items as Array<{
-            $id: string;
-            title: string;
-            message: string;
-            type: string;
-            isRead: boolean;
-            $createdAt: string;
-          }>}
-          unreadCount={notifications.unreadCount}
-          reason={notifications.ready ? undefined : notifications.reason}
-        />
 
         <DashboardActionCenter
           title="Your next actions"
