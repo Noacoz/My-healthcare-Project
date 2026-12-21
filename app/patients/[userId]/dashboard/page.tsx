@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { DashboardAnalytics } from "@/components/dashboard/DashboardAnalytics";
+import { DashboardActionCenter } from "@/components/dashboard/DashboardActionCenter";
 import { MedicalRecordUploadForm } from "@/components/MedicalRecordUploadForm";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 import { MedicalRecordSharingControl } from "@/components/patient/MedicalRecordSharingControl";
@@ -137,6 +138,38 @@ export default async function PatientDashboard({
   const activeCount = appointments.filter((appointment) => {
     return appointment.status === "pending" || appointment.status === "scheduled";
   }).length;
+  const proposedTimesWaiting = appointments.filter((appointment) => appointment.rescheduleStatus === "doctor_proposed").length;
+  const releasedLabResults = labOrders.filter((order) => order.resultReleased).length;
+  const patientActions = [
+    {
+      title: "Appointments",
+      description: proposedTimesWaiting > 0 ? "Your doctor has suggested a new time. Review the proposal before your original booking changes." : "Review upcoming visits, current requests and your appointment history.",
+      href: "/patients/" + account.$id + "/dashboard/appointments",
+      status: proposedTimesWaiting > 0 ? proposedTimesWaiting + " proposal(s) to review" : upcomingCount + " upcoming",
+      tone: proposedTimesWaiting > 0 ? "attention" as const : "good" as const,
+    },
+    {
+      title: "Laboratory results",
+      description: "Follow ordered tests and review reports after your clinician has released them.",
+      href: "#lab-results",
+      status: releasedLabResults > 0 ? releasedLabResults + " released result(s)" : labOrders.length + " tracked test(s)",
+      tone: releasedLabResults > 0 ? "good" as const : "neutral" as const,
+    },
+    {
+      title: "Health information",
+      description: "Keep your allergies, current medicines and relevant medical history up to date for your care team.",
+      href: "#health-history",
+      status: "Review details",
+      tone: "neutral" as const,
+    },
+    {
+      title: "Medical records",
+      description: "Manage documents in your private record and review any sharing permissions you have granted.",
+      href: "#medical-records",
+      status: records.length + " document(s)",
+      tone: "neutral" as const,
+    },
+  ];
 
   return (
     <main className="min-h-screen bg-dark-300 text-white">
@@ -187,6 +220,12 @@ export default async function PatientDashboard({
           }>}
           unreadCount={notifications.unreadCount}
           reason={notifications.ready ? undefined : notifications.reason}
+        />
+
+        <DashboardActionCenter
+          title="Your care at a glance"
+          description="Your next steps and care information, in one place. Clinical details remain in their existing protected sections below."
+          actions={patientActions}
         />
 
         <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -440,7 +479,7 @@ export default async function PatientDashboard({
           </p>
         </section>
 
-        <section className="rounded-2xl border border-dark-400 bg-dark-200 p-5 md:p-6">
+        <section id="lab-results" className="rounded-2xl border border-dark-400 bg-dark-200 p-5 md:p-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 className="text-xl font-semibold">Laboratory tests and results</h2>
@@ -596,7 +635,7 @@ export default async function PatientDashboard({
         </section>
 
         <section className="grid gap-6 xl:grid-cols-2">
-          <div className="space-y-4 rounded-2xl border border-dark-400 bg-dark-200 p-5 md:p-6">
+          <div id="medical-records" className="space-y-4 rounded-2xl border border-dark-400 bg-dark-200 p-5 md:p-6">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h2 className="text-xl font-semibold">Medical records</h2>
