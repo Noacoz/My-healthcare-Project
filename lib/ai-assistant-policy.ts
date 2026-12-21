@@ -75,3 +75,38 @@ export function getCarePulseStaticAssistantAnswer(
 
   return null;
 }
+
+export function suppressAppointmentMetricBreakdown(
+  total: number,
+  counts: Readonly<Record<string, number>>,
+  minimum = 5,
+): {
+  totalAppointments: number | null;
+  statusCounts: Record<string, number | null>;
+} {
+  if (!Number.isSafeInteger(minimum) || minimum < 2) {
+    throw new RangeError("The minimum aggregate count must be at least two.");
+  }
+
+  const statusCounts: Record<string, number | null> = {};
+  let suppressedStatusCell = false;
+
+  for (const [status, count] of Object.entries(counts)) {
+    if (!Number.isSafeInteger(count) || count < minimum) {
+      statusCounts[status] = null;
+      suppressedStatusCell = true;
+    } else {
+      statusCounts[status] = count;
+    }
+  }
+
+  // Suppressing only a small status cell while retaining the total allows
+  // the hidden value to be derived by subtraction. Suppress the total too.
+  return {
+    totalAppointments:
+      !Number.isSafeInteger(total) || total < minimum || suppressedStatusCell
+        ? null
+        : total,
+    statusCounts,
+  };
+}
