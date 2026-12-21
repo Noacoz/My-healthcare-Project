@@ -1417,6 +1417,23 @@ assert.ok(
   scheduleMutationSources.every(source => source.includes("withAppointmentScheduleLocks")),
   "doctor, admin/patient-booking and waitlist-accept scheduling writes must share the same mutex",
 );
+
+const doctorProposalStart = scheduleMutationSources[0].indexOf("export async function proposeDoctorAppointmentTime(");
+const doctorProposalEnd = scheduleMutationSources[0].indexOf("\nexport async function respondToDoctorAppointmentProposal(", doctorProposalStart);
+const doctorProposalSource = scheduleMutationSources[0].slice(doctorProposalStart, doctorProposalEnd);
+assert.ok(
+  doctorProposalSource.includes("withAppointmentScheduleLocks") &&
+    doctorProposalSource.includes("updateRowIfSnapshotCurrentInTransaction") &&
+    doctorProposalSource.includes("expectedUpdatedAt: String(existing.$updatedAt || \"\"))") &&
+    doctorProposalSource.includes("getDoctorProposalFailureMessage(error)"),
+  "doctor time proposals must validate, update their original snapshot and reserve both clinic-day locks transactionally",
+);
+assert.ok(
+  scheduleMutationSources[0].includes('case "DOCTOR_NOT_AVAILABLE"') &&
+    scheduleMutationSources[0].includes('case "APPOINTMENT_SCHEDULE_CONFLICT"') &&
+    scheduleMutationSources[0].includes('case "APPOINTMENT_STATE_CONFLICT"'),
+  "expected doctor proposal validation and concurrency failures must return safe user-facing messages instead of escaping as server-action exceptions",
+);
 assert.ok(
   scheduleMutationSources[2].includes("currentSlotAppointment.status !== \"cancelled\"") &&
     scheduleMutationSources[2].includes("rowId: String(entry.offeredAppointmentId),\n        transactionId,"),
