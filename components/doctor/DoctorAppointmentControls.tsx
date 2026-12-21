@@ -20,6 +20,7 @@ function explainActionError(error: unknown) {
     DOCTOR_NOT_AVAILABLE: "That time is outside your published availability. Choose a time inside an available window.",
     DOCTOR_TIME_CONFLICT: "That time overlaps another active appointment. Choose a different time.",
     APPOINTMENT_SCHEDULE_CONFLICT: "That time was just reserved by another booking. Refresh availability and choose a different time.",
+    APPOINTMENT_SCHEDULE_LOCKS_NOT_CONFIGURED: "The clinic's scheduling protection is temporarily unavailable. No appointment change was saved. Contact the clinic administrator before retrying.",
     APPOINTMENT_STATE_CONFLICT: "Someone changed this appointment while you were viewing it. Refresh the page and review the latest status.",
     PATIENT_TIME_CONFLICT: "The patient already has another appointment during that time. Choose a different time.",
     CLINIC_MINIMUM_NOTICE: "That time is too soon under the clinic booking notice policy.",
