@@ -24,6 +24,17 @@ async function open(route, width = 1440, theme = "dark") {
   await page.locator(".auth-v2").waitFor({ state: "visible" });
   return page;
 }
+
+async function ensureClientHydrated(page) {
+  await page.getByRole("button", { name: "Use light mode" }).click();
+  await page.waitForFunction(
+    () => document.querySelector(".auth-v2")?.getAttribute("data-theme") === "light",
+  );
+  await page.getByRole("button", { name: "Use dark mode" }).click();
+  await page.waitForFunction(
+    () => document.querySelector(".auth-v2")?.getAttribute("data-theme") === "dark",
+  );
+}
 try {
   const surfaces = [
     ["/", "patient"],
@@ -64,36 +75,42 @@ try {
   record("Landmarks, keyboard focus, pulse animation, theme toggle and reduced motion");
 
   const doctor = await open("/doctor/login");
+  await ensureClientHydrated(doctor);
   const doctorPassword = doctor.locator("#doctor-auth-password");
   assert.equal(await doctorPassword.getAttribute("type"), "password");
-  await doctor.getByRole("button", { name: "Show password" }).click();
-  await doctor.waitForFunction(() => document.querySelector("#doctor-auth-password")?.getAttribute("type") === "text");
+  await doctor.locator(".authv2-password-toggle").click();
+  await doctor.waitForFunction(() => document.querySelector(".authv2-password-toggle")?.getAttribute("aria-label") === "Hide password");
+  await doctor.waitForFunction(() => document.querySelector("#doctor-auth-password")?.type === "text");
   assert.equal(await doctorPassword.getAttribute("type"), "text");
-  await doctor.getByRole("button", { name: "Hide password" }).click();
-  await doctor.waitForFunction(() => document.querySelector("#doctor-auth-password")?.getAttribute("type") === "password");
+  await doctor.locator(".authv2-password-toggle").click();
+  await doctor.waitForFunction(() => document.querySelector("#doctor-auth-password")?.type === "password");
   await doctor.close();
   record("Doctor password show/hide control");
 
   const staff = await open("/admin/staff-login");
+  await ensureClientHydrated(staff);
   const staffPassword = staff.locator("#staff-auth-password");
   assert.equal(await staffPassword.getAttribute("type"), "password");
-  await staff.getByRole("button", { name: "Show password" }).click();
-  await staff.waitForFunction(() => document.querySelector("#staff-auth-password")?.getAttribute("type") === "text");
+  await staff.locator(".authv2-password-toggle").click();
+  await staff.waitForFunction(() => document.querySelector(".authv2-password-toggle")?.getAttribute("aria-label") === "Hide password");
+  await staff.waitForFunction(() => document.querySelector("#staff-auth-password")?.type === "text");
   assert.equal(await staffPassword.getAttribute("type"), "text");
-  await staff.getByRole("button", { name: "Hide password" }).click();
-  await staff.waitForFunction(() => document.querySelector("#staff-auth-password")?.getAttribute("type") === "password");
+  await staff.locator(".authv2-password-toggle").click();
+  await staff.waitForFunction(() => document.querySelector("#staff-auth-password")?.type === "password");
   await staff.close();
   record("Staff password show/hide control");
 
   const admin = await open("/?admin=true");
+  await ensureClientHydrated(admin);
   assert.ok(await admin.getByRole("heading", { name: "Administrator sign in" }).isVisible());
   const adminPassword = admin.locator("#admin-auth-password");
   assert.equal(await adminPassword.getAttribute("type"), "password");
-  await admin.getByRole("button", { name: "Show password" }).click();
-  await admin.waitForFunction(() => document.querySelector("#admin-auth-password")?.getAttribute("type") === "text");
+  await admin.locator(".authv2-password-toggle").click();
+  await admin.waitForFunction(() => document.querySelector(".authv2-password-toggle")?.getAttribute("aria-label") === "Hide password");
+  await admin.waitForFunction(() => document.querySelector("#admin-auth-password")?.type === "text");
   assert.equal(await adminPassword.getAttribute("type"), "text");
-  await admin.getByRole("button", { name: "Hide password" }).click();
-  await admin.waitForFunction(() => document.querySelector("#admin-auth-password")?.getAttribute("type") === "password");
+  await admin.locator(".authv2-password-toggle").click();
+  await admin.waitForFunction(() => document.querySelector("#admin-auth-password")?.type === "password");
   await admin.close();
   record("Administrator password show/hide control");
 
