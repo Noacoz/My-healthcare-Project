@@ -3155,7 +3155,7 @@ const adminAppointmentPageSource = await readFile(
 );
 assert.match(adminAppointmentPageSource, /appointmentRequestsEnabled && \(/, "the administrator request panel must only render when the server feature flag is enabled");
 
-const { reserveAppointmentScheduleLocks } = await loadTypeScriptModule("lib/appointment-schedule-lock-transaction.ts");
+
 const persistedLockRows = new Map([
   ["doctor-lock-2027-01-20", {
     $id: "doctor-lock-2027-01-20",
