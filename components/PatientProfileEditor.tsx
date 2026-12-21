@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useActionFeedback } from "@/components/feedback/DashboardFeedbackProvider";
 import { useState } from "react";
 
 import { updatePatientProfileDetails } from "@/lib/actions/patient.actions";
@@ -33,6 +34,7 @@ export function PatientProfileEditor({
   doctorDirectoryReady: boolean;
 }) {
   const router = useRouter();
+  const { notify } = useActionFeedback();
   const [editing, setEditing] = useState(false);
   const [address, setAddress] = useState(patient.address || "");
   const [occupation, setOccupation] = useState(patient.occupation || "");
@@ -87,14 +89,17 @@ export function PatientProfileEditor({
 
       if (!result.success) {
         setError(result.error);
+        notify({ variant: "error", title: "Profile not updated", message: result.error });
         return;
       }
 
       setMessage("Your profile details have been updated.");
+      notify({ variant: "success", title: "Profile updated", message: "Your patient profile details have been saved." });
       setEditing(false);
       router.refresh();
     } catch {
       setError("Your profile could not be updated. Please try again.");
+      notify({ variant: "error", title: "Profile not updated", message: "Please try again." });
     } finally {
       setPending(false);
     }

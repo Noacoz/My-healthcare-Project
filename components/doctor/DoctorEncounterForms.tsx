@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useActionFeedback } from "@/components/feedback/DashboardFeedbackProvider";
 import { useState } from "react";
 
 import { MedicalRecordUploadForm } from "@/components/MedicalRecordUploadForm";
@@ -17,6 +18,7 @@ export function DoctorEncounterForms({
   appointmentId: string;
 }) {
   const router = useRouter();
+  const { notify } = useActionFeedback();
   const [notePending, setNotePending] = useState(false);
   const [prescriptionPending, setPrescriptionPending] = useState(false);
   const [noteMessage, setNoteMessage] = useState("");
@@ -52,11 +54,13 @@ export function DoctorEncounterForms({
       }
 
       setNoteMessage("Signed clinical note saved.");
+      notify({ variant: result.warning ? "warning" : "success", title: "Clinical note saved", message: result.warning || "The signed note is now part of this encounter." });
       if (result.warning) setError(result.warning);
       formElement.reset();
       router.refresh();
     } catch {
       setError("The clinical note could not be saved.");
+      notify({ variant: "error", title: "Clinical note not saved", message: "Please review the entry and try again." });
     } finally {
       setNotePending(false);
     }
@@ -101,11 +105,13 @@ export function DoctorEncounterForms({
       }
 
       setVitalMessage(result.message);
+      notify({ variant: result.warning ? "warning" : "success", title: "Vital signs saved", message: result.warning || "The recorded observations are now attached to this encounter." });
       if (result.warning) setError(result.warning);
       formElement.reset();
       router.refresh();
     } catch {
       setError("Vital signs could not be saved. Please try again.");
+      notify({ variant: "error", title: "Vital signs not saved", message: "Please try again after checking the measurements." });
     } finally {
       setVitalPending(false);
     }
@@ -158,6 +164,7 @@ export function DoctorEncounterForms({
       }
 
       setLabMessage(result.message);
+      notify({ variant: result.warning ? "warning" : "success", title: "Laboratory order created", message: result.warning || result.message });
       if (result.warning) setError(result.warning);
       setLabRequestId("");
       try {
@@ -169,6 +176,7 @@ export function DoctorEncounterForms({
       router.refresh();
     } catch {
       setError("The laboratory order could not be created. Please try again.");
+      notify({ variant: "error", title: "Laboratory order not created", message: "Please review the request and try again." });
     } finally {
       setLabPending(false);
     }
@@ -204,11 +212,13 @@ export function DoctorEncounterForms({
       }
 
       setPrescriptionMessage("Prescription saved.");
+      notify({ variant: result.warning ? "warning" : "success", title: "Prescription saved", message: result.warning || "The prescription has been recorded for this encounter." });
       if (result.warning) setError(result.warning);
       formElement.reset();
       router.refresh();
     } catch {
       setError("The prescription could not be saved.");
+      notify({ variant: "error", title: "Prescription not saved", message: "Please review the prescription details and try again." });
     } finally {
       setPrescriptionPending(false);
     }
