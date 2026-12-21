@@ -14,6 +14,8 @@ import {
 import { isCrossRoleAccount, requireAdminPermission } from "@/lib/auth";
 import { CAREPULSE_ROLES } from "@/lib/iam";
 import { createCarePulseAuditEvent } from "@/lib/server/operations";
+import { updateRowIfSnapshotCurrent } from "@/lib/transactional-row";
+import { createCarePulseAuditEvent } from "@/lib/server/operations";
 import { parseStringify } from "@/lib/utils";
 
 const doctorInputSchema = z.object({
@@ -23,6 +25,15 @@ const doctorInputSchema = z.object({
   department: z.string().trim().max(100).optional(),
   licenseNumber: z.string().trim().max(100).optional(),
 }).strict();
+
+const updateDoctorProfessionalProfileSchema = z.object({
+  name: z.string().trim().min(2).max(100),
+  specialty: z.string().trim().min(2).max(100),
+  department: z.string().trim().max(100).optional(),
+  licenseNumber: z.string().trim().max(100).optional(),
+}).strict();
+
+
 
 function requireDoctorTable() {
   if (!DATABASE_ID || !DOCTOR_COLLECTION_ID) {
@@ -492,3 +503,87 @@ export async function setDoctorAccountActive(
     };
   }
 }
+
+export async function updateDoctorProfessionalProfile(doctorId: string, input: unknown) {
+  const administrator = await requireAdminPermission("doctors:manage");
+
+  if (typeof doctorId !== "string" || !doctorId.trim() || doctorId.length > 36) {
+    return {
+      success: false as const,
+      error: "Select a valid doctor profile.",
+    };
+  }
+
+  const parsed = updateDoctorProfessionalProfileSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      success: false as const,
+      error: "Enter a valid professional name, specialty and licence details.",
+    };
+  }
+
+  try {
+    const tableConfig = requireDoctorTable();
+    const doctor = await tablesDB.getRow({
+      ...tableConfig,
+      rowId: doctorId,
+    });
+    const expectedUpdatedAt = typeof doctor.$updatedAt === "string" ? doctor.$updatedAt : "";
+
+    const updated = await updateRowIfSnapshotCurrent(tablesDB, {
+      ...tableConfig,
+      rowId: doctorId,
+      expectedUpdatedAt,
+      data: {
+        name: parsed.data.name,
+        specialty: parsed.data.specialty,
+        department: parsed.data.department || "",
+        licenseNumber: parsed.data.licenseNumber || "",
+      },
+    });
+
+    const auditRecorded = await createCarePulseAuditEvent({
+      actorUserId: administrator.$id,
+      actorRole: "admin",
+      action: "doctor.professional_identity_updated",
+      resourceType: "doctor",
+      resourceId: doctorId,
+      summary: "Administrator updated a doctor's professional identity details.",
+    });
+
+    revalidatePath("/admin/doctors");
+    revalidatePath("/doctor");
+    revalidatePath("/doctor/profile");
+
+    return {
+      success: true as const,
+      message: "The doctor's professional details were updated.",
+      warning: auditRecorded ? undefined : "The profile was updated, but the audit event could not be recorded. Notify the security administrator.",
+      doctor: parseStringify(updated),
+    };
+  } catch (error: unknown) {
+    const appwriteError = error as { code?: number; type?: string };
+    if (error instanceof Error && error.message === "APPOINTMENT_STATE_CONFLICT") {
+      return {
+        success: false as const,
+        error: "This doctor profile changed while you were editing it. Refresh the directory and review the latest details.",
+      };
+    }
+    if (appwriteError?.code === 404) {
+      return {
+        success: false as const,
+        error: "The doctor profile could not be found.",
+      };
+    }
+
+    console.error("Administrator doctor profile correction failed:", {
+      code: appwriteError?.code,
+      type: appwriteError?.type,
+    });
+    return {
+      success: false as const,
+      error: "The doctor's professional details could not be updated.",
+    };
+  }
+}
+
