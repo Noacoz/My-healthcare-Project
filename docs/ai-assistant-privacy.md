@@ -2,7 +2,7 @@
 
 ## Current operating state
 
-External AI processing remains **disabled**. The route fails closed unless all five production environment flags below are explicitly set to the string `true`. Do not set these flags as part of ordinary deployment or testing.
+External AI processing remains **disabled**. The route fails closed unless all six production environment flags below are explicitly set to the string `true`. Do not set these flags as part of ordinary deployment or testing.
 
 The built-in appointment-status and platform-help responses are deterministic application text and do not call an external model.
 
@@ -45,6 +45,7 @@ The route requires all of the following production variables to equal `true`:
 | `CAREPULSE_AI_DPA_APPROVED` | Review and execute the applicable data-processing agreement and confirm its scope covers this use. |
 | `CAREPULSE_AI_PRIVACY_REVIEW_APPROVED` | Approve the user-facing notice, lawful basis, transparency, retention and data-subject handling for the limited aggregate metrics use. |
 | `CAREPULSE_AI_CROSS_BORDER_REVIEW_APPROVED` | Complete and document the transfer assessment and required safeguards for processing by a provider whose data location may be outside Kenya. |
+| `CAREPULSE_AI_RATE_LIMIT_VERIFIED` | Verify that the project has an active route-specific WAF rate-limit rule and that the limit is effective before enabling any provider calls. |
 
 All five gates are independent. Having a Groq API key or enabling the model in Vercel does not satisfy them. None of these flags should be populated until the supporting evidence has been reviewed. The code change does not add or modify any Vercel environment variable.
 
@@ -61,9 +62,11 @@ This implementation deliberately excludes patient/clinical information from the 
 
 ## Abuse protection
 
-The Vercel Firewall has a route-specific fixed-window rule for `POST /api/ai/assistant`, keyed by source IP and limited to 10 requests per 60-second window. The route also caps its JSON body at 1 KiB and rejects non-JSON or non-allowlisted payloads.
+The route caps its JSON body at 1 KiB, requires JSON, and rejects non-allowlisted payloads. A distributed rate limit is still required before external processing can be enabled.
 
-Vercel documents that WAF rate-limit counters are tracked per region, so traffic from multiple regions can exceed the configured per-region threshold. Treat this as an edge abuse-control layer, not a globally exact account quota. Re-check Vercel Firewall analytics after release:
+A route-specific Vercel Firewall rate-limit rule was attempted for `POST /api/ai/assistant`, keyed by source IP, but Vercel rejected the change with `402 payment_required` because the project's current plan does not permit the requested `ip_address` rate-limit key. No firewall rule was created or published. The environment gate `CAREPULSE_AI_RATE_LIMIT_VERIFIED` was therefore added and must remain unset until the owner resolves the plan/billing restriction, the rule is successfully configured, and its enforcement is verified.
+
+Vercel documents that WAF rate-limit counters are tracked per region, so traffic from multiple regions can exceed the configured per-region threshold. Treat a WAF limit as an edge abuse-control layer, not a globally exact account quota. Current documentation and plan limits:
 
 - https://vercel.com/docs/vercel-firewall/vercel-waf/rate-limiting
 
