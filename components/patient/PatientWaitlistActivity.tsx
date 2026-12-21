@@ -3,14 +3,12 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 
-import { useActionFeedback } from "@/components/feedback/DashboardFeedbackProvider";
 import { getMyWaitlistActivity } from "@/lib/actions/waitlist.actions";
 
 type PatientWaitlistStatus = { id: string; status: string };
 
 export function PatientWaitlistActivity() {
   const router = useRouter();
-  const { notify } = useActionFeedback();
   const seenStatuses = useRef(new Map<string, string>());
   const hasLoaded = useRef(false);
   const pollInFlight = useRef(false);
@@ -34,27 +32,13 @@ export function PatientWaitlistActivity() {
         }
 
         let changed = false;
-        const newOffers: PatientWaitlistStatus[] = [];
-
         for (const entry of currentEntries) {
           const previousStatus = seenStatuses.current.get(entry.id);
-          if (previousStatus !== entry.status) {
-            changed = true;
-            if (previousStatus === "waiting" && entry.status === "offered") {
-              newOffers.push(entry);
-            }
-          }
+          if (previousStatus !== entry.status) changed = true;
           seenStatuses.current.set(entry.id, entry.status);
         }
 
         if (changed) router.refresh();
-        if (newOffers.length > 0) {
-          notify({
-            variant: "success",
-            title: newOffers.length === 1 ? "A waitlist slot is available" : "Waitlist slots are available",
-            message: "A matching appointment time has been offered. Open your cancellation waitlist to review and accept or decline before it expires.",
-          });
-        }
       } catch {
         // A temporary waitlist read failure must not interrupt the patient workspace.
       } finally {
@@ -77,7 +61,7 @@ export function PatientWaitlistActivity() {
       window.removeEventListener("focus", onFocus);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, [notify, router]);
+  }, [router]);
 
   return null;
 }
