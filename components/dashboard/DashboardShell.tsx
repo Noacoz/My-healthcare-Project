@@ -133,7 +133,7 @@ export function DashboardShell({
           </div>
           <div className="cp-topbar-actions">
             <NotificationCenter />
-            {role === "admin" && adminPermissions?.includes("audit:read") && <AdminActivityNotifier />}
+            {role === "admin" && pathname !== "/admin" && adminPermissions?.includes("audit:read") && <AdminActivityNotifier />}
             {crossRoleAccess && (
               <nav aria-label="Switch CarePulse portal" className="flex flex-wrap items-center gap-2">
                 <Link href="/admin" className="text-xs font-semibold text-green-300 transition hover:text-white">Admin</Link>
