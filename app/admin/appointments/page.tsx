@@ -67,7 +67,7 @@ export default async function AdminAppointmentsPage() {
         <article className="rounded-2xl border border-dark-400 bg-dark-200 p-5"><p className="text-sm text-dark-700">Cancelled</p><p className="mt-3 text-3xl font-bold tabular-nums">{appointments.cancelledCount}</p></article>
         <article className="rounded-2xl border border-dark-400 bg-dark-200 p-5"><p className="text-sm text-dark-700">Total appointments</p><p className="mt-3 text-3xl font-bold tabular-nums">{appointments.totalCount}</p></article>
       </section>
-      {appointmentRequestsEnabled && changeRequests.ready && (
+      {appointmentRequestsEnabled && (
         <AdminAppointmentChangeRequests
           requests={changeRequests.requests as unknown as Array<{
             $id: string;
@@ -80,6 +80,7 @@ export default async function AdminAppointmentsPage() {
             $createdAt: string;
           }>}
           timezone={rules.timezone}
+          ready={changeRequests.ready}
         />
       )}
       <section className="rounded-2xl border border-dark-400 bg-dark-200 p-5 md:p-6">
