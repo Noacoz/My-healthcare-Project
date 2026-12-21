@@ -32,7 +32,7 @@ const { CAREPULSE_ROLES, getCarePulseRolePermissions, hasCarePulsePermission } =
 const { matchesAppwriteColumnType } = await loadTypeScriptModule("lib/appwrite-schema.ts");
 const { buildOtpRateLimitRowId, evaluateOtpRateLimit, evaluateOtpVerificationAttempt, OTP_RATE_LIMIT_TRANSACTION_TTL_SECONDS } = await loadTypeScriptModule("lib/otp-rate-limit.ts");
 const { isE164PhoneNumber } = await loadTypeScriptModule("lib/e164-phone.ts");
-const { getClinicDatesCovered, deriveScheduleLockRowId, buildAppointmentScheduleLocks, buildWaitlistMembershipLock, isClinicTimezoneChangeAllowed, APPOINTMENT_SCHEDULE_TRANSACTION_TTL_SECONDS } = await loadTypeScriptModule("lib/appointment-schedule-lock-logic.ts");
+const { getClinicDatesCovered, deriveScheduleLockRowId, buildAppointmentScheduleLocks, buildWaitlistMembershipLock, isClinicTimezoneChangeAllowed, isAppointmentScheduleLockTableReady, APPOINTMENT_SCHEDULE_TRANSACTION_TTL_SECONDS } = await loadTypeScriptModule("lib/appointment-schedule-lock-logic.ts");
 const { hasActiveWaitlistOfferOverlap, resolveWaitlistAppointmentReason } = await loadTypeScriptModule("lib/waitlist-scheduling-logic.ts");
 assert.equal(OTP_RATE_LIMIT_TRANSACTION_TTL_SECONDS, 120, "OTP rate limits must use the shared 120-second transaction policy");
 
@@ -111,6 +111,22 @@ const existingScheduleLockColumns = [
   { key: "clinicDate", type: "string", format: "varchar", status: "available", required: true, size: 10 },
   { key: "revision", type: "integer", status: "available", required: true, min: 1, max: 2147483647 },
 ];
+const validRuntimeScheduleLockTable = {
+  ...existingScheduleLockTable,
+  columns: [
+    { key: "resourceType", type: "string", format: "enum", status: "available", required: true, array: false, elements: ["doctor", "patient", "waitlist"] },
+    { key: "resourceId", type: "varchar", status: "available", required: true, array: false, size: 36 },
+    { key: "clinicDate", type: "varchar", status: "available", required: true, array: false, size: 10 },
+    { key: "revision", type: "integer", status: "available", required: true, array: false, min: 1, max: 2147483647 },
+  ],
+};
+assert.equal(isAppointmentScheduleLockTableReady(validRuntimeScheduleLockTable), true, "a fully private, enabled lock table with all available columns permits online booking");
+assert.equal(isAppointmentScheduleLockTableReady({ ...validRuntimeScheduleLockTable, enabled: false }), false, "disabled schedule locks never permit public booking slots");
+assert.equal(isAppointmentScheduleLockTableReady({ ...validRuntimeScheduleLockTable, rowSecurity: false }), false, "schedule locks without row security never permit public booking slots");
+assert.equal(isAppointmentScheduleLockTableReady({ ...validRuntimeScheduleLockTable, $permissions: ["read:any"] }), false, "schedule locks with table-level permissions never permit public booking slots");
+assert.equal(isAppointmentScheduleLockTableReady({ ...validRuntimeScheduleLockTable, columns: validRuntimeScheduleLockTable.columns.slice(0, 3) }), false, "an incomplete lock schema never permits public booking slots");
+assert.equal(isAppointmentScheduleLockTableReady({ ...validRuntimeScheduleLockTable, columns: validRuntimeScheduleLockTable.columns.map(column => column.key === "revision" ? { ...column, status: "processing" } : column) }), false, "unavailable lock columns never permit public booking slots");
+assert.equal(isAppointmentScheduleLockTableReady({ ...validRuntimeScheduleLockTable, columns: validRuntimeScheduleLockTable.columns.map(column => column.key === "resourceType" ? { ...column, elements: ["doctor", "patient"] } : column) }), false, "an incomplete resource enum never permits public booking slots");
 assert.deepEqual(
   buildAppointmentScheduleLockProvisioningPlan(existingScheduleLockTable, existingScheduleLockColumns),
   [],
@@ -1059,6 +1075,13 @@ const availabilityMutationSource = await readFile(
   new URL("../lib/actions/availability.actions.ts", import.meta.url),
   "utf8",
 );
+const bookableAvailabilitySource = availabilityMutationSource.slice(
+  availabilityMutationSource.indexOf("export async function getDoctorBookableAvailability"),
+  availabilityMutationSource.indexOf("export async function getAvailabilityDirectory"),
+);
+assert.ok(bookableAvailabilitySource.includes("await isAppointmentScheduleLockServiceReady()"), "public bookable availability must verify the schedule lock service before querying slots");
+assert.ok(bookableAvailabilitySource.includes("windows: []") && bookableAvailabilitySource.includes("Online booking is temporarily unavailable"), "unconfigured schedule locks must fail closed with no patient-visible slots");
+
 const availabilityMutationBlocks = [
   availabilityMutationSource.slice(
     availabilityMutationSource.indexOf("export async function createDoctorAvailability"),
