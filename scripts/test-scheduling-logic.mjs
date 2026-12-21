@@ -2048,6 +2048,7 @@ const sentryEvent = {
   tags: { patientId: "sensitive" },
   fingerprint: ["patient-id"],
   transaction: "/patients/private-user/dashboard",
+  culprit: "/patients/private-user/dashboard?record=private-record-id",
   message: "Patient Name diagnosis leaked",
   breadcrumbs: [{ message: "secret body", data: { phone: "+254700000000" } }],
   exception: { values: [{ type: "Error", value: "Patient diagnosis and phone", mechanism: { type: "generic", data: { patient: "name" } }, stacktrace: { frames: [{ filename: "app/page.tsx", function: "render", lineno: 12, vars: { patient: "name" }, context_line: "sensitive source" }] } }] },
@@ -2060,6 +2061,7 @@ assert.equal(scrubbedEvent.extra, undefined);
 assert.equal(scrubbedEvent.tags, undefined);
 assert.equal(scrubbedEvent.fingerprint, undefined);
 assert.equal(scrubbedEvent.transaction, undefined);
+assert.equal(scrubbedEvent.culprit, undefined);
 assert.deepEqual(scrubbedEvent.breadcrumbs, []);
 assert.equal(scrubbedEvent.message, "Redacted application error");
 assert.equal(scrubbedEvent.exception.values[0].value, "[redacted]");
