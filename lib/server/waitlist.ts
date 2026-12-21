@@ -11,8 +11,8 @@ import {
 import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import { assertDoctorAvailability, assertPatientAvailability } from "@/lib/doctor-availability";
 import { withAppointmentScheduleLocks } from "@/lib/server/appointment-schedule-locks";
-import { APPWRITE_TRANSACTION_TTL_SECONDS } from "@/lib/transactional-row";
 import { createCarePulseAuditEvent, createCarePulseNotification } from "@/lib/server/operations";
+import { APPWRITE_TRANSACTION_TTL_SECONDS } from "@/lib/transactional-row";
 
 const WAITLIST_TABLE = "appointment_waitlist";
 
