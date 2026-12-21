@@ -9,6 +9,7 @@ await mkdir(outputDir, { recursive: true });
 const browser = await chromium.launch({ headless: true });
 const results = [];
 const externalRequests = new Set();
+const browserDiagnosticsByPage = new WeakMap();
 
 function record(name) {
   results.push({ name, result: "PASS" });
@@ -16,6 +17,15 @@ function record(name) {
 }
 async function open(route, width = 1440, theme = "dark") {
   const page = await browser.newPage({ viewport: { width, height: 1000 }, colorScheme: theme });
+  const browserDiagnostics = [];
+  browserDiagnosticsByPage.set(page, browserDiagnostics);
+  page.on("pageerror", (error) => browserDiagnostics.push("pageerror: " + error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error") browserDiagnostics.push("console: " + message.text());
+  });
+  page.on("requestfailed", (request) => {
+    browserDiagnostics.push("requestfailed: " + request.url() + " (" + (request.failure()?.errorText || "unknown") + ")");
+  });
   page.on("request", (request) => {
     try { const origin = new URL(request.url()).origin; if (origin !== baseURL) externalRequests.add(origin); } catch {}
   });
@@ -45,7 +55,31 @@ async function toggleThemeAndWait(page, targetTheme) {
     }
   }
 
-  throw new Error("Auth theme toggle did not respond after client hydration.");
+  const diagnostics = await page.evaluate(() => {
+    const root = document.querySelector(".auth-v2");
+    const button = document.querySelector(".authv2-header-actions button");
+    const reactKeys = (element) => element
+      ? Object.keys(element).filter((key) => key.startsWith("__reactProps$") || key.startsWith("__reactFiber$"))
+      : [];
+    return {
+      readyState: document.readyState,
+      theme: root?.getAttribute("data-theme") || null,
+      mode: root?.getAttribute("data-mode") || null,
+      themeButtonText: button?.textContent?.trim() || null,
+      themeButtonReactKeys: reactKeys(button),
+      authRootReactKeys: reactKeys(root),
+      nextScripts: [...document.scripts].map((script) => script.src).filter((src) => src.includes("/_next/")).slice(-20),
+      nextChunkResources: performance.getEntriesByType("resource")
+        .map((entry) => entry.name)
+        .filter((name) => name.includes("/_next/static/chunks/"))
+        .slice(-30),
+    };
+  });
+  const browserDiagnostics = browserDiagnosticsByPage.get(page) || [];
+  throw new Error(
+    "Auth theme toggle did not respond after client hydration. Diagnostics: " +
+    JSON.stringify({ ...diagnostics, browserDiagnostics: browserDiagnostics.slice(-20) }),
+  );
 }
 
 async function ensureClientHydrated(page) {
