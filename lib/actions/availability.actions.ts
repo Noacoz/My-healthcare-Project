@@ -15,7 +15,7 @@ import { requireAdminPermission, requireDoctor, requirePatient } from "@/lib/aut
 import { generateBookableSlots } from "@/lib/availability-slots";
 import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import { findActiveDoctor } from "@/lib/doctor-directory";
-import { withAppointmentScheduleLocks } from "@/lib/server/appointment-schedule-locks";
+import { isAppointmentScheduleLockServiceReady, withAppointmentScheduleLocks } from "@/lib/server/appointment-schedule-locks";
 import { createCarePulseAuditEvent } from "@/lib/server/operations";
 import { parseStringify } from "@/lib/utils";
 import { hasActiveWaitlistOfferOverlap } from "@/lib/waitlist-scheduling-logic";
@@ -512,6 +512,13 @@ export async function getDoctorBookableAvailability(doctorName: string, duration
 
   try {
     requireAvailabilityConfig();
+    if (!(await isAppointmentScheduleLockServiceReady())) {
+      return {
+        ready: false as const,
+        windows: [],
+        reason: "Online booking is temporarily unavailable. Please contact the clinic to arrange an appointment.",
+      };
+    }
     const rules = await getClinicSchedulingRules();
     const [availabilityResult, doctorAppointments, patientAppointments] = await Promise.all([
       tablesDB.listRows({
