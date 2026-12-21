@@ -11,6 +11,7 @@ const externalApprovalFlags = [
   "CAREPULSE_AI_DPA_APPROVED",
   "CAREPULSE_AI_PRIVACY_REVIEW_APPROVED",
   "CAREPULSE_AI_CROSS_BORDER_REVIEW_APPROVED",
+  "CAREPULSE_AI_RATE_LIMIT_VERIFIED",
 ] as const;
 
 export function parseCarePulseAssistantIntent(
