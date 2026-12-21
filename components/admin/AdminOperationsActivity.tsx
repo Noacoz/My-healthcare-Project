@@ -17,9 +17,11 @@ type AdminAuditEvent = {
 export function AdminOperationsActivity({
   initialEvents,
   timezone,
+  showAuditTrailLink = true,
 }: {
   initialEvents: AdminAuditEvent[];
   timezone: string;
+  showAuditTrailLink?: boolean;
 }) {
   const [events, setEvents] = useState(initialEvents.slice(0, 4));
   const { notify } = useActionFeedback();
@@ -85,13 +87,13 @@ export function AdminOperationsActivity({
   }, [notify]);
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-dark-400 bg-dark-200" aria-labelledby="admin-operations-activity-title">
+    <section id="operations-activity" className="overflow-hidden rounded-2xl border border-dark-400 bg-dark-200" aria-labelledby="admin-operations-activity-title">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-dark-400 px-5 py-4">
         <div>
           <h2 id="admin-operations-activity-title" className="font-semibold">Recent operations activity</h2>
           <p className="mt-1 text-xs text-dark-600">Recent audit events · live alerts are available throughout the administrator workspace.</p>
         </div>
-        <a href="/admin/reports" className="text-xs font-semibold text-green-300 hover:text-white">Open audit trail</a>
+        {showAuditTrailLink && <a href="/admin/reports" className="text-xs font-semibold text-green-300 hover:text-white">Open audit trail</a>}
       </div>
       {events.length === 0 ? (
         <p className="p-4 text-sm text-dark-700">No operations activity has been recorded yet.</p>
