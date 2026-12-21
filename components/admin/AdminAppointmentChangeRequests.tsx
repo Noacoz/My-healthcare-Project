@@ -21,9 +21,11 @@ type RequestItem = {
 export function AdminAppointmentChangeRequests({
   requests,
   timezone,
+  ready,
 }: {
   requests: RequestItem[];
   timezone: string;
+  ready: boolean;
 }) {
   const router = useRouter();
   const { notify } = useActionFeedback();
@@ -58,6 +60,14 @@ export function AdminAppointmentChangeRequests({
     } finally {
       setBusyId("");
     }
+  }
+
+  if (!ready) {
+    return (
+      <p role="status" className="rounded-xl border border-amber-900/70 bg-amber-950/20 p-4 text-sm text-amber-100">
+        Administrator-approved appointment changes are enabled in this environment, but the private request table is not ready. No appointment has been changed.
+      </p>
+    );
   }
 
   return (
