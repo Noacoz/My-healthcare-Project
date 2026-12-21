@@ -11,6 +11,7 @@ import {
   tablesDB,
 } from "@/lib/appwrite.config";
 import { isCrossRoleAccount, requireDoctor } from "@/lib/auth";
+import { parseDoctorSelfServiceProfilePatch } from "@/lib/doctor-profile-policy";
 import { createCarePulseAuditEvent } from "@/lib/server/operations";
 import { parseStringify } from "@/lib/utils";
 
@@ -200,12 +201,12 @@ export async function createMyDoctorProfile(input: unknown) {
 
 export async function updateMyDoctorProfile(input: unknown) {
   const account = await requireDoctor();
-  const parsed = profileSchema.safeParse(input);
+  const patch = parseDoctorSelfServiceProfilePatch(input);
 
-  if (!parsed.success) {
+  if (!patch) {
     return {
       success: false as const,
-      error: "Enter a valid name, specialty and profile details.",
+      error: "Only your contact phone can be changed here. Professional identity and licence changes require administrator review.",
     };
   }
 
@@ -220,16 +221,11 @@ export async function updateMyDoctorProfile(input: unknown) {
       };
     }
 
-    const values = parsed.data;
     const updated = await tablesDB.updateRow({
       ...config,
       rowId: String(profile.$id),
       data: {
-        name: values.name,
-        phone: values.phone || "",
-        specialty: values.specialty,
-        department: values.department || "",
-        licenseNumber: values.licenseNumber || "",
+        phone: patch.phone,
       },
     });
 
@@ -248,7 +244,7 @@ export async function updateMyDoctorProfile(input: unknown) {
 
     return {
       success: true as const,
-      message: "Your doctor profile has been updated.",
+      message: "Your contact number has been updated. Changes to your professional identity and licence details require administrator review.",
       profile: parseStringify(updated),
     };
   } catch (error: unknown) {
