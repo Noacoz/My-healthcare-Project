@@ -100,7 +100,7 @@ const RenderInput = <
         <FormControl>
           <PhoneInput
             flags={flags}
-            defaultCountry="US"
+            defaultCountry="KE"
             placeholder={props.placeholder}
             international
             withCountryCallingCode
