@@ -31,6 +31,7 @@ import {
 } from "@/lib/server/operations";
 import {
   ROW_SNAPSHOT_CONFLICT,
+  ROW_SNAPSHOT_TRANSACTION_TTL_SECONDS,
   updateRowIfSnapshotCurrentInTransaction,
 } from "@/lib/transactional-row";
 import { parseStringify } from "@/lib/utils";
@@ -453,7 +454,7 @@ export async function setDoctorAppointmentOutcome(
       };
     }
 
-    const transaction = await tablesDB.createTransaction({ ttl: 30 });
+    const transaction = await tablesDB.createTransaction({ ttl: ROW_SNAPSHOT_TRANSACTION_TTL_SECONDS });
     transactionId = transaction.$id;
     transactionOpen = true;
 
@@ -1414,7 +1415,7 @@ export async function updateLabOrderProgress(input: unknown) {
     await requireLabOrderSchema();
 
     const values = parsed.data;
-    const transaction = await tablesDB.createTransaction({ ttl: 30 });
+    const transaction = await tablesDB.createTransaction({ ttl: ROW_SNAPSHOT_TRANSACTION_TTL_SECONDS });
     transactionId = transaction.$id;
     transactionOpen = true;
 
@@ -1632,7 +1633,7 @@ export async function reviewLabOrderResult(labOrderId: string) {
     await requireLabOrderSchema();
     const doctor = await getDoctorContext();
 
-    const transaction = await tablesDB.createTransaction({ ttl: 30 });
+    const transaction = await tablesDB.createTransaction({ ttl: ROW_SNAPSHOT_TRANSACTION_TTL_SECONDS });
     transactionId = transaction.$id;
     transactionOpen = true;
 
@@ -1914,9 +1915,7 @@ export async function updatePrescriptionStatus(input: unknown) {
 
     // Keep the conditional status transition inside one short Appwrite transaction.
     // Two concurrent requests may both start, but only one can commit the row change.
-    const transaction = await tablesDB.createTransaction({
-      ttl: 30,
-    });
+    const transaction = await tablesDB.createTransaction({ ttl: ROW_SNAPSHOT_TRANSACTION_TTL_SECONDS });
     transactionId = transaction.$id;
     transactionOpen = true;
 
@@ -2968,7 +2967,7 @@ export async function updateMedicalRecordSharing(
 
     await requireMedicalRecordSharingSchema();
 
-    const transaction = await tablesDB.createTransaction({ ttl: 30 });
+    const transaction = await tablesDB.createTransaction({ ttl: ROW_SNAPSHOT_TRANSACTION_TTL_SECONDS });
     transactionId = transaction.$id;
     transactionOpen = true;
 
