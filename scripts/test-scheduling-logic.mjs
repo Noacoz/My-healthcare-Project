@@ -1424,7 +1424,7 @@ const doctorProposalSource = scheduleMutationSources[0].slice(doctorProposalStar
 assert.ok(
   doctorProposalSource.includes("withAppointmentScheduleLocks") &&
     doctorProposalSource.includes("updateRowIfSnapshotCurrentInTransaction") &&
-    doctorProposalSource.includes("expectedUpdatedAt: String(existing.$updatedAt || \"\"))") &&
+    doctorProposalSource.includes("expectedUpdatedAt: String(existing.$updatedAt || \"\")") &&
     doctorProposalSource.includes("getDoctorProposalFailureMessage(error)"),
   "doctor time proposals must validate, update their original snapshot and reserve both clinic-day locks transactionally",
 );
