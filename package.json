@@ -49,7 +49,8 @@
     "tailwind-merge": "^2.3.0",
     "tailwindcss-animate": "^1.0.7",
     "twilio": "^5.0.4",
-    "zod": "^4.6.7"
+    "zod": "^4.6.7",
+    "chart.js": "^4.6.3"
   },
   "devDependencies": {
     "@types/node": "^20",

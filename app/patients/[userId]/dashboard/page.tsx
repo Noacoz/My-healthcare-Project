@@ -2,7 +2,6 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { DashboardAnalytics } from "@/components/dashboard/DashboardAnalytics";
-import { WorldTimeZonePanel } from "@/components/dashboard/WorldTimeZonePanel";
 import { MedicalRecordUploadForm } from "@/components/MedicalRecordUploadForm";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 import { MedicalRecordSharingControl } from "@/components/patient/MedicalRecordSharingControl";
@@ -189,8 +188,6 @@ export default async function PatientDashboard({
           unreadCount={notifications.unreadCount}
           reason={notifications.ready ? undefined : notifications.reason}
         />
-
-        <WorldTimeZonePanel clinicTimeZone={schedulingRules.timezone} />
 
         <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           <article className="rounded-2xl border border-dark-400 bg-dark-200 p-5">
