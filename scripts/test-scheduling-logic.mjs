@@ -290,7 +290,9 @@ assert.deepEqual(
   "notification recipient roles must remain restricted to the application-supported roles",
 );
 assert.ok(
-  notificationTableConfig.indexes.some((index) => index.columns?.includes("recipientUserId")),
+  notificationTableConfig.indexes.some((index) =>
+    (index.attributes || index.columns || []).includes("recipientUserId")
+  ),
   "notifications table must retain its recipient lookup index",
 );
 
