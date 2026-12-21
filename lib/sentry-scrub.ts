@@ -20,6 +20,7 @@ export function scrubSentryEvent<T extends object>(event: T): T {
   delete safe.tags;
   delete safe.fingerprint;
   delete safe.transaction;
+  delete safe.culprit;
   delete safe.sdkProcessingMetadata;
   safe.breadcrumbs = [];
 
