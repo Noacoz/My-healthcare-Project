@@ -2881,6 +2881,27 @@ const adminDashboardSource = await readFile(
 );
 assert.match(adminDashboardSource, /permissions\.has\("audit:read"\) \? getAdminAuditTrail\(\)/, "the dashboard audit feed must be loaded only for audit-authorized administrators");
 assert.match(adminDashboardSource, /AdminOperationsActivity/, "the administrator landing page must surface the live operations activity component");
+for (const expected of [
+  "title: \"Patient directory\"",
+  "title: \"Laboratory operations\"",
+  "title: \"Clinic scheduling rules\"",
+  "title: \"Departments and services\"",
+  "title: \"Cancellation waitlist\"",
+]) {
+  assert.ok(adminDashboardSource.includes(expected), "the administrator action centre must expose the " + expected + " workflow");
+}
+const doctorCapacitySource = await readFile(
+  new URL("../components/doctor/DoctorWorkloadPanel.tsx", import.meta.url),
+  "utf8",
+);
+assert.match(doctorCapacitySource, /id="workload"/, "doctor capacity action must link to the workload panel");
+assert.match(doctorDashboardSource, /title: "Capacity outlook"/, "doctor dashboard must expose its workload outlook");
+assert.match(doctorDashboardSource, /title: "Professional profile"/, "doctor dashboard must expose profile maintenance");
+const patientDashboardSource = await readFile(
+  new URL("../app/patients/[userId]/dashboard/page.tsx", import.meta.url),
+  "utf8",
+);
+assert.match(patientDashboardSource, /title: "Personal profile"/, "patient dashboard must expose personal profile maintenance");
 
 const adminActivitySource = await readFile(
   new URL("../components/admin/AdminOperationsActivity.tsx", import.meta.url),
