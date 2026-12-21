@@ -170,6 +170,13 @@ export default async function PatientDashboard({
       tone: patientWaitlist.ready && patientWaitlist.entries.some((entry) => entry.status === "offered") ? "attention" as const : "neutral" as const,
     },
     {
+      title: "Prescriptions",
+      description: "Review medicines prescribed by your clinicians and the current status of each medication plan.",
+      href: "#prescriptions",
+      status: prescriptions.filter((item) => item.status === "active").length + " active plan(s)",
+      tone: prescriptions.some((item) => item.status === "active") ? "good" as const : "neutral" as const,
+    },
+    {
       title: "Medical records",
       description: "Manage documents in your private record and review any sharing permissions you have granted.",
       href: "#medical-records",
@@ -700,7 +707,7 @@ export default async function PatientDashboard({
             )}
           </div>
 
-          <div className="space-y-4 rounded-2xl border border-dark-400 bg-dark-200 p-5 md:p-6">
+          <div id="prescriptions" className="space-y-4 rounded-2xl border border-dark-400 bg-dark-200 p-5 md:p-6">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h2 className="text-xl font-semibold">Prescriptions</h2>
