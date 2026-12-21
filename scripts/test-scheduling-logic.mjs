@@ -1424,7 +1424,7 @@ const scheduleMutationSources = await Promise.all([
   readFile(new URL("../lib/actions/doctor-appointment.actions.ts", import.meta.url), "utf8"),
   readFile(new URL("../lib/actions/appointment.actions.ts", import.meta.url), "utf8"),
   readFile(new URL("../lib/actions/waitlist.actions.ts", import.meta.url), "utf8"),
-]);
+]).then(sources => sources.map(source => source.replace(/\r\n/g, "\n")));
 assert.ok(
   scheduleMutationSources.every(source => source.includes("withAppointmentScheduleLocks")),
   "doctor, admin/patient-booking and waitlist-accept scheduling writes must share the same mutex",
