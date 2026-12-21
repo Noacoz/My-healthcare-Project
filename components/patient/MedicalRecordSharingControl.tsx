@@ -3,7 +3,6 @@
 import { useState } from "react";
 
 import { useActionFeedback } from "@/components/feedback/DashboardFeedbackProvider";
-
 import { updateMedicalRecordSharing } from "@/lib/actions/clinical.actions";
 
 type SharingStatus = "private" | "shared" | "revoked";

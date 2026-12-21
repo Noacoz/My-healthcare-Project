@@ -1,13 +1,14 @@
 "use client";
 
+import "react-datepicker/dist/react-datepicker.css";
 import { zodResolver } from "@hookform/resolvers/zod";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useActionFeedback } from "@/components/feedback/DashboardFeedbackProvider";
 import { Dispatch, SetStateAction, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
+import { useActionFeedback } from "@/components/feedback/DashboardFeedbackProvider";
 import { SelectItem } from "@/components/ui/select";
 import { Doctors } from "@/constants";
 import {
@@ -18,8 +19,6 @@ import { getDoctorBookableAvailability } from "@/lib/actions/availability.action
 import { formatInTimeZone } from "@/lib/timezone";
 import { getAppointmentSchema } from "@/lib/validation";
 import { Appointment } from "@/types/appwrite.types";
-
-import "react-datepicker/dist/react-datepicker.css";
 
 import CustomFormField, { FormFieldType } from "../CustomFormField";
 import SubmitButton from "../SubmitButton";

@@ -32,8 +32,9 @@ export function NotificationCenter({
 }) {
   const router = useRouter();
   const { notify } = useActionFeedback();
-  const [liveItems, setLiveItems] = useState(items);
-  const [liveUnreadCount, setLiveUnreadCount] = useState(unreadCount);
+  const [polledSnapshot, setPolledSnapshot] = useState<{ sourceItems: NotificationItem[]; items: NotificationItem[]; unreadCount: number } | null>(null);
+  const liveItems = polledSnapshot?.sourceItems === items ? polledSnapshot.items : items;
+  const liveUnreadCount = polledSnapshot?.sourceItems === items ? polledSnapshot.unreadCount : unreadCount;
   const seenIds = useRef(new Set(items.map((item) => item.$id)));
   const pollInFlight = useRef(false);
   const [pendingId, setPendingId] = useState("");
@@ -43,8 +44,6 @@ export function NotificationCenter({
   useEffect(() => {
     const incoming = items.filter((item) => !seenIds.current.has(item.$id));
     items.forEach((item) => seenIds.current.add(item.$id));
-    setLiveItems(items);
-    setLiveUnreadCount(unreadCount);
     incoming.slice(0, 3).reverse().forEach((item) => notify({ variant: "info", title: item.title, message: item.message }));
   }, [items, notify, unreadCount]);
 
@@ -56,11 +55,10 @@ export function NotificationCenter({
       try {
         const result = await getMyNotifications();
         if (!active || !result.ready) return;
-        const nextItems = result.items as NotificationItem[];
+        const nextItems = result.items as unknown as NotificationItem[];
         const incoming = nextItems.filter((item) => !seenIds.current.has(item.$id));
         nextItems.forEach((item) => seenIds.current.add(item.$id));
-        setLiveItems(nextItems);
-        setLiveUnreadCount(result.unreadCount);
+        setPolledSnapshot({ sourceItems: items, items: nextItems, unreadCount: result.unreadCount });
         incoming.slice(0, 3).reverse().forEach((item) => notify({ variant: "info", title: item.title, message: item.message }));
       } catch {
         // A transient poll failure must not interrupt the current dashboard.
@@ -74,7 +72,7 @@ export function NotificationCenter({
     window.addEventListener("focus", onFocus);
     document.addEventListener("visibilitychange", onVisibilityChange);
     return () => { active = false; window.clearInterval(intervalId); window.removeEventListener("focus", onFocus); document.removeEventListener("visibilitychange", onVisibilityChange); };
-  }, [notify]);
+  }, [items, notify]);
 
   const markRead = async (notificationId: string) => {
     setPendingId(notificationId);
