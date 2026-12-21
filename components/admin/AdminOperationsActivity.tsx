@@ -2,9 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { getAdminAuditTrail } from "@/lib/actions/audit.actions";
-
 import { useActionFeedback } from "@/components/feedback/DashboardFeedbackProvider";
+import { getAdminAuditTrail } from "@/lib/actions/audit.actions";
 
 type AdminAuditEvent = {
   $id: string;
