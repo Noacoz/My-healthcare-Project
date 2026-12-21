@@ -30,7 +30,7 @@ Only the `appointment_metrics` intent can call Groq, and only for an authenticat
 
 The server queries Appwrite aggregate totals. It does not select or send appointment rows, patient identifiers, names, contact information, appointment schedules, diagnoses, prescriptions, medical-record content, or clinical notes.
 
-Counts below five are suppressed as `null` before the provider request. The system prompt tells the model not to infer suppressed values, individual circumstances, health status, clinical outcomes, or performance judgements. The provider request contains a fixed instruction; it never includes user-supplied text or chat history.
+Counts below five are suppressed as `null` before the provider request. If any status count is suppressed, the overall total is also suppressed so the hidden value cannot be recovered by subtracting the visible status counts. The system prompt tells the model not to infer suppressed values, individual circumstances, health status, clinical outcomes, or performance judgements. The provider request contains a fixed instruction; it never includes user-supplied text or chat history.
 
 Patients and visitors receive a local explanation that AI workload summaries are restricted to administrators and clinicians. Their records and appointment totals are not sent to Groq by this assistant.
 
