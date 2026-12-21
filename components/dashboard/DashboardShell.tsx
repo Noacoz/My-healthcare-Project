@@ -8,8 +8,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 
-import { LogoutButton } from "@/components/LogoutButton";
 import { AdminActivityNotifier } from "@/components/admin/AdminActivityNotifier";
+import { LogoutButton } from "@/components/LogoutButton";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 
 type DashboardRole = "admin" | "doctor" | "patient";
