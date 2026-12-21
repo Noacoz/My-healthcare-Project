@@ -2674,6 +2674,46 @@ assert.equal(hasAdminPatientRoleConflict(["admin"]), false, "admin-only accounts
 assert.equal(hasAdminPatientRoleConflict(["patient"]), false, "patient-only accounts do not trigger the conflicting-label guard");
 assert.equal(hasAdminPatientRoleConflict(["admin", "doctor"]), false, "admin and doctor labels remain governed by the existing role policy");
 
+const propertyRoleLabels = [
+  ...CAREPULSE_ROLES.map((role) => role.id),
+  "unrecognized-role-a",
+  "unrecognized-role-b",
+];
+const propertyKnownPermissions = [
+  ...new Set(CAREPULSE_ROLES.flatMap((role) => role.permissions)),
+].sort();
+for (let propertyCase = 0; propertyCase < 200; propertyCase += 1) {
+  const labels = propertyRoleLabels.filter(() => nextPropertyInt(2) === 1);
+  const expectedPermissions = new Set(
+    CAREPULSE_ROLES
+      .filter((role) => labels.includes(role.id))
+      .flatMap((role) => role.permissions),
+  );
+  const actualPermissions = getCarePulseRolePermissions(labels);
+  assert.deepEqual(
+    [...actualPermissions].sort(),
+    [...expectedPermissions].sort(),
+    "authorization permissions must be the union of declared roles only",
+  );
+  for (const permission of propertyKnownPermissions) {
+    assert.equal(
+      hasCarePulsePermission(labels, permission),
+      expectedPermissions.has(permission),
+      "permission check must match the declared role union for " + permission,
+    );
+  }
+  assert.equal(
+    hasAdminPatientRoleConflict(labels),
+    labels.includes("admin") && labels.includes("patient"),
+    "admin/patient session conflict detection must be independent of other role labels",
+  );
+}
+assert.equal(
+  getCarePulseRolePermissions(["unrecognized-role-a", "unrecognized-role-b"]).size,
+  0,
+  "unrecognized role labels must not grant permissions",
+);
+
 const adminAuthGuardSource = await readFile(new URL("../lib/auth.ts", import.meta.url), "utf8");
 const adminLoginSource = await readFile(new URL("../lib/actions/auth.actions.ts", import.meta.url), "utf8");
 const sessionCookieWriterStart = adminLoginSource.indexOf("async function setSessionCookies(");
