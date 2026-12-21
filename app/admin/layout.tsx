@@ -15,6 +15,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
       crossRoleAccess={isCrossRoleAccount(account)}
       patientUserId={account.$id}
       adminPermissions={Array.from(getCarePulseRolePermissions(account.labels))}
+      appointmentRequestsEnabled={process.env.APPOINTMENT_REQUESTS_ENABLED === "true"}
     >
       {children}
     </DashboardShell>
