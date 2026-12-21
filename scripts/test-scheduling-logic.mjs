@@ -3112,7 +3112,7 @@ assert.match(approvalActionSource, /assertDoctorAvailability\(/, "reschedule app
 assert.match(approvalActionSource, /assertPatientAvailability\(/, "reschedule approval must revalidate patient availability under the mutex");
 assert.match(approvalActionSource, /updateRowIfSnapshotCurrentInTransaction\(tablesDB,[\s\S]*?\}, transactionId\)/, "appointment and request transitions must be snapshot-checked inside the transaction");
 assert.match(approvalActionSource, /APPOINTMENT_SCHEDULE_CONFLICT/, "a competing booking conflict must be returned safely");
-assert.match(approvalActionSource, /APPOINTMENT_REQUESTS_ENABLED = process\.env\.APPOINTMENT_REQUESTS_ENABLED === "true"/, "the admin request workflow must remain disabled unless explicitly enabled server-side");
+assert.match(appointmentRequestActionSource, /APPOINTMENT_REQUESTS_ENABLED = process\.env\.APPOINTMENT_REQUESTS_ENABLED === "true"/, "the admin request workflow must remain disabled unless explicitly enabled server-side");
 
 const patientAppointmentActionSource = await readFile(
   new URL("../lib/actions/patient-appointment.actions.ts", import.meta.url),
