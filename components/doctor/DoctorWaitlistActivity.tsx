@@ -66,6 +66,7 @@ export function DoctorWaitlistActivity({
       }
     };
 
+    void refreshWaitlist();
     const intervalId = window.setInterval(refreshWaitlist, 45_000);
     const onFocus = () => void refreshWaitlist();
     const onVisibilityChange = () => {
