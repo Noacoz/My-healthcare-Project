@@ -2875,6 +2875,17 @@ for (const [file, marker] of [
   assert.ok(source.includes(marker), file + " must include its role-specific action center");
 }
 
+
+const patientDashboardSource = await readFile(
+  new URL("../app/patients/[userId]/dashboard/page.tsx", import.meta.url),
+  "utf8",
+);
+assert.match(patientDashboardSource, /dashboard\/appointments/, "the patient dashboard appointment card must open the complete calendar and timeline route");
+const adminDashboardForCalendar = await readFile(
+  new URL("../app/admin/page.tsx", import.meta.url),
+  "utf8",
+);
+assert.match(adminDashboardForCalendar, /Appointment calendar & queue/, "the admin action center must expose calendar and workload operations");
 const adminDashboardSource = await readFile(
   new URL("../app/admin/page.tsx", import.meta.url),
   "utf8",

@@ -144,7 +144,7 @@ export default async function PatientDashboard({
     {
       title: "Appointments & timeline",
       description: proposedTimesWaiting > 0 ? "Your doctor has suggested a new time. Review the proposal before your original booking changes." : "Review upcoming visits, requests, and your appointment timeline.",
-      href: "#appointments",
+      href: "/patients/" + account.$id + "/dashboard/appointments",
       status: proposedTimesWaiting > 0 ? proposedTimesWaiting + " proposal(s) to review" : upcomingCount + " upcoming",
       tone: proposedTimesWaiting > 0 ? "attention" as const : "good" as const,
     },
