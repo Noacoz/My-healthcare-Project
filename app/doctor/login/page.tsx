@@ -3,6 +3,8 @@ import Link from "next/link";
 import { AuthFrame } from "@/components/auth/AuthFrame";
 import { DoctorLoginForm } from "@/components/forms/DoctorLoginForm";
 
+export const dynamic = "force-dynamic";
+
 export default function DoctorLoginPage() {
   if (process.env.NEXT_PUBLIC_AUTH_UI_V2 === "true") {
     return <AuthFrame mode="doctor"><DoctorLoginForm variant="night-ward" /></AuthFrame>;
