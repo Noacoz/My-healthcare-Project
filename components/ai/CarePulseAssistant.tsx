@@ -1,26 +1,26 @@
 "use client";
 
-import { Bot, LoaderCircle, MessageCircle, Send, Sparkles, X } from "lucide-react";
+import { Bot, LoaderCircle, MessageCircle, Sparkles, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 type Message = { role: "user" | "assistant"; content: string };
+type AssistantIntent = "appointment_metrics" | "appointment_statuses" | "platform_help";
 
 const initialMessage: Message = {
   role: "assistant",
   content:
-    "Hi, I'm CarePulse AI. I can explain your appointment totals and status breakdown, and guide you around the platform. What would you like to know?",
+    "Hi, I'm CarePulse AI. I can explain platform workflows and appointment statuses using built-in guidance. AI-generated appointment metrics are currently disabled while privacy and provider safeguards are reviewed. Never share patient or clinical information here.",
 };
 
-const suggestions = [
-  "Explain my appointment metrics",
-  "What do the appointment statuses mean?",
-  "How can I use CarePulse?",
+const suggestions: Array<{ label: string; intent: AssistantIntent }> = [
+  { label: "Explain my appointment metrics", intent: "appointment_metrics" },
+  { label: "What do appointment statuses mean?", intent: "appointment_statuses" },
+  { label: "How can I use CarePulse?", intent: "platform_help" },
 ];
 
 export function CarePulseAssistant() {
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([initialMessage]);
-  const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const endRef = useRef<HTMLDivElement>(null);
@@ -29,13 +29,13 @@ export function CarePulseAssistant() {
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [messages, loading, open]);
 
-  async function sendMessage(value = input) {
-    const content = value.trim();
-    if (!content || loading || content.length > 1200) return;
+  async function sendIntent(intent: AssistantIntent, label: string) {
+    if (loading) return;
 
-    const nextMessages = [...messages, { role: "user" as const, content }];
-    setMessages(nextMessages);
-    setInput("");
+    setMessages((current) => [
+      ...current.slice(-18),
+      { role: "user", content: label },
+    ]);
     setError("");
     setLoading(true);
 
@@ -43,7 +43,7 @@ export function CarePulseAssistant() {
       const response = await fetch("/api/ai/assistant", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: nextMessages.slice(-8) }),
+        body: JSON.stringify({ intent }),
       });
       const result = await response.json();
 
@@ -51,19 +51,23 @@ export function CarePulseAssistant() {
         throw new Error(
           typeof result?.error === "string"
             ? result.error
-            : "The assistant is temporarily unavailable."
+            : "The assistant is temporarily unavailable.",
         );
       }
 
+      if (typeof result?.answer !== "string" || !result.answer.trim()) {
+        throw new Error("The assistant returned an invalid response.");
+      }
+
       setMessages((current) => [
-        ...current,
-        { role: "assistant", content: result.answer },
+        ...current.slice(-18),
+        { role: "assistant", content: result.answer.slice(0, 1800) },
       ]);
     } catch (requestError: unknown) {
       setError(
         requestError instanceof Error
           ? requestError.message
-          : "The assistant is temporarily unavailable."
+          : "The assistant is temporarily unavailable.",
       );
     } finally {
       setLoading(false);
@@ -84,7 +88,7 @@ export function CarePulseAssistant() {
               </span>
               <div>
                 <p className="font-semibold text-white">CarePulse AI</p>
-                <p className="text-xs text-dark-700">AI-powered platform assistant</p>
+                <p className="text-xs text-dark-700">Fixed-topic assistant</p>
               </div>
             </div>
             <button
@@ -102,7 +106,7 @@ export function CarePulseAssistant() {
               <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-green-500/15 text-green-400">
                 <Bot size={16} />
               </span>
-              <p className="max-w-[85%] rounded-2xl rounded-tl-sm border border-dark-400 bg-dark-300 px-3.5 py-3 text-sm leading-6 text-dark-700">
+              <p className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-tl-sm border border-dark-400 bg-dark-300 px-3.5 py-3 text-sm leading-6 text-dark-700">
                 {initialMessage.content}
               </p>
             </div>
@@ -133,13 +137,13 @@ export function CarePulseAssistant() {
               <div className="flex flex-wrap gap-2 pl-9">
                 {suggestions.map((suggestion) => (
                   <button
-                    key={suggestion}
+                    key={suggestion.intent}
                     type="button"
-                    onClick={() => void sendMessage(suggestion)}
+                    onClick={() => void sendIntent(suggestion.intent, suggestion.label)}
                     disabled={loading}
                     className="rounded-full border border-dark-500 px-3 py-2 text-left text-xs text-dark-700 transition hover:border-green-500/60 hover:text-green-300 disabled:opacity-50"
                   >
-                    {suggestion}
+                    {suggestion.label}
                   </button>
                 ))}
               </div>
@@ -148,7 +152,7 @@ export function CarePulseAssistant() {
             {loading && (
               <div className="flex items-center gap-2 pl-9 text-xs text-dark-600">
                 <LoaderCircle size={15} className="animate-spin text-green-400" />
-                CarePulse AI is thinking…
+                CarePulse AI is preparing a response…
               </div>
             )}
             {error && (
@@ -159,42 +163,11 @@ export function CarePulseAssistant() {
             <div ref={endRef} />
           </div>
 
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              void sendMessage();
-            }}
-            className="border-t border-dark-400 p-3"
-          >
-            <div className="flex items-end gap-2 rounded-xl border border-dark-500 bg-dark-300 p-2 focus-within:border-green-500/70">
-              <textarea
-                value={input}
-                onChange={(event) => setInput(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" && !event.shiftKey) {
-                    event.preventDefault();
-                    void sendMessage();
-                  }
-                }}
-                maxLength={1200}
-                rows={2}
-                placeholder="Ask CarePulse AI…"
-                aria-label="Message CarePulse AI"
-                className="max-h-28 min-h-10 flex-1 resize-none bg-transparent px-1 py-2 text-sm text-white outline-none placeholder:text-dark-600"
-              />
-              <button
-                type="submit"
-                disabled={!input.trim() || loading}
-                aria-label="Send message"
-                className="mb-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-green-600 text-white transition hover:bg-green-500 disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                {loading ? <LoaderCircle size={16} className="animate-spin" /> : <Send size={16} />}
-              </button>
-            </div>
-            <p className="mt-2 px-1 text-[10px] leading-4 text-dark-600">
-              AI can make mistakes. Messages are processed by Groq to generate responses and are not saved in CarePulse. Do not enter patient names, IDs, diagnoses, prescriptions or other private health information. Not for medical advice or emergencies.
+          <footer className="border-t border-dark-400 p-3">
+            <p className="px-1 text-[10px] leading-4 text-dark-600">
+              Choose a predefined topic. No free-text messages or chat history are sent. Appointment metrics AI remains disabled until the required privacy, retention, processor and cross-border approvals are verified. This assistant is not for medical advice or emergencies.
             </p>
-          </form>
+          </footer>
         </section>
       )}
 
