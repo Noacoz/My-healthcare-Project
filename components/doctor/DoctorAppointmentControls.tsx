@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useActionFeedback } from "@/components/feedback/DashboardFeedbackProvider";
 import { useState } from "react";
 
 import {
@@ -43,6 +44,7 @@ export function DoctorAppointmentControls({
   timezone: string;
 }) {
   const router = useRouter();
+  const { notify } = useActionFeedback();
   const [dateTime, setDateTime] = useState("");
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -53,11 +55,14 @@ export function DoctorAppointmentControls({
     setBusy(true); setError(""); setMessage("");
     try {
       const result = await acceptDoctorAppointment(appointmentId);
-      if (!result.success) { setError(result.error); return; }
+      if (!result.success) { setError(result.error); notify({ variant: "error", title: "Appointment not confirmed", message: result.error }); return; }
       setMessage("Appointment confirmed and patient notified.");
+      notify({ variant: "success", title: "Appointment confirmed", message: "The patient has been notified and the appointment is now confirmed." });
       router.refresh();
     } catch (cause) {
-      setError(explainActionError(cause));
+      const message = explainActionError(cause);
+      setError(message);
+      notify({ variant: "error", title: "Appointment could not be confirmed", message });
     } finally { setBusy(false); }
   }
 
@@ -66,8 +71,9 @@ export function DoctorAppointmentControls({
     setBusy(true); setError(""); setMessage("");
     try {
       const result = await declinePatientTimeRequest(appointmentId);
-      if (!result.success) { setError(result.error); return; }
+      if (!result.success) { setError(result.error); notify({ variant: "error", title: "Time request not declined", message: result.error }); return; }
       setMessage("The requested time was declined. The original appointment remains unchanged.");
+      notify({ variant: "success", title: "Requested time declined", message: "The original appointment remains unchanged." });
       router.refresh();
     } catch (cause) {
       setError(explainActionError(cause));
@@ -79,8 +85,9 @@ export function DoctorAppointmentControls({
     setBusy(true); setError(""); setMessage("");
     try {
       const result = await declineDoctorAppointment(appointmentId);
-      if (!result.success) { setError(result.error); return; }
+      if (!result.success) { setError(result.error); notify({ variant: "error", title: "Booking not declined", message: result.error }); return; }
       setMessage("The booking was declined and the patient was notified.");
+      notify({ variant: "success", title: "Booking declined", message: "The patient has been notified." });
       router.refresh();
     } catch (cause) {
       setError(explainActionError(cause));
@@ -92,11 +99,12 @@ export function DoctorAppointmentControls({
     setBusy(true); setError(""); setMessage("");
     try {
       const proposedSchedule = parseDateTimeLocalInTimeZone(dateTime, timezone);
-      if (!proposedSchedule) { setError("Enter a valid time in the clinic timezone."); return; }
+      if (!proposedSchedule) { setError("Enter a valid time in the clinic timezone."); notify({ variant: "error", title: "Invalid proposed time", message: "Choose a valid time in the clinic timezone." }); return; }
       const result = await proposeDoctorAppointmentTime({ appointmentId, proposedSchedule, reason });
-      if (!result.success) { setError(result.error); return; }
+      if (!result.success) { setError(result.error); notify({ variant: "error", title: "Alternative time not sent", message: result.error }); return; }
       setDateTime(""); setReason("");
       setMessage("Alternative time sent to the patient. The original booking remains unchanged until the patient responds.");
+      notify({ variant: "success", title: "Alternative time sent", message: "The patient has been notified. The original booking remains unchanged until they respond." });
       router.refresh();
     } catch (cause) {
       setError(explainActionError(cause));
