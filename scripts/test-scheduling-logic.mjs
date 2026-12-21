@@ -1212,6 +1212,32 @@ const appwriteConfig = JSON.parse(await readFile(
 ));
 assert.ok(Array.isArray(appwriteConfig.tablesDB), "Appwrite CLI config must declare TablesDB databases");
 assert.ok(Array.isArray(appwriteConfig.tables), "Appwrite CLI config must declare TablesDB tables");
+const notificationTable = appwriteConfig.tables.find((table) => table.$id === "notifications");
+assert.ok(notificationTable, "Appwrite config must declare the notifications table");
+assert.deepEqual(
+  notificationTable.columns.find((column) => column.key === "type")?.elements,
+  [
+    "appointment_created",
+    "appointment_scheduled",
+    "appointment_cancelled",
+    "appointment_completed",
+    "appointment_no_show",
+    "appointment_reminder",
+    "consultation_signed",
+    "prescription_issued",
+    "medical_record_uploaded",
+    "lab_order_created",
+    "lab_result_ready",
+    "lab_order_cancelled",
+    "lab_result_available",
+  ],
+  "Appwrite CLI notification type enum must match application and live table contracts",
+);
+assert.deepEqual(
+  notificationTable.columns.find((column) => column.key === "resourceType")?.elements,
+  ["appointment", "consultation", "prescription", "medical_record", "lab_order"],
+  "Appwrite CLI notification resourceType enum must include lab_order",
+);
 const scheduleLockTable = appwriteConfig.tables.find((table) => table.$id === "appointment_schedule_locks");
 assert.ok(scheduleLockTable, "Appwrite config must declare the appointment schedule-lock table");
 assert.equal(scheduleLockTable.rowSecurity, true, "schedule locks must have row security enabled");
