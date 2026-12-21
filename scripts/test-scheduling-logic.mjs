@@ -98,6 +98,16 @@ assert.equal(
   "professional name, specialty, department and licence fields must become read-only after profile submission",
 );
 
+const doctorAppointmentControlsSource = await readFile(
+  new URL("../components/doctor/DoctorAppointmentControls.tsx", import.meta.url),
+  "utf8",
+);
+assert.match(
+  doctorAppointmentControlsSource,
+  /APPOINTMENT_SCHEDULE_LOCKS_NOT_CONFIGURED:\s*"The clinic's scheduling protection is temporarily unavailable\. No appointment change was saved\. Contact the clinic administrator before retrying\."/,
+  "doctor appointment controls must translate an unavailable schedule-lock service into a safe actionable message",
+);
+
 const sessionPolicyNow = Date.parse("2026-12-21T06:00:00.000Z");
 assert.equal(
   APPLICATION_SESSION_COOKIE_MAX_AGE_MS,
