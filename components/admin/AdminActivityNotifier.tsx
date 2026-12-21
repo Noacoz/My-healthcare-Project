@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { usePathname } from "next/navigation";
 
 import { useActionFeedback } from "@/components/feedback/DashboardFeedbackProvider";
 import { getAdminAuditTrail } from "@/lib/actions/audit.actions";
@@ -36,14 +35,12 @@ const operationalAlerts: Record<string, { title: string; message: string }> = {
 };
 
 export function AdminActivityNotifier() {
-  const pathname = usePathname();
   const { notify } = useActionFeedback();
   const seenIds = useRef(new Set<string>());
   const hasLoaded = useRef(false);
   const pollInFlight = useRef(false);
 
   useEffect(() => {
-    if (pathname === "/admin") return;
     let active = true;
 
     const refreshActivity = async () => {
@@ -92,7 +89,7 @@ export function AdminActivityNotifier() {
       window.removeEventListener("focus", onFocus);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, [notify, pathname]);
+  }, [notify]);
 
   return null;
 }
