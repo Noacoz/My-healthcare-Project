@@ -172,14 +172,14 @@ assert.deepEqual(
   "the breakdown must suppress every small count",
 );
 assert.equal(
-  suppressAppointmentMetricBreakdown(40, {
+  suppressAppointmentMetricBreakdown(45, {
     pending: 10,
     scheduled: 15,
     completed: 10,
     no_show: 5,
     cancelled: 5,
   }).totalAppointments,
-  40,
+  45,
   "the total may be disclosed when all category counts meet the threshold",
 );
 
