@@ -2947,7 +2947,22 @@ assert.match(doctorWaitlistActivitySource, /getDoctorAppointmentWaitlist\(\)/, "
 assert.match(doctorWaitlistActivitySource, /New cancellation waitlist request/, "a doctor must be alerted when a new patient joins their waitlist");
 assert.match(doctorWaitlistActivitySource, /router\.refresh\(\)/, "doctor work queue counts must refresh after waitlist changes");
 assert.match(doctorWaitlistActivitySource, /setInterval\(refreshWaitlist, 45_000\)/, "doctor waitlist activity must refresh while the portal is visible");
-assert.match(doctorDashboardSource, /DoctorWaitlistActivity/, "the doctor dashboard must mount the live waitlist activity watcher");
+assert.match(doctorWaitlistActivitySource, /void refreshWaitlist\(\)/, "doctor waitlist activity must load immediately when the workspace opens");
+assert.match(dashboardShellSource, /role === "doctor" && <DoctorWaitlistActivity \/>/, "doctor waitlist updates must be monitored on all doctor workspace routes");
+
+const patientWaitlistActivitySource = await readFile(
+  new URL("../components/patient/PatientWaitlistActivity.tsx", import.meta.url),
+  "utf8",
+);
+assert.match(patientWaitlistActivitySource, /getMyWaitlistActivity\(\)/, "patient waitlist monitoring must use the authenticated lightweight status action");
+assert.match(patientWaitlistActivitySource, /previousStatus === "waiting" && entry.status === "offered"/, "new waitlist offers must notify the patient");
+assert.match(patientWaitlistActivitySource, /setInterval\(refreshWaitlist, 45_000\)/, "patient waitlist activity must refresh while the portal is visible");
+assert.match(dashboardShellSource, /role === "patient" && <PatientWaitlistActivity \/>/, "patient waitlist updates must be monitored on all patient workspace routes");
+const waitlistActionsSource = await readFile(
+  new URL("../lib/actions/waitlist.actions.ts", import.meta.url),
+  "utf8",
+);
+assert.match(waitlistActionsSource, /export async function getMyWaitlistActivity\(\)/, "patient activity polling must have a dedicated lightweight server action");
 
 
 for (const file of [
