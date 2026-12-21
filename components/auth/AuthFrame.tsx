@@ -41,7 +41,7 @@ export function AuthFrame({ mode, children, wide = false }: { mode: AuthMode; ch
             <button className="authv2-utility" type="button" onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}>
               {resolvedTheme === "dark" ? copy.useLightMode : copy.useDarkMode}
             </button>
-            <button className="authv2-utility authv2-language" type="button" aria-label={copy.accountAccess} onClick={() => setLanguage(language === "en" ? "sw" : "en")}>
+            <button className="authv2-utility authv2-language" type="button" aria-label={language === "en" ? "Kiswahili" : "English"} onClick={() => setLanguage(language === "en" ? "sw" : "en")}>
               {language === "en" ? "Kiswahili" : "English"}
             </button>
           </div>
