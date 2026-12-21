@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { DashboardAnalytics } from "@/components/dashboard/DashboardAnalytics";
+import { DashboardActionCenter } from "@/components/dashboard/DashboardActionCenter";
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
 import { AssignedPatientClinicalContext } from "@/components/doctor/AssignedPatientClinicalContext";
 import { DoctorAppointmentControls } from "@/components/doctor/DoctorAppointmentControls";
@@ -92,6 +93,17 @@ export default async function DoctorDashboard() {
   const todayUpcoming = todayAppointments.filter((appointment) =>
     appointment.status === "scheduled" && new Date(String(appointment.schedule)).getTime() >= Date.now()
   ).length;
+  const appointmentRequestsNeedingReview = appointments.filter((appointment) =>
+    appointment.status === "pending" || appointment.rescheduleStatus === "patient_requested"
+  ).length;
+  const upcomingAvailabilityCount = availability.ready ? availability.windows.filter((window) =>
+    window.status === "available" && new Date(String(window.startAt)).getTime() > Date.now()
+  ).length : 0;
+  const doctorActions = [
+    { title: "Appointment requests", description: "Accept requests, respond to patient time changes or propose another suitable time.", href: "#appointments", status: appointmentRequestsNeedingReview + " to review", tone: appointmentRequestsNeedingReview > 0 ? "attention" as const : "good" as const },
+    { title: "Published availability", description: "Check future booking windows and publish more time when your clinic schedule allows.", href: "#availability", status: upcomingAvailabilityCount + " upcoming windows", tone: upcomingAvailabilityCount > 0 ? "good" as const : "attention" as const },
+    { title: "Laboratory review", description: "Review results entered by the laboratory before they are released to patients.", href: "#lab-review", status: clinicalData.labOrdersReady ? labResultsAwaitingReview + " awaiting review" : "Not configured", tone: clinicalData.labOrdersReady && labResultsAwaitingReview === 0 ? "good" as const : "attention" as const },
+  ];
 
   return (
     <DashboardShell role="doctor" crossRoleAccess={crossRoleAccess} patientUserId={account.$id}>
@@ -139,6 +151,12 @@ export default async function DoctorDashboard() {
           }>}
           unreadCount={notifications.unreadCount}
           reason={notifications.ready ? undefined : notifications.reason}
+        />
+
+        <DashboardActionCenter
+          title="Your next actions"
+          description="A live work queue for appointment requests, published clinic hours and clinical reviews."
+          actions={doctorActions}
         />
 
         <section className="rounded-2xl border border-dark-400 bg-dark-200 p-5 md:p-6">
@@ -192,11 +210,13 @@ export default async function DoctorDashboard() {
           )}
         </section>
 
+        <div id="lab-review">
         <DoctorLabReviewPanel
           orders={labOrders}
           ready={Boolean(clinicalData.labOrdersReady)}
           reason={clinicalData.labOrdersReason}
         />
+        </div>
 
         <section className="grid gap-4 sm:grid-cols-3 xl:grid-cols-6">
           <article className="rounded-2xl border border-dark-400 bg-dark-200 p-5">
