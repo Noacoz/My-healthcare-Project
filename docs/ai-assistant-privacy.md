@@ -22,7 +22,7 @@ The only accepted intent values are:
 
 The server rejects unknown properties, arbitrary text, message history, and additional payload fields. The client contains no text-entry control and sends only the selected intent. Chat display history stays in the browser and is never submitted to the route.
 
-The static status and platform-help intents are answered by application code. They do not invoke Groq.
+The static status and platform-help intents are answered by application code. They do not invoke Groq. The widget exposes only these two locally answered topics while external AI processing is disabled. The provider-backed appointment-metrics intent remains available only as a gated server capability and is not offered as a clickable topic until the independent approvals and a separately reviewed UI release are complete.
 
 ## External data minimisation
 
