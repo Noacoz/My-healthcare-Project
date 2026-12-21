@@ -595,6 +595,18 @@ assert.deepEqual(
 const nairobi = parseDateTimeLocalInTimeZone("2026-12-16T12:00", "Africa/Nairobi");
 assert.equal(nairobi?.toISOString(), "2026-12-16T09:00:00.000Z");
 assert.match(formatInTimeZone(nairobi, "Africa/Nairobi", { hour: "2-digit", minute: "2-digit" }), /12:00/);
+const patientNegotiationUi = await readFile(
+  new URL("../components/patient/PatientAppointmentNegotiation.tsx", import.meta.url),
+  "utf8",
+);
+assert.ok(
+  patientNegotiationUi.includes("formatInTimeZone(String(proposedSchedule), timezone)"),
+  "doctor-proposed appointment times must be displayed in the configured clinic timezone",
+);
+assert.ok(
+  !patientNegotiationUi.includes("new Date(String(proposedSchedule)).toLocaleString()"),
+  "patient proposal display must not silently use the browser's local timezone",
+);
 assert.equal(parseDateTimeLocalInTimeZone("not-a-date", "Africa/Nairobi"), null);
 assert.equal(parseDateTimeLocalInTimeZone("2026-12-16T12:00", "Invalid/Timezone"), null);
 assert.equal(parseDateTimeLocalInTimeZone("2026-03-08T02:30", "America/New_York"), null, "DST spring-forward gaps are rejected");
