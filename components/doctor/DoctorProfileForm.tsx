@@ -112,7 +112,7 @@ export function DoctorProfileForm({
             onChange={(event) => setName(event.target.value)}
             className="shad-input w-full rounded-lg border p-3"
             placeholder="Dr. Jane Doe"
-          readOnly={Boolean(profile)}
+            readOnly={Boolean(profile)}
             />
         </label>
 
@@ -138,7 +138,7 @@ export function DoctorProfileForm({
             onChange={(event) => setSpecialty(event.target.value)}
             className="shad-input w-full rounded-lg border p-3"
             placeholder="Family medicine"
-          readOnly={Boolean(profile)}
+            readOnly={Boolean(profile)}
             />
         </label>
 
@@ -150,7 +150,7 @@ export function DoctorProfileForm({
             onChange={(event) => setDepartment(event.target.value)}
             className="shad-input w-full rounded-lg border p-3"
             placeholder="Outpatient"
-          readOnly={Boolean(profile)}
+            readOnly={Boolean(profile)}
             />
         </label>
 
@@ -162,7 +162,7 @@ export function DoctorProfileForm({
             onChange={(event) => setLicenseNumber(event.target.value)}
             className="shad-input w-full rounded-lg border p-3"
             placeholder="Enter your verified licence number"
-          readOnly={Boolean(profile)}
+            readOnly={Boolean(profile)}
             />
           <span className="block text-xs text-dark-600">
             Enter accurate professional details. The clinic must verify credentials before activation.
