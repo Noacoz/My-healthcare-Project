@@ -2,6 +2,7 @@ import "server-only";
 
 import {
   buildAppointmentScheduleLocks,
+  isAppointmentScheduleLockTableReady,
   type ScheduleLockDescriptor,
   APPOINTMENT_SCHEDULE_TRANSACTION_TTL_SECONDS,
 } from "@/lib/appointment-schedule-lock-logic";
@@ -9,6 +10,26 @@ import { reserveAppointmentScheduleLocks } from "@/lib/appointment-schedule-lock
 import { APPOINTMENT_SCHEDULE_LOCK_SECRET, DATABASE_ID, tablesDB } from "@/lib/appwrite.config";
 
 const SCHEDULE_LOCK_TABLE = "appointment_schedule_locks";
+
+/**
+ * Read-only readiness check used to avoid showing bookable slots when the
+ * transactional lock table or its dedicated secret is unavailable.
+ */
+export async function isAppointmentScheduleLockServiceReady(): Promise<boolean> {
+  if (!DATABASE_ID || !APPOINTMENT_SCHEDULE_LOCK_SECRET || APPOINTMENT_SCHEDULE_LOCK_SECRET.length < 32) {
+    return false;
+  }
+
+  try {
+    const table = await tablesDB.getTable({
+      databaseId: DATABASE_ID,
+      tableId: SCHEDULE_LOCK_TABLE,
+    });
+    return isAppointmentScheduleLockTableReady(table);
+  } catch {
+    return false;
+  }
+}
 
 type ScheduleLockInput = {
   doctorId?: string | null;
