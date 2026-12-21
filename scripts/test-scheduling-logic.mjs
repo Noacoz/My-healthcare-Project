@@ -2868,6 +2868,9 @@ const adminActivitySource = await readFile(
 );
 assert.match(adminActivitySource, /getAdminAuditTrail\(\)/, "administrator activity must refresh using the existing permission-checked audit action");
 assert.match(adminActivitySource, /doctor_availability\.created/, "doctor availability publication must surface in the administrator activity feed");
+assert.match(adminActivitySource, /waitlist\.joined/, "new waitlist requests must surface in the administrator activity feed");
+assert.match(adminActivitySource, /waitlist\.cancelled/, "waitlist withdrawals must surface in the administrator activity feed");
+assert.match(adminActivitySource, /waitlist\.offer_declined/, "declined waitlist offers must surface in the administrator activity feed");
 assert.match(adminActivitySource, /setInterval\(refreshActivity, 45_000\)/, "the administrator activity panel must refresh while visible");
 
 for (const file of [
@@ -2886,3 +2889,13 @@ for (const file of [
   const source = await readFile(new URL(file, import.meta.url), "utf8");
   assert.match(source, /useActionFeedback/, file + " must use the shared action feedback system");
 }
+
+
+const patientWaitlistPanelSource = await readFile(
+  new URL("../components/patient/PatientWaitlistPanel.tsx", import.meta.url),
+  "utf8",
+);
+assert.match(patientWaitlistPanelSource, /id="waitlist"/, "the patient waitlist section must expose a stable dashboard destination");
+assert.match(patientWaitlistPanelSource, /title: "Waitlist request submitted"/, "joining the waitlist must confirm the action");
+assert.match(patientWaitlistPanelSource, /title: response === "accept" \? "Waitlist slot accepted" : "Waitlist offer declined"/, "waitlist offer responses must confirm the resulting state");
+assert.match(patientWaitlistPanelSource, /title: "Waitlist request withdrawn"/, "withdrawing a waitlist request must confirm the action");

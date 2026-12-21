@@ -42,16 +42,32 @@ export function AdminOperationsActivity({
         latest.forEach((event) => seenIds.current.add(event.$id));
         setEvents(latest.slice(0, 4));
 
+        const operationalAlerts: Record<string, { title: string; message: string }> = {
+          "doctor_availability.created": {
+            title: "Doctor availability published",
+            message: "A clinician has published a new appointment window. The clinic availability calendar has been updated.",
+          },
+          "waitlist.joined": {
+            title: "New cancellation waitlist request",
+            message: "A patient joined the cancellation waitlist. Review the active requests in the admin waitlist.",
+          },
+          "waitlist.cancelled": {
+            title: "Waitlist request withdrawn",
+            message: "A patient withdrew a cancellation waitlist request.",
+          },
+          "waitlist.offer_declined": {
+            title: "Waitlist offer declined",
+            message: "A patient declined a cancellation waitlist offer. The next matching patient can be considered.",
+          },
+        };
+
         incoming
-          .filter((event) => event.action === "doctor_availability.created")
+          .filter((event) => operationalAlerts[event.action])
           .slice(0, 3)
           .reverse()
-          .forEach(() => {
-            notify({
-              variant: "info",
-              title: "Doctor availability published",
-              message: "A clinician has published a new appointment window. The clinic availability calendar has been updated.",
-            });
+          .forEach((event) => {
+            const alert = operationalAlerts[event.action];
+            notify({ variant: "info", title: alert.title, message: alert.message });
           });
       } catch {
         // A temporary audit read failure must not interrupt the administrator workspace.

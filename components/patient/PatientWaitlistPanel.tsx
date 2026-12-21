@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { useActionFeedback } from "@/components/feedback/DashboardFeedbackProvider";
+
 import { cancelAppointmentWaitlistEntry, joinAppointmentWaitlist, respondToWaitlistOffer } from "@/lib/actions/waitlist.actions";
 import { formatInTimeZone, parseDateTimeLocalInTimeZone } from "@/lib/timezone";
 
@@ -22,6 +24,7 @@ function display(value: string | Date, timezone: string) {
 
 function JoinForm({ appointmentId, timezone }: { appointmentId: string; timezone: string }) {
   const router = useRouter();
+  const { notify } = useActionFeedback();
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
   const [reason, setReason] = useState("");
@@ -34,12 +37,25 @@ function JoinForm({ appointmentId, timezone }: { appointmentId: string; timezone
     try {
       const preferredStartAt = parseDateTimeLocalInTimeZone(start, timezone);
       const preferredEndAt = parseDateTimeLocalInTimeZone(end, timezone);
-      if (!preferredStartAt || !preferredEndAt) { setError("Enter valid times in the clinic timezone."); return; }
+      if (!preferredStartAt || !preferredEndAt) {
+        setError("Enter valid times in the clinic timezone.");
+        notify({ variant: "error", title: "Waitlist request not submitted", message: "Choose a valid start and end time in the clinic timezone." });
+        return;
+      }
       const result = await joinAppointmentWaitlist({ appointmentId, preferredStartAt, preferredEndAt, reason });
-      if (!result.success) { setError(result.error); return; }
+      if (!result.success) {
+        setError(result.error);
+        notify({ variant: "error", title: "Waitlist request not submitted", message: result.error });
+        return;
+      }
       setMessage("You have joined the cancellation waitlist. We will notify you if a matching slot becomes available.");
+      notify({ variant: "success", title: "Waitlist request submitted", message: "We’ll contact you if a matching appointment slot becomes available." });
       setStart(""); setEnd(""); setReason(""); router.refresh();
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Waitlist request failed."); }
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : "Waitlist request failed.";
+      setError(message);
+      notify({ variant: "error", title: "Waitlist request not submitted", message });
+    }
     finally { setBusy(false); }
   }
 
@@ -64,6 +80,7 @@ export function PatientWaitlistPanel({ entries, cancelledAppointmentIds, ready, 
   enabled: boolean;
 }) {
   const router = useRouter();
+  const { notify } = useActionFeedback();
   const [busyId, setBusyId] = useState("");
   const [error, setError] = useState("");
 
@@ -71,9 +88,19 @@ export function PatientWaitlistPanel({ entries, cancelledAppointmentIds, ready, 
     setBusyId(entryId); setError("");
     try {
       const result = await respondToWaitlistOffer(entryId, response);
-      if (!result.success) { setError(result.error); router.refresh(); return; }
+      if (!result.success) {
+        setError(result.error);
+        notify({ variant: "error", title: "Waitlist response not saved", message: result.error });
+        router.refresh();
+        return;
+      }
+      notify({ variant: "success", title: response === "accept" ? "Waitlist slot accepted" : "Waitlist offer declined", message: response === "accept" ? "Your new appointment request has been sent to the clinic." : "The slot can now be offered to the next matching patient." });
       router.refresh();
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Your response could not be saved."); }
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : "Your response could not be saved.";
+      setError(message);
+      notify({ variant: "error", title: "Waitlist response not saved", message });
+    }
     finally { setBusyId(""); }
   }
 
@@ -81,13 +108,22 @@ export function PatientWaitlistPanel({ entries, cancelledAppointmentIds, ready, 
     setBusyId(entryId); setError("");
     try {
       const result = await cancelAppointmentWaitlistEntry(entryId);
-      if (!result.success) { setError(result.error); return; }
+      if (!result.success) {
+        setError(result.error);
+        notify({ variant: "error", title: "Waitlist request not withdrawn", message: result.error });
+        return;
+      }
+      notify({ variant: "success", title: "Waitlist request withdrawn", message: "You are no longer waiting for a released appointment slot." });
       router.refresh();
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "The waitlist request could not be cancelled."); }
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : "The waitlist request could not be cancelled.";
+      setError(message);
+      notify({ variant: "error", title: "Waitlist request not withdrawn", message });
+    }
     finally { setBusyId(""); }
   }
 
-  return <section className="space-y-4 rounded-2xl border border-dark-400 bg-dark-200 p-5 md:p-6">
+  return <section id="waitlist" className="space-y-4 rounded-2xl border border-dark-400 bg-dark-200 p-5 md:p-6">
     <div><h2 className="text-xl font-semibold">Cancellation waitlist</h2><p className="mt-1 text-sm text-dark-700">Choose a preferred date range after a cancellation. All times use {timezone}. Offers are time-limited and never book you without your acceptance.</p></div>
     {!ready && <p className="rounded-lg border border-amber-900 bg-amber-950/30 p-3 text-sm text-amber-100">Waitlist is not available until the clinic provisions the operations schema.</p>}
     {ready && !enabled && <p className="rounded-lg border border-dark-500 p-3 text-sm text-dark-700">The clinic has temporarily paused new waitlist requests. Existing offers remain available until their expiry time.</p>}
