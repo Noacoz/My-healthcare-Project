@@ -34,7 +34,7 @@ export function DashboardFeedbackProvider({ children }: { children: ReactNode })
     setToasts((current) => [...current.slice(-2), { ...input, id }]);
   }, []);
   const dismiss = useCallback((id: number) => setToasts((current) => current.filter((toast) => toast.id !== id)), []);
-  return <FeedbackContext.Provider value={{ notify }}>{children}<div aria-label="Action notifications" aria-live="polite" aria-relevant="additions" className="pointer-events-none fixed inset-x-0 top-4 z-[120] flex flex-col items-center gap-2 px-4 sm:inset-x-auto sm:right-6 sm:w-[min(92vw,26rem)] sm:items-end">{toasts.map((toast) => <FeedbackToastView key={toast.id} toast={toast} onDismiss={dismiss} />)}</div></FeedbackContext.Provider>;
+  return <FeedbackContext.Provider value={{ notify }}>{children}<div role="region" aria-label="Action notifications" aria-live="polite" aria-relevant="additions" className="pointer-events-none fixed inset-x-0 top-4 z-[120] flex flex-col items-center gap-2 px-4 sm:inset-x-auto sm:right-6 sm:w-[min(92vw,26rem)] sm:items-end">{toasts.map((toast) => <FeedbackToastView key={toast.id} toast={toast} onDismiss={dismiss} />)}</div></FeedbackContext.Provider>;
 }
 export function useActionFeedback() {
   const context = useContext(FeedbackContext);
