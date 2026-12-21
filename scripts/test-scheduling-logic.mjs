@@ -32,8 +32,71 @@ const { CAREPULSE_ROLES, getCarePulseRolePermissions, hasCarePulsePermission } =
 const { matchesAppwriteColumnType } = await loadTypeScriptModule("lib/appwrite-schema.ts");
 const { buildOtpRateLimitRowId, evaluateOtpRateLimit, evaluateOtpVerificationAttempt, OTP_RATE_LIMIT_TRANSACTION_TTL_SECONDS } = await loadTypeScriptModule("lib/otp-rate-limit.ts");
 const { isE164PhoneNumber } = await loadTypeScriptModule("lib/e164-phone.ts");
+const { parseDoctorSelfServiceProfilePatch } = await loadTypeScriptModule("lib/doctor-profile-policy.ts");
 const { getClinicDatesCovered, deriveScheduleLockRowId, buildAppointmentScheduleLocks, buildWaitlistMembershipLock, isClinicTimezoneChangeAllowed, isAppointmentScheduleLockTableReady, APPOINTMENT_SCHEDULE_TRANSACTION_TTL_SECONDS } = await loadTypeScriptModule("lib/appointment-schedule-lock-logic.ts");
 const { hasActiveWaitlistOfferOverlap, resolveWaitlistAppointmentReason } = await loadTypeScriptModule("lib/waitlist-scheduling-logic.ts");
+assert.deepEqual(
+  parseDoctorSelfServiceProfilePatch({ phone: "  +254700000000  " }),
+  { phone: "+254700000000" },
+  "doctor self-service updates accept and normalize contact phone changes",
+);
+assert.deepEqual(
+  parseDoctorSelfServiceProfilePatch({ phone: "" }),
+  { phone: "" },
+  "doctors may clear their own contact phone",
+);
+for (const rejectedUpdate of [
+  { name: "Dr. Changed Name", phone: "+254700000000" },
+  { specialty: "Unverified Specialty", phone: "+254700000000" },
+  { department: "Unapproved Department", phone: "+254700000000" },
+  { licenseNumber: "UNVERIFIED-LICENSE", phone: "+254700000000" },
+  { name: "Dr. Changed Name", specialty: "Unverified Specialty", department: "New", licenseNumber: "UNVERIFIED-LICENSE", phone: "+254700000000" },
+  {},
+  { phone: 254700000000 },
+  { phone: "x".repeat(21) },
+  null,
+]) {
+  assert.equal(
+    parseDoctorSelfServiceProfilePatch(rejectedUpdate),
+    null,
+    "doctor self-service must reject identity/credential changes and malformed phone updates",
+  );
+}
+
+const doctorProfileActionSource = await readFile(
+  new URL("../lib/actions/doctor-profile.actions.ts", import.meta.url),
+  "utf8",
+);
+const doctorProfileUpdateStart = doctorProfileActionSource.indexOf("export async function updateMyDoctorProfile(");
+const doctorProfileUpdate = doctorProfileActionSource.slice(doctorProfileUpdateStart);
+assert.ok(
+  doctorProfileUpdate.includes("parseDoctorSelfServiceProfilePatch(input)"),
+  "the server action must validate doctor self-service updates with the strict allowlist",
+);
+assert.match(
+  doctorProfileUpdate,
+  /data:\s*\{\s*phone:\s*patch\.phone,?\s*\}/,
+  "the doctor self-service action may update only the phone column",
+);
+assert.doesNotMatch(
+  doctorProfileUpdate,
+  /name:\s*values\.name|specialty:\s*values\.specialty|department:\s*values\.department|licenseNumber:\s*values\.licenseNumber/,
+  "the doctor self-service action must not write administrator-reviewed identity or licence fields",
+);
+const doctorProfileFormSource = await readFile(
+  new URL("../components/doctor/DoctorProfileForm.tsx", import.meta.url),
+  "utf8",
+);
+assert.ok(
+  doctorProfileFormSource.includes("updateMyDoctorProfile({ phone })"),
+  "the existing-profile UI must submit only contact phone updates",
+);
+assert.equal(
+  (doctorProfileFormSource.match(/readOnly=\{Boolean\(profile\)\}/g) || []).length,
+  4,
+  "professional name, specialty, department and licence fields must become read-only after profile submission",
+);
+
 assert.equal(OTP_RATE_LIMIT_TRANSACTION_TTL_SECONDS, 120, "OTP rate limits must use the shared 120-second transaction policy");
 
 assert.equal(
