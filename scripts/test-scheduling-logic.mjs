@@ -2967,6 +2967,15 @@ assert.match(waitlistActionsSource, /export async function getMyWaitlistActivity
 
 
 for (const file of [
+  "../components/doctor/LabResultReviewControl.tsx",
+  "../components/doctor/PrescriptionReconciliationControl.tsx",
+]) {
+  const source = await readFile(new URL(file, import.meta.url), "utf8");
+  assert.match(source, /useActionFeedback/, file + " must use the global action-feedback provider");
+  assert.match(source, /variant: "error"/, file + " must announce failed mutations");
+  assert.match(source, /variant: "success"/, file + " must announce successful mutations");
+}
+for (const file of [
   "../components/doctor/DoctorAppointmentControls.tsx",
   "../components/doctor/DoctorOutcomeControls.tsx",
   "../components/doctor/DoctorEncounterForms.tsx",
