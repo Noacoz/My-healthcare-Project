@@ -1,9 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useActionFeedback } from "@/components/feedback/DashboardFeedbackProvider";
 import { useEffect, useState } from "react";
 
+import { useActionFeedback } from "@/components/feedback/DashboardFeedbackProvider";
 import { setDoctorAppointmentOutcome } from "@/lib/actions/clinical.actions";
 
 export function DoctorOutcomeControls({
