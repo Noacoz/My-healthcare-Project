@@ -4,7 +4,6 @@ import { redirect } from "next/navigation";
 import { DashboardActionCenter } from "@/components/dashboard/DashboardActionCenter";
 import { DashboardAnalytics } from "@/components/dashboard/DashboardAnalytics";
 import { MedicalRecordUploadForm } from "@/components/MedicalRecordUploadForm";
-import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 import { MedicalRecordSharingControl } from "@/components/patient/MedicalRecordSharingControl";
 import { PatientAppointmentNegotiation } from "@/components/patient/PatientAppointmentNegotiation";
 import { PatientAppointmentControls } from "@/components/PatientAppointmentControls";
@@ -14,7 +13,6 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { getPatientAppointmentAnalytics } from "@/lib/actions/analytics.actions";
 import { getPatientClinicalData } from "@/lib/actions/clinical.actions";
 import { getAvailableDoctors } from "@/lib/actions/doctor-directory.actions";
-import { getMyNotifications } from "@/lib/actions/notification.actions";
 import { getPatientPortalData } from "@/lib/actions/portal.actions";
 import { getMyAppointmentWaitlist } from "@/lib/actions/waitlist.actions";
 import { requirePatient } from "@/lib/auth";
@@ -38,9 +36,8 @@ export default async function PatientDashboard({
     redirect("/patients/" + account.$id + "/register");
   }
 
-  const [clinicalData, notifications, doctorDirectory, schedulingRules, appointmentAnalytics, patientWaitlist] = await Promise.all([
+  const [clinicalData, doctorDirectory, schedulingRules, appointmentAnalytics, patientWaitlist] = await Promise.all([
     getPatientClinicalData(),
-    getMyNotifications(),
     getAvailableDoctors(),
     getClinicSchedulingRules(),
     getPatientAppointmentAnalytics(24),
@@ -216,20 +213,6 @@ export default async function PatientDashboard({
             </p>
           </section>
         )}
-
-        <NotificationCenter
-          ready={notifications.ready}
-          items={notifications.items as Array<{
-            $id: string;
-            title: string;
-            message: string;
-            type: string;
-            isRead: boolean;
-            $createdAt: string;
-          }>}
-          unreadCount={notifications.unreadCount}
-          reason={notifications.ready ? undefined : notifications.reason}
-        />
 
         <DashboardActionCenter
           title="Your care at a glance"
