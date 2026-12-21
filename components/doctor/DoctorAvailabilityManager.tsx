@@ -80,7 +80,7 @@ export function DoctorAvailabilityManager({
       setEndAt("");
       setNote("");
       setMessage("Availability window published and added to your calendar.");
-      notify({ variant: "success", title: "Availability published", message: "Your new appointment window is now on your availability calendar." });
+      notify({ variant: result.warning ? "warning" : "success", title: "Availability published", message: result.warning || "Your new appointment window is now on your availability calendar." });
       router.refresh();
     } catch {
       setError("Availability could not be published.");
@@ -104,16 +104,18 @@ export function DoctorAvailabilityManager({
 
       if (!result.success) {
         setError(result.error);
+        notify({ variant: "error", title: "Time off was not saved", message: result.error });
         return;
       }
 
       setBlockStartAt("");
       setBlockEndAt("");
       setMessage("Time-off block saved.");
-      notify({ variant: "success", title: "Time off saved", message: "The blocked time is now reflected in your availability calendar." });
+      notify({ variant: result.warning ? "warning" : "success", title: "Time off saved", message: result.warning || "The blocked time is now reflected in your availability calendar." });
       router.refresh();
     } catch {
       setError("The time-off block could not be saved.");
+      notify({ variant: "error", title: "Time off was not saved", message: "Check the details and try again." });
     } finally {
       setPending(false);
     }
@@ -129,14 +131,16 @@ export function DoctorAvailabilityManager({
 
       if (!result.success) {
         setError(result.error);
+        notify({ variant: "error", title: "Availability was not cancelled", message: result.error });
         return;
       }
 
       setMessage("Availability window cancelled.");
-      notify({ variant: "success", title: "Availability cancelled", message: "That window is no longer bookable." });
+      notify({ variant: result.warning ? "warning" : "success", title: "Availability cancelled", message: result.warning || "That window is no longer bookable." });
       router.refresh();
     } catch {
       setError("Availability could not be cancelled.");
+      notify({ variant: "error", title: "Availability was not cancelled", message: "Refresh your calendar and try again." });
     } finally {
       setPending(false);
     }
