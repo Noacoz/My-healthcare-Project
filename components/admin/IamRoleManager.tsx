@@ -2,12 +2,15 @@
 
 import { useState } from "react";
 
+import { useActionFeedback } from "@/components/feedback/DashboardFeedbackProvider";
+
 import { assignCarePulseStaffRole, revokeCarePulseStaffRole } from "@/lib/actions/iam.actions";
 import { CAREPULSE_ROLES } from "@/lib/iam";
 
 const assignableRoles = CAREPULSE_ROLES.filter((role) => role.assignable);
 
 export function IamRoleManager({ canManage }: { canManage: boolean }) {
+  const { notify } = useActionFeedback();
   const [email, setEmail] = useState("");
   const [roleId, setRoleId] = useState(assignableRoles[0]?.id || "");
   const [busy, setBusy] = useState(false);
@@ -19,10 +22,12 @@ export function IamRoleManager({ canManage }: { canManage: boolean }) {
     setBusy(true); setError(""); setMessage("");
     try {
       const result = await assignCarePulseStaffRole({ email, roleId });
-      if (!result.success) { setError(result.error); return; }
+      if (!result.success) { setError(result.error); notify({ variant: "error", title: "Role not assigned", message: result.error }); return; }
       setMessage(result.message);
+      notify({ variant: "success", title: "Staff role assigned", message: result.message });
     } catch {
       setError("Role assignment could not be completed.");
+      notify({ variant: "error", title: "Role not assigned", message: "Please verify the account and try again." });
     } finally {
       setBusy(false);
     }
@@ -32,10 +37,12 @@ export function IamRoleManager({ canManage }: { canManage: boolean }) {
     setBusy(true); setError(""); setMessage("");
     try {
       const result = await revokeCarePulseStaffRole(email);
-      if (!result.success) { setError(result.error); return; }
+      if (!result.success) { setError(result.error); notify({ variant: "error", title: "Role not revoked", message: result.error }); return; }
       setMessage(result.message);
+      notify({ variant: "success", title: "Delegated role revoked", message: result.message });
     } catch {
       setError("Role revocation could not be completed.");
+      notify({ variant: "error", title: "Role not revoked", message: "Please verify the account and try again." });
     } finally {
       setBusy(false);
     }
