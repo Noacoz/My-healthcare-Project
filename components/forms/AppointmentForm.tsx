@@ -214,6 +214,7 @@ export const AppointmentForm = ({
       const safeMessages = [
         "The selected time is outside the doctor's published availability.",
         "That time conflicts with another appointment. Choose another time.",
+        "That time has just been reserved by another booking. Refresh availability and choose another time.",
         "The selected clinic service is no longer available.",
         "Live appointment availability could not be verified. Contact the clinic to book.",
         "Choose one of the currently available appointment slots shown above.",
@@ -231,7 +232,11 @@ export const AppointmentForm = ({
         ? error.message
         : "We could not complete this appointment request. Please try again.";
       setSubmitError(safeMessage);
-      notify({ variant: "error", title: "Appointment request not completed", message: safeMessage });
+      notify({
+        variant: "error",
+        title: type === "create" ? "Booking not completed" : "Appointment change not completed",
+        message: safeMessage,
+      });
     } finally {
       setIsLoading(false);
     }
