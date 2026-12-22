@@ -25,7 +25,7 @@
 | Runtime error aggregate | No runtime errors in the selected one-hour window |
 | Detailed runtime errors/fatal logs | No entries in the last 30 minutes for deployment dpl_2Ug4oRDAGzdjSLf1NfAQ4bNBQVtr; one-hour detailed log query was rejected by Hobby retention and is not claimed as a pass |
 | Branch protection | BLOCKER: main is unprotected; no required checks; repository rulesets API returned an empty list. Owner must create a ruleset |
-| Local G1 test/build run | PARTIAL: owner Windows run passed unit tests (including 8/8 scheduler tests and AI privacy assertions); first `npm run lint` failed on archived `.appwrite-fix-backup/**` files. PR #61 adds explicit ESLint exclusions; exact-head quality CI then passed ESLint, TypeScript and Next build. Owner must rerun lint/typecheck/build locally on PR #61 head before G1 is closed |
+| Local G1 test/build run | PARTIAL: owner Windows run passed unit tests, ESLint (after PR #61 fix) and TypeScript on PR #61 head `599bb4af7106ff46e541d3cd80f396817e0d8c17`. `npm run build` then failed prerendering `/` with `TypeError: Cannot read properties of null (reading 'use')`; Webpack also warned that Sentry/OpenTelemetry module identifiers differed by Windows path casing. PR #62 removes the Pages Router `next/error` component from the App Router global error fallback as a targeted compatibility fix; the local rebuild must confirm whether this resolves the error. G1 remains open |
 | Phase 0.2 dashboard inventory | Documented in docs/phase-0-baseline.md |
 | Phase 0.3 hard-coded values inventory | Documented in docs/phase-0-baseline.md |
 | Phase 0.4 isolated-test contingency | Documented in docs/phase-0-baseline.md; owner chose proceed without staging, so contingency is not active |
@@ -37,14 +37,15 @@
 ## Current PRs
 
 - PR #60: https://github.com/Noacoz/My-Healthcare-Project/pull/60 — Phase 0 baseline and inventory documentation. Original tested head `50153d965808b8cc0852c06c319e5a7d1d5018ca` passed quality run #712 / `51032946069` and Security Scans run #157 / `51032946030` (Gitleaks `157561366811`; CodeQL `157561367262`). Subsequent no-staging documentation head `7967f86c84556e65570824a403a53ad1e0e0370` ran quality #715 / `51043511379` and Security Scans #160 / `51043511407`; Gitleaks `157597361927` and CodeQL `157597362552` passed, while the quality job was observed in progress through build at the last check. A final wording correction was committed as `178a4a293200f7a8988d5bd60873cb06b6bdc25a`; latest head verification is pending and must be read from GitHub Actions, not inferred from the preceding run. Open and unmerged.
-- PR #61: https://github.com/Noacoz/My-Healthcare-Project/pull/61 — exclude local Appwrite recovery/audit archives from ESLint. Head: 599bb4af7106ff46e541d3cd80f396817e0d8c17. CarePulse quality run #713 / id 51042798467 passed; verify job 157594941472 passed locked install, audit, migration/worker checks, unit tests, ESLint, TypeScript and production build. Security Scans run #158 / id 51042798480 passed; Gitleaks job 157594938754 and CodeQL job 157594939404 passed. Open and unmerged.
+- PR #61: https://github.com/Noacoz/My-Healthcare-Project/pull/61 — exclude local Appwrite recovery/audit archives from ESLint. Head: `599bb4af7106ff46e541d3cd80f396817e0d8c17`. CarePulse quality run #713 / `51042798467` passed; verify job `157594941472` passed locked install, audit, migration/worker checks, unit tests, ESLint, TypeScript and production build. Security Scans run #158 / `51042798480` passed; Gitleaks `157594938754`, CodeQL `157594939404` passed. Open and unmerged.
+- PR #62: https://github.com/Noacoz/My-Healthcare-Project/pull/62 — replace the Pages Router error component with a standalone App Router global error fallback while preserving Sentry capture. Head: `5590a969618604d08b0812019bf052dfbe38e808`. Quality run #718 / `51056218098` and Security Scans run #163 / `51056218084` were triggered; results pending at this status snapshot. Open and unmerged.
 - Do not merge either PR until owner local G1 rerun is reviewed and the owner applies/validates main branch ruleset.
 
 ## Current blockers
 
 1. Owner action: apply GitHub branch ruleset for main requiring pull requests, CarePulse quality check, Gitleaks, CodeQL, and blocking force pushes/deletion.
 2. Owner decision recorded: proceed without staging. Keep all authenticated acceptance requiring isolated synthetic identities blocked; do not point Preview at production Appwrite project 6b1b9adc000adb91ce55.
-3. Owner action: run `npm run lint`, `npx tsc --noEmit` and `npm run build` locally on PR #61 head after fetching it; preserve the already-passed local unit-test evidence. Confirm Node 22.x and exact commit SHA in the output.
+3. Owner action: rerun the Windows production build on PR #62 head `5590a969618604d08b0812019bf052dfbe38e808` after CI passes; capture Node version, actual canonical repository path, exact commit SHA and full build output. The previous local build failure is not waived by Linux CI success.
 4. Owner action: apply and verify the main branch ruleset described above.
 
 ## Phase tracking
@@ -58,6 +59,7 @@
 | PR | Change | Merge commit | Status record update |
 |---|---|---|---|
 | #60 | Phase 0 baseline, dashboard inventory, hard-coded values inventory and isolated-test contingency (documentation only) | Not merged | Owner no-staging decision, current blockers and local G1 evidence recorded; latest-head CI verification pending |
-| #61 | Explicitly exclude local Appwrite recovery/audit archives from ESLint; no archive deletion | Not merged | Exact-head quality and security workflows passed; local G1 rerun pending |
+| #61 | Explicitly exclude local Appwrite recovery/audit archives from ESLint; no archive deletion | Not merged | Exact-head quality/security passed; local lint and TypeScript passed; local Next build failed during `/` prerender |
+| #62 | Use a standalone App Router global error fallback, removing the Pages Router `next/error` component | Not merged | Exact-head quality/security workflows triggered; Windows rebuild pending |
 
 This status file must be updated on the PR branch before each PR is considered ready for merge and after every merged PR. Do not include vulnerability details in this record.
