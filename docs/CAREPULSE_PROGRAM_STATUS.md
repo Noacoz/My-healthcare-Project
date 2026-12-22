@@ -1,7 +1,7 @@
 # CarePulse program status
 
 **Current phase:** Phase 0 — Baseline and test environment  
-**Last updated:** 22 December 2026  
+**Last updated:** 22 December 2026 — owner decision and PR #61 CI verification  
 **Status record policy:** Update this file after every PR. Do not include vulnerability details or patient information.
 
 ## Repository position
@@ -25,38 +25,39 @@
 | Runtime error aggregate | No runtime errors in the selected one-hour window |
 | Detailed runtime errors/fatal logs | No entries in the last 30 minutes for deployment dpl_2Ug4oRDAGzdjSLf1NfAQ4bNBQVtr; one-hour detailed log query was rejected by Hobby retention and is not claimed as a pass |
 | Branch protection | BLOCKER: main is unprotected; no required checks; repository rulesets API returned an empty list. Owner must create a ruleset |
-| Local G1 test/build run | BLOCKED in this execution environment: git clone failed because github.com DNS resolution failed. No local run is claimed |
+| Local G1 test/build run | PARTIAL: owner Windows run passed unit tests (including 8/8 scheduler tests and AI privacy assertions); first `npm run lint` failed on archived `.appwrite-fix-backup/**` files. PR #61 adds explicit ESLint exclusions; exact-head quality CI then passed ESLint, TypeScript and Next build. Owner must rerun lint/typecheck/build locally on PR #61 head before G1 is closed |
 | Phase 0.2 dashboard inventory | Documented in docs/phase-0-baseline.md |
 | Phase 0.3 hard-coded values inventory | Documented in docs/phase-0-baseline.md |
 | Phase 0.4 staging plan | Documented in docs/phase-0-baseline.md |
-| Staging project availability | BLOCKED: connected Appwrite context exposed only production project 6b1b9adc000adb91ce55; no separate staging project was returned |
+| Staging decision | OWNER DECISION: proceed without staging. Appwrite project 6b1b9adc000adb91ce55 remains the existing production project; do not use it for Preview acceptance or create staging unless separately requested |
 | Production schema changes | None; Phase 0 production schema allowance is none |
 | Production/Vercel env changes | None |
 | Secrets/keys/data mutations | None |
 
-## Current PR
+## Current PRs
 
-- PR #60: https://github.com/Noacoz/My-Healthcare-Project/pull/60
-- Initial PR head: 8a2b1689cb05ee6ed7f699da698b3c0241627a44 (two documentation files; status record update follows this commit).
-- PR is open and unmerged. Its exact-head workflow results are not yet recorded here; do not merge until the final updated head passes the required gates and local G1 is run.
+- PR #60: https://github.com/Noacoz/My-Healthcare-Project/pull/60 — Phase 0 baseline and inventory documentation. Head at last check: 50153d965808b8cc0852c06c319e5a7d1d5018ca. Exact-head CarePulse quality run #712 / id 51032946069 passed; Security Scans run #157 / id 51032946030 passed (Gitleaks job 157561366811; CodeQL job 157561367262). Open and unmerged.
+- PR #61: https://github.com/Noacoz/My-Healthcare-Project/pull/61 — exclude local Appwrite recovery/audit archives from ESLint. Head: 599bb4af7106ff46e541d3cd80f396817e0d8c17. CarePulse quality run #713 / id 51042798467 passed; verify job 157594941472 passed locked install, audit, migration/worker checks, unit tests, ESLint, TypeScript and production build. Security Scans run #158 / id 51042798480 passed; Gitleaks job 157594938754 and CodeQL job 157594939404 passed. Open and unmerged.
+- Do not merge either PR until owner local G1 rerun is reviewed and the owner applies/validates main branch ruleset.
 
 ## Current blockers
 
 1. Owner action: apply GitHub branch ruleset for main requiring pull requests, CarePulse quality check, Gitleaks, CodeQL, and blocking force pushes/deletion.
-2. Owner action: create the isolated Appwrite staging project, database, private bucket, and staging-scoped API key; then configure Vercel Preview to use only staging resources after Phase 1 migrates endpoint/bucket variables to server-only names.
-3. Local G1 could not be run from this execution environment because github.com DNS resolution failed. Run the exact repository checks from the owner’s Windows checkout on the documentation PR head before merge.
-4. Phase 0 owner decision pending: reply “staging ready” or “proceed without staging”.
+2. Owner decision recorded: proceed without staging. Keep all authenticated acceptance requiring isolated synthetic identities blocked; do not point Preview at production Appwrite project 6b1b9adc000adb91ce55.
+3. Owner action: run `npm run lint`, `npx tsc --noEmit` and `npm run build` locally on PR #61 head after fetching it; preserve the already-passed local unit-test evidence. Confirm Node 22.x and exact commit SHA in the output.
+4. Owner action: apply and verify the main branch ruleset described above.
 
 ## Phase tracking
 
-- Phase 0: baseline and inventory documented in PR #60; final closure waits for exact-head CI and local G1 review plus owner staging decision.
-- Phases 1–10: not started. Do not infer completion from the existing application foundations. Continue from the next phase only after the Phase 0 gate/report is reviewed.
-- Authenticated phases that require staging must stay blocked if staging is not created.
+- Phase 0: inventory and baseline work are documented in PR #60; PR #61 contains the lint-scope correction. G2 has passed on both exact heads. Phase 0 remains open pending local G1 rerun and owner branch-ruleset action.
+- Owner decision: proceed without staging. No staging project will be created. Phases 3, 5 and 7 authenticated acceptance, plus Phase 6 clinical/IAM staging acceptance, remain blocked until an isolated test environment is separately authorised and available.
+- Phases 1–10: not yet accepted as complete. Continue only with tasks safe without staging; no Preview deployment or production environment mutation.
 
 ## PR update log
 
 | PR | Change | Merge commit | Status record update |
 |---|---|---|---|
-| #60 | Phase 0 baseline, widget inventory, hard-coded values inventory and staging plan (documentation only) | Not merged | Open; current PR head is being updated with this status-record entry |
+| #60 | Phase 0 baseline, dashboard inventory, hard-coded values inventory and isolated-test plan (documentation only) | Not merged | Updated with owner decision to proceed without staging and latest gate evidence |
+| #61 | Explicitly exclude local Appwrite recovery/audit archives from ESLint; no archive deletion | Not merged | Exact-head quality and security workflows passed; local G1 rerun pending |
 
 This status file must be updated on the PR branch before each PR is considered ready for merge and after every merged PR. Do not include vulnerability details in this record.
