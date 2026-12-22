@@ -36,9 +36,9 @@
 
 ## Current PRs
 
-- PR #60: https://github.com/Noacoz/My-Healthcare-Project/pull/60 — Phase 0 baseline and inventory documentation. Latest head `76f1ac991fb2b0b8b6967eabc014bdf2b7d87181`; CarePulse quality run #722 / `51056773016` passed (verify job `157642521273`), and Security Scans run #167 / `51056773042` passed (Gitleaks `157642521747`, CodeQL `157642522200`). Open and unmerged.
+- PR #60: https://github.com/Noacoz/My-Healthcare-Project/pull/60 — Phase 0 baseline and inventory documentation. Last CI-verified head `76f1ac991fb2b0b8b6967eabc014bdf2b7d87181`; CarePulse quality run #722 / `51056773016` passed (verify job `157642521273`), and Security Scans run #167 / `51056773042` passed (Gitleaks `157642521747`, CodeQL `157642522200`). Current docs status update is a newer commit; its CI must be checked separately. Open and unmerged.
 - PR #61: https://github.com/Noacoz/My-Healthcare-Project/pull/61 — exclude local Appwrite recovery/audit archives from ESLint. Head: `599bb4af7106ff46e541d3cd80f396817e0d8c17`. CarePulse quality run #713 / `51042798467` passed; verify job `157594941472` passed locked install, audit, migration/worker checks, unit tests, ESLint, TypeScript and production build. Security Scans run #158 / `51042798480` passed; Gitleaks `157594938754`, CodeQL `157594939404` passed. Open and unmerged.
-- PR #62: https://github.com/Noacoz/My-Healthcare-Project/pull/62 — replace the Pages Router error component with a standalone App Router global error fallback while preserving Sentry capture. Head: `5590a969618604d08b0812019bf052dfbe38e808`. Quality run #718 / `51056218098` passed; verify job `157640608429`. Security Scans run #163 / `51056218084` passed; Gitleaks job `157640608459`, CodeQL job `157640609138`. Open and unmerged.
+- PR #62: https://github.com/Noacoz/My-Healthcare-Project/pull/62 — replace the Pages Router error component with a standalone App Router global error fallback while preserving Sentry capture. Head: `5590a969618604d08b0812019bf052dfbe38e808`. Quality run #718 / `51056218098` passed; verify job `157640608429`. Security Scans run #163 / `51056218084` passed; Gitleaks `157640608459`, CodeQL `157640609138` passed. Local clean-worktree validation on this exact head passed `npm ci`, unit tests, ESLint (0 errors/2 warnings) and TypeScript. Windows build output is still outstanding. Open and unmerged.
 - Do not merge either PR until owner local G1 rerun is reviewed and the owner applies/validates main branch ruleset.
 
 ## Current blockers
@@ -50,7 +50,7 @@
 
 ## Phase tracking
 
-- Phase 0: inventory and baseline work are documented in PR #60; PR #61 contains the lint-scope correction; PR #62 contains the App Router global error fallback correction. G2 passed on PR #61 head, PR #62 head, and the latest PR #60 documentation head `51a51f9ea051aed7c2b7978149ff112eb1dcedca` (quality run `51056332055`, Security Scans run `51056332000`). Phase 0 remains open pending a clean Windows G1 rebuild and owner branch-ruleset action.
+- Phase 0: inventory and baseline work are documented in PR #60; PR #61 contains the lint-scope correction; PR #62 contains the App Router global error fallback correction. G2 passed on PR #61 head, PR #62 head, and PR #60 documentation head `76f1ac991fb2b0b8b6967eabc014bdf2b7d87181` (quality run `51056773016`, Security Scans run `51056773042`). Phase 0 remains open pending the Windows production-build result and owner branch-ruleset action.
 - Owner decision: proceed without staging. No staging project will be created. Phases 3, 5 and 7 authenticated acceptance, plus Phase 6 clinical/IAM staging acceptance, remain blocked until an isolated test environment is separately authorised and available.
 - Phases 1–10: not yet accepted as complete. Continue only with tasks safe without staging; no Preview deployment or production environment mutation.
 
@@ -59,7 +59,7 @@
 | PR | Change | Merge commit | Status record update |
 |---|---|---|---|
 | #60 | Phase 0 baseline, dashboard inventory, hard-coded values inventory and isolated-test contingency (documentation only) | Not merged | Owner no-staging decision, current blockers and local G1 evidence recorded; latest-head CI verification pending |
-| #61 | Explicitly exclude local Appwrite recovery/audit archives from ESLint; no archive deletion | Not merged | Exact-head quality/security passed; local lint and TypeScript passed; local Next build failed during `/` prerender |
-| #62 | Use a standalone App Router global error fallback, removing the Pages Router `next/error` component | Not merged | Exact-head quality and security workflows passed; clean Windows rebuild pending |
+| #61 | Explicitly exclude local Appwrite recovery/audit archives from ESLint; no archive deletion | Not merged | Exact-head quality/security passed; local lint/TypeScript passed; initial local build later diagnosed in PR #62 |
+| #62 | Use a standalone App Router global error fallback, removing the Pages Router `next/error` component | Not merged | Exact-head quality/security passed; Windows clean-worktree install, tests, lint and TypeScript passed; build outcome not yet supplied |
 
 This status file must be updated on the PR branch before each PR is considered ready for merge and after every merged PR. Do not include vulnerability details in this record.
