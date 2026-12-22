@@ -1,7 +1,6 @@
 import { redirect } from "next/navigation";
 
 import { AppointmentCalendar } from "@/components/appointments/AppointmentCalendar";
-import { DashboardShell } from "@/components/dashboard/DashboardShell";
 import { PatientAppointmentNegotiation } from "@/components/patient/PatientAppointmentNegotiation";
 import { PatientAppointmentTimeline } from "@/components/patient/PatientAppointmentTimeline";
 import { PatientWaitlistPanel } from "@/components/patient/PatientWaitlistPanel";
@@ -26,8 +25,7 @@ export default async function PatientAppointmentsPage({ params }: SearchParamPro
     cancellationReason?: string; proposedSchedule?: string | Date | null;
     rescheduleStatus?: string | null; rescheduleReason?: string | null;
   }>;
-  return <DashboardShell role="patient" patientUserId={account.$id}>
-    <main className="mx-auto w-full max-w-7xl space-y-7 p-5 md:p-10">
+  return <main className="mx-auto w-full max-w-7xl space-y-7 p-5 md:p-10">
       <header><p className="text-sm uppercase tracking-[0.18em] text-green-400">Patient portal</p><h1 className="mt-2 text-3xl font-bold">Your appointments</h1><p className="mt-2 text-sm text-dark-700">Track requests, confirmations and any proposed changes to your visit times.</p></header>
       <div className="flex flex-wrap gap-3"><div className="rounded-xl border border-dark-400 bg-dark-200 px-4 py-3 text-sm">Total appointments <strong className="ml-2">{data.totalAppointments}</strong></div><a href={"/patients/" + account.$id + "/new-appointment"} className="rounded-xl bg-green-600 px-4 py-3 text-sm font-semibold text-white">Book an appointment</a></div>
       {data.appointmentsTruncated && <p role="status" className="rounded-lg border border-amber-800 bg-amber-950/20 p-3 text-sm text-amber-100">Your portal is showing the latest 500 appointments. Contact the clinic if you need an older record not shown here.</p>}
@@ -49,6 +47,5 @@ export default async function PatientAppointmentsPage({ params }: SearchParamPro
             </article>;
           })}
       </section>
-    </main>
-  </DashboardShell>;
+    </main>;
 }
