@@ -34,6 +34,12 @@
 | Production/Vercel env changes | None |
 | Secrets/keys/data mutations | None |
 
+## Current PR
+
+- PR #60: https://github.com/Noacoz/My-Healthcare-Project/pull/60
+- Initial PR head: 8a2b1689cb05ee6ed7f699da698b3c0241627a44 (two documentation files; status record update follows this commit).
+- PR is open and unmerged. Its exact-head workflow results are not yet recorded here; do not merge until the final updated head passes the required gates and local G1 is run.
+
 ## Current blockers
 
 1. Owner action: apply GitHub branch ruleset for main requiring pull requests, CarePulse quality check, Gitleaks, CodeQL, and blocking force pushes/deletion.
@@ -51,6 +57,6 @@
 
 | PR | Change | Merge commit | Status record update |
 |---|---|---|---|
-| #59 | Duplicate patient dashboard shells removed | dd5ab6a87f16808342b77dc6fcb31f8ec1c5e853 | Baseline last-merged reference |
+| #60 | Phase 0 baseline, widget inventory, hard-coded values inventory and staging plan (documentation only) | Not merged | Open; current PR head is being updated with this status-record entry |
 
 This status file must be updated on the PR branch before each PR is considered ready for merge and after every merged PR. Do not include vulnerability details in this record.
