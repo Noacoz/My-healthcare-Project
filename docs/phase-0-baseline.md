@@ -112,7 +112,9 @@ The 114 department starter names currently hard-coded in scripts/provision-opera
 - NEXT_PUBLIC_AUTH_UI_V2 is currently true in Production; the program owner explicitly says not to change it. This Phase 0 made no environment-variable changes.
 - The current source reads endpoint and bucket id through NEXT_PUBLIC_ENDPOINT and NEXT_PUBLIC_BUCKET_ID in lib/appwrite.config.ts. Phase 1 must migrate these to server-only APPWRITE_ENDPOINT and APPWRITE_BUCKET_ID before configuring staging Preview. Do not pass patient database identifiers or API credentials to client components.
 
-## 0.4 — Isolated staging and Preview plan
+## 0.4 — Isolated staging contingency plan and owner decision
+
+**Owner decision (22 December 2026): proceed without staging.** The Appwrite project `6b1b9adc000adb91ce55` is the existing production project, not an isolated staging project. Appwrite context returned zero project environments. This project must not be repurposed for Preview or synthetic acceptance. The steps below are retained only as a contingency plan if the owner later authorizes staging; they are not an instruction to create it now.
 
 ### Owner steps: create the separate Appwrite staging project
 
@@ -152,6 +154,10 @@ Keep NEXT_PUBLIC_AUTH_UI_V2 unchanged. The current owner-approved Production val
 
 ### Phase 0 gate and owner decision
 
-Phase 0 is documented in this PR. Phase 0 is not marked fully closed until the documentation PR’s exact-head CI and the local G1 validation have been reviewed. The connected Appwrite account currently exposes only the production project; staging does not exist in the connected context. No production schema is authorized in Phase 0.
+The owner has selected **“proceed without staging”** on 22 December 2026. No staging Appwrite project or environment is to be created as part of this decision. The only connected Appwrite project remains production project `6b1b9adc000adb91ce55`; do not point Vercel Preview at it.
 
-Owner response required after reviewing this plan: “staging ready” or “proceed without staging”. If the owner proceeds without staging, Phase 3, Phase 5 and Phase 7 authenticated acceptance must remain blocked; Phase 6 staging clinical/IAM acceptance also cannot be marked complete.
+The owner Windows G1 output showed the unit-test suite passing, including eight scheduler tests and the AI privacy assertions, but the first ESLint run failed because ESLint scanned local archived backup files. PR #61 adds explicit ignores for `.appwrite-fix-backup/**` and `.appwrite-fix-audit/**`; its exact-head quality workflow subsequently passed ESLint, TypeScript and Next production build. The owner must rerun `npm run lint`, `npx tsc --noEmit` and `npm run build` on PR #61 head `599bb4af7106ff46e541d3cd80f396817e0d8c17` and provide the exact terminal output before local G1 is closed.
+
+PR #60 exact-head quality/security workflows passed on head `50153d965808b8cc0852c06c319e5a7d1d5018ca` (quality run `51032946069`, Security Scans run `51032946030`). PR #61 exact-head quality/security workflows passed on head `599bb4af7106ff46e541d3cd80f396817e0d8c17` (quality run `51042798467`, Security Scans run `51042798480`).
+
+No production schema is authorized in Phase 0. Without staging, Phase 3, Phase 5 and Phase 7 authenticated acceptance must remain blocked; Phase 6 staging clinical/IAM acceptance also cannot be marked complete. Continue with work that is read-only, documentation-only, or otherwise safe without staging. Do not send real patient data to Preview, external services, or synthetic tests.
