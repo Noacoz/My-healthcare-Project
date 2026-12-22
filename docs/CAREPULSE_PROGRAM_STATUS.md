@@ -1,7 +1,7 @@
 # CarePulse program status
 
 **Current phase:** Phase 0 — Baseline and test environment  
-**Last updated:** 22 December 2026 — owner decision and PR #61 CI verification  
+**Last updated:** 22 December 2026 — no-staging decision, local G1 evidence and PR #61 correction  
 **Status record policy:** Update this file after every PR. Do not include vulnerability details or patient information.
 
 ## Repository position
@@ -28,7 +28,7 @@
 | Local G1 test/build run | PARTIAL: owner Windows run passed unit tests (including 8/8 scheduler tests and AI privacy assertions); first `npm run lint` failed on archived `.appwrite-fix-backup/**` files. PR #61 adds explicit ESLint exclusions; exact-head quality CI then passed ESLint, TypeScript and Next build. Owner must rerun lint/typecheck/build locally on PR #61 head before G1 is closed |
 | Phase 0.2 dashboard inventory | Documented in docs/phase-0-baseline.md |
 | Phase 0.3 hard-coded values inventory | Documented in docs/phase-0-baseline.md |
-| Phase 0.4 staging plan | Documented in docs/phase-0-baseline.md |
+| Phase 0.4 isolated-test contingency | Documented in docs/phase-0-baseline.md; owner chose proceed without staging, so contingency is not active |
 | Staging decision | OWNER DECISION: proceed without staging. Appwrite project 6b1b9adc000adb91ce55 remains the existing production project; do not use it for Preview acceptance or create staging unless separately requested |
 | Production schema changes | None; Phase 0 production schema allowance is none |
 | Production/Vercel env changes | None |
@@ -36,7 +36,7 @@
 
 ## Current PRs
 
-- PR #60: https://github.com/Noacoz/My-Healthcare-Project/pull/60 — Phase 0 baseline and inventory documentation. Head at last check: 50153d965808b8cc0852c06c319e5a7d1d5018ca. Exact-head CarePulse quality run #712 / id 51032946069 passed; Security Scans run #157 / id 51032946030 passed (Gitleaks job 157561366811; CodeQL job 157561367262). Open and unmerged.
+- PR #60: https://github.com/Noacoz/My-Healthcare-Project/pull/60 — Phase 0 baseline and inventory documentation. Original tested head `50153d965808b8cc0852c06c319e5a7d1d5018ca` passed quality run #712 / `51032946069` and Security Scans run #157 / `51032946030` (Gitleaks `157561366811`; CodeQL `157561367262`). Subsequent no-staging documentation head `7967f86c84556e65570824a403a53ad1e0e0370` ran quality #715 / `51043511379` and Security Scans #160 / `51043511407`; Gitleaks `157597361927` and CodeQL `157597362552` passed, while the quality job was observed in progress through build at the last check. A final wording correction was committed as `178a4a293200f7a8988d5bd60873cb06b6bdc25a`; latest head verification is pending and must be read from GitHub Actions, not inferred from the preceding run. Open and unmerged.
 - PR #61: https://github.com/Noacoz/My-Healthcare-Project/pull/61 — exclude local Appwrite recovery/audit archives from ESLint. Head: 599bb4af7106ff46e541d3cd80f396817e0d8c17. CarePulse quality run #713 / id 51042798467 passed; verify job 157594941472 passed locked install, audit, migration/worker checks, unit tests, ESLint, TypeScript and production build. Security Scans run #158 / id 51042798480 passed; Gitleaks job 157594938754 and CodeQL job 157594939404 passed. Open and unmerged.
 - Do not merge either PR until owner local G1 rerun is reviewed and the owner applies/validates main branch ruleset.
 
@@ -49,7 +49,7 @@
 
 ## Phase tracking
 
-- Phase 0: inventory and baseline work are documented in PR #60; PR #61 contains the lint-scope correction. G2 has passed on both exact heads. Phase 0 remains open pending local G1 rerun and owner branch-ruleset action.
+- Phase 0: inventory and baseline work are documented in PR #60; PR #61 contains the lint-scope correction. G2 passed on PR #60 original content head and PR #61 fix head. The no-staging revision's check run was in progress at last check and a final wording-only documentation commit followed; latest-head G2 must be checked before Phase 0 closure. Phase 0 remains open pending local G1 rerun and owner branch-ruleset action.
 - Owner decision: proceed without staging. No staging project will be created. Phases 3, 5 and 7 authenticated acceptance, plus Phase 6 clinical/IAM staging acceptance, remain blocked until an isolated test environment is separately authorised and available.
 - Phases 1–10: not yet accepted as complete. Continue only with tasks safe without staging; no Preview deployment or production environment mutation.
 
@@ -57,7 +57,7 @@
 
 | PR | Change | Merge commit | Status record update |
 |---|---|---|---|
-| #60 | Phase 0 baseline, dashboard inventory, hard-coded values inventory and isolated-test plan (documentation only) | Not merged | Updated with owner decision to proceed without staging and latest gate evidence |
+| #60 | Phase 0 baseline, dashboard inventory, hard-coded values inventory and isolated-test contingency (documentation only) | Not merged | Owner no-staging decision, current blockers and local G1 evidence recorded; latest-head CI verification pending |
 | #61 | Explicitly exclude local Appwrite recovery/audit archives from ESLint; no archive deletion | Not merged | Exact-head quality and security workflows passed; local G1 rerun pending |
 
 This status file must be updated on the PR branch before each PR is considered ready for merge and after every merged PR. Do not include vulnerability details in this record.
