@@ -21,7 +21,12 @@ export const DOCTOR_SESSION_COOKIE = "cp-doctor-session";
 async function getAccountFromCookie(cookieName: string) {
   const cookieStore = await cookies();
   const secret = cookieStore.get(cookieName)?.value;
-  if (!secret) throw new Error("UNAUTHORIZED");
+  if (!secret) {
+    console.warn("CarePulse session cookie missing on protected request.", {
+      cookieName,
+    });
+    throw new Error("UNAUTHORIZED");
+  }
 
   const client = new Client()
     .setEndpoint(ENDPOINT!)
@@ -30,7 +35,13 @@ async function getAccountFromCookie(cookieName: string) {
 
   try {
     return await new Account(client).get();
-  } catch {
+  } catch (error: unknown) {
+    const appwriteError = error as { code?: number; type?: string };
+    console.error("CarePulse Appwrite session validation failed.", {
+      cookieName,
+      code: appwriteError?.code,
+      type: appwriteError?.type,
+    });
     throw new Error("UNAUTHORIZED");
   }
 }
