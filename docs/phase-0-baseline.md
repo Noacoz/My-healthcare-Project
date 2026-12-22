@@ -150,7 +150,7 @@ Keep NEXT_PUBLIC_AUTH_UI_V2 unchanged. The current owner-approved Production val
 3. Execute Playwright journeys against Preview: dashboard rendering, charts empty/normal/truncated states, staff role assignment/revocation, notification recipient isolation, patient document sharing/revocation and clinical review workflows. Use synthetic data exclusively.
 4. For change requests, set APPOINTMENT_REQUESTS_ENABLED only in Preview after the private appointment_requests table and required notification enum are provisioned in staging. Confirm it remains disabled/absent in Production.
 5. Capture Playwright reports and screenshots outside the public repository. Remove synthetic rows/files/accounts at the end using the approved staging cleanup procedure and record proof of zero leftover test rows.
-6. Do not mark phases requiring authenticated staging acceptance complete until the owner has created the separate project, configured Preview, and provided the exact response “staging ready”.
+6. Under the current owner decision to proceed without staging, keep phases requiring authenticated isolated-test acceptance blocked. Reopen this staging contingency only if the owner later authorizes a separate isolated project and Preview environment.
 
 ### Phase 0 gate and owner decision
 
