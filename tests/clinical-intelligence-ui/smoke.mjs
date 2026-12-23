@@ -53,7 +53,8 @@ try {
         fullPage: true,
       });
 
-      const nonce = await page.locator("script[nonce]").first().getAttribute("nonce").catch(() => null);
+      const nonceLocator = page.locator("script[nonce]").first();
+      const nonce = (await nonceLocator.count()) > 0 ? await nonceLocator.getAttribute("nonce") : null;
       await page.evaluate(({ source, nonceValue }) => {
         const script = document.createElement("script");
         if (nonceValue) script.setAttribute("nonce", nonceValue);
