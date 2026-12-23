@@ -99,7 +99,7 @@ export async function getAdminIntelligenceSnapshot(): Promise<AdminIntelligenceS
         title: definition.title,
         description: definition.description,
         available: Boolean(appointmentResult),
-        cells: appointmentResult ? aggregateAppointmentStatus(appointmentResult.rows) : [],
+        cells: appointmentResult ? aggregateAppointmentStatus(appointmentResult.rows as Array<{ status?: string }>) : [],
         truncated: appointmentResult?.truncated ?? false,
         reason: appointmentResult ? undefined : "Appointment aggregates are unavailable.",
       };
@@ -111,7 +111,7 @@ export async function getAdminIntelligenceSnapshot(): Promise<AdminIntelligenceS
         description: definition.description,
         available: Boolean(appointmentResult),
         cells: appointmentResult
-          ? aggregateMonthlyCounts(appointmentResult.rows, "schedule", RANGE_MONTHS, referenceDate)
+          ? aggregateMonthlyCounts(appointmentResult.rows as Array<{ schedule?: string | Date }>, "schedule", RANGE_MONTHS, referenceDate)
           : [],
         truncated: appointmentResult?.truncated ?? false,
         reason: appointmentResult ? undefined : "Appointment aggregates are unavailable.",
@@ -123,7 +123,7 @@ export async function getAdminIntelligenceSnapshot(): Promise<AdminIntelligenceS
       description: definition.description,
       available: Boolean(patientResult),
       cells: patientResult
-        ? aggregateMonthlyCounts(patientResult.rows, "$createdAt", RANGE_MONTHS, referenceDate)
+        ? aggregateMonthlyCounts(patientResult.rows as Array<{ $createdAt?: string | Date }>, "$createdAt", RANGE_MONTHS, referenceDate)
         : [],
       truncated: patientResult?.truncated ?? false,
       reason: patientResult ? undefined : "Patient registration aggregates are unavailable.",
