@@ -110,7 +110,7 @@ The 114 department starter names currently hard-coded in scripts/provision-opera
 - Vercel project id prj_0EgERC7zJE7siBSgYjvJPeMvbYGe, team id team_ZW0URKlBbyLFVEG5FUxQlgyN.
 - Environment-variable metadata was read without decrypting values. Current Preview targets include CRON_SECRET, GROQ_API_KEY, CARE_PULSE_CROSS_ROLE_EMAIL and DOCTOR_COLLECTION_ID. These are not safe to share with a Preview that is meant to use an isolated Appwrite project.
 - NEXT_PUBLIC_AUTH_UI_V2 is currently true in Production; the program owner explicitly says not to change it. This Phase 0 made no environment-variable changes.
-- The current source reads endpoint and bucket id through NEXT_PUBLIC_ENDPOINT and NEXT_PUBLIC_BUCKET_ID in lib/appwrite.config.ts. Phase 1 must migrate these to server-only APPWRITE_ENDPOINT and APPWRITE_BUCKET_ID before configuring staging Preview. Do not pass patient database identifiers or API credentials to client components.
+- The current source reads endpoint and bucket id through NEXT_PUBLIC_ENDPOINT and NEXT_PUBLIC_BUCKET_ID in lib/appwrite.config.ts. The endpoint and bucket identifiers are non-secret values in the per-hospital build model and are accepted as-is; they are not a Phase 1 migration blocker. Keep API credentials server-only and do not pass patient database records or credentials to client components.
 
 ## 0.4 — Isolated staging contingency plan and owner decision
 
@@ -126,7 +126,7 @@ The 114 department starter names currently hard-coded in scripts/provision-opera
 
 ### Vercel Preview isolation
 
-Before pointing Preview to the new project, Phase 1 must change server config reads from NEXT_PUBLIC_ENDPOINT to APPWRITE_ENDPOINT and from NEXT_PUBLIC_BUCKET_ID to APPWRITE_BUCKET_ID. The current source still uses the NEXT_PUBLIC names; changing Preview values alone does not resolve the source-level public-variable contract.
+The owner later accepted NEXT_PUBLIC_ENDPOINT and NEXT_PUBLIC_BUCKET_ID as non-secret identifiers under the per-hospital build model. No source-variable migration is required for Phase 1; any future Preview isolation must still use a separate Appwrite project and server-only credentials.
 
 After that Phase 1 code is merged, configure Vercel Project Settings → Environment Variables with Preview-only staging values:
 
