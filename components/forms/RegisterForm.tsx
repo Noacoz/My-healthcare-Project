@@ -276,7 +276,7 @@ const RegisterForm = ({
           <CustomFormField fieldType={FormFieldType.INPUT} control={form.control} name="name" placeholder="John Doe" iconSrc="/assets/icons/user.svg" iconAlt="user" />
           <div className="flex flex-col gap-6 xl:flex-row">
             <CustomFormField fieldType={FormFieldType.INPUT} control={form.control} name="email" label="Email address" placeholder="johndoe@gmail.com" iconSrc="/assets/icons/email.svg" iconAlt="email" />
-            <CustomFormField fieldType={FormFieldType.PHONE_INPUT} control={form.control} name="phone" label="Phone Number" placeholder="(555) 123-4567" />
+            <CustomFormField fieldType={FormFieldType.PHONE_INPUT} control={form.control} name="phone" label="Phone Number" placeholder="Phone number" />
           </div>
           <div className="flex flex-col gap-6 xl:flex-row">
             <CustomFormField fieldType={FormFieldType.DATE_PICKER} control={form.control} name="birthDate" label="Date of birth" />
@@ -292,7 +292,7 @@ const RegisterForm = ({
           </div>
           <div className="flex flex-col gap-6 xl:flex-row">
             <CustomFormField fieldType={FormFieldType.INPUT} control={form.control} name="emergencyContactName" label="Emergency contact name" placeholder="Guardian's name" />
-            <CustomFormField fieldType={FormFieldType.PHONE_INPUT} control={form.control} name="emergencyContactNumber" label="Emergency contact number" placeholder="(555) 123-4567" />
+            <CustomFormField fieldType={FormFieldType.PHONE_INPUT} control={form.control} name="emergencyContactNumber" label="Emergency contact number" placeholder="Phone number" />
           </div>
         </section>
         <section className="space-y-6">

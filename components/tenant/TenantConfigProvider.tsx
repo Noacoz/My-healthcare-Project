@@ -6,7 +6,7 @@ import type { TenantConfig } from "@/lib/tenant-config-schema.mjs";
 
 export type TenantClientConfig = {
   identity: Pick<TenantConfig["identity"], "displayName" | "logoUrl">;
-  locale: Pick<TenantConfig["locale"], "language">;
+  locale: Pick<TenantConfig["locale"], "language" | "phoneCountry">;
 };
 
 const TenantConfigContext = createContext<TenantClientConfig | null>(null);

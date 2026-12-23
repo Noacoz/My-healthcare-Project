@@ -41,7 +41,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
               displayName: tenantConfig.identity.displayName,
               logoUrl: tenantConfig.identity.logoUrl,
             },
-            locale: { language: tenantConfig.locale.language },
+            locale: { language: tenantConfig.locale.language, phoneCountry: tenantConfig.locale.phoneCountry },
           }}>
             <DashboardFeedbackProvider>
               {children}
