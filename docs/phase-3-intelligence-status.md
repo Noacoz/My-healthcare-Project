@@ -40,7 +40,7 @@ No production feature flag or Vercel environment variable was added or changed. 
 - G1: owner-approved exact-head GitHub Actions are the accepted verification route while the owner is away. No local Windows output is claimed.
 - G2: exact-head quality, Gitleaks and CodeQL runs must pass before merge.
 - G3: after merge, production deployment must be READY and runtime error queries clean. Production baseline before this PR: commit `1d96a935dd2170906511c723f127d0cfb3e568bc`, deployment `dpl_8sMwJTtxjWbSWGkeYJ6jiJ4fXpe4` (READY).
-- G4: fixture correctness is testable here. Authenticated authorization tests and Playwright acceptance with synthetic patient/doctor accounts require staging and are **BLOCKED / NOT RUN** because staging is not authorized or available. Dashboard accessibility evidence and responsive screenshots are also not claimed.
+- G4: fixture correctness is tested. The dedicated CI workflow captures six screenshots (375, 768 and 1440 px in light and dark themes), checks horizontal overflow, checks that fixture identifiers do not leak, and runs axe for WCAG 2.1 A/AA serious/critical violations on the synthetic preview. These are fixture-preview results, not evidence from the live dashboards. Authenticated authorization tests and Playwright acceptance with synthetic patient/doctor accounts require staging and are **BLOCKED / NOT RUN** because staging is not authorized or available.
 - G5: no production Appwrite or external-service access is introduced by this fixture-only module.
 - G6: this document records the inventory, scope and remaining acceptance blockers. Phase 3 is **not complete** until the required synthetic-account authorization, Playwright and accessibility evidence can be run.
 
@@ -50,7 +50,7 @@ No production feature flag or Vercel environment variable was added or changed. 
 - No real patient/doctor accounts or PHI were used in tests.
 - No patient/doctor live dashboard integration of the new helpers is enabled by this PR.
 - No follow-up dates, refill dates, preparation checklists, result reference ranges or clinical explanations are fabricated or inferred.
-- No authenticated patient/doctor acceptance or visual accessibility test is claimed.
+- No authenticated patient/doctor acceptance or live-dashboard visual accessibility test is claimed. Fixture preview screenshots and axe results are produced by `.github/workflows/clinical-intelligence-ui.yml` and retained as a CI artifact.
 
 ## Next step
 
