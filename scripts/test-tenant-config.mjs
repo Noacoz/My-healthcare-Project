@@ -5,7 +5,7 @@ import { tenantSettingsMigration, assertTenantSettingsMigrationTarget } from "..
 
 const snapshot = JSON.stringify({
   version: 1,
-  identity: { displayName: "CarePulse", colors: {
+  identity: { displayName: "CarePulse", description: "An AI-assisted healthcare management platform with a role-aware assistant for explaining authorised appointment metrics and guiding patients, clinicians, and administrators.", colors: {
     primary: { background: "#24ae7c", foreground: "#07130f" },
     surface: { background: "#1a1d21", foreground: "#e8e9e9" },
     accent: { background: "#4f9de8", foreground: "#07130f" },
@@ -14,6 +14,7 @@ const snapshot = JSON.stringify({
     patient: "Patient", doctor: "Doctor", department: "Department", appointment: "Appointment",
   }},
   modules: { appointments: true, clinicalRecords: true, prescriptions: true, laboratory: true, waitlist: true, billing: false, telehealth: false },
+  registration: { identificationTypes: ["Birth Certificate","Driver's License","Medical Insurance Card/Policy","Military ID Card","National Identity Card","Passport","Resident Alien Card (Green Card)","Social Security Card","State ID Card","Student ID Card","Voter ID Card"] },
   dashboardLayouts: { admin: [], doctor: [], patient: [] },
 });
 assert.equal(JSON.stringify(DEFAULT_TENANT_CONFIG), snapshot, "empty tenant fallback snapshot must remain stable");
@@ -24,6 +25,10 @@ assert.equal(partial.identity.displayName, "Example Clinic");
 assert.equal(partial.modules.appointments, true);
 assert.equal(partial.modules.billing, false);
 assert.deepEqual(partial.dashboardLayouts, { admin: [], doctor: [], patient: [] });
+assert.deepEqual(partial.registration.identificationTypes, ["Birth Certificate","Driver's License","Medical Insurance Card/Policy","Military ID Card","National Identity Card","Passport","Resident Alien Card (Green Card)","Social Security Card","State ID Card","Student ID Card","Voter ID Card"]);
+assert.throws(() => parseTenantConfig({ registration: { identificationTypes: [] } }));
+assert.throws(() => parseTenantConfig({ registration: { identificationTypes: ["Passport", "Passport"] } }), /unique/);
+assert.throws(() => parseTenantConfig({ registration: { identificationTypes: ["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"] } }));
 assert.throws(() => parseTenantConfig({ unexpected: true }), /Unrecognized key/);
 assert.throws(() => parseTenantConfig({ identity: { unexpected: true } }), /Unrecognized key/);
 assert.throws(() => parseTenantConfig({ locale: { timezone: "Not/A_Timezone" } }), /valid IANA timezone/);
