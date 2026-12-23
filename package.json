@@ -15,7 +15,7 @@
     "appwrite:provision-appointment-negotiation": "node --env-file=.env.local scripts/provision-appointment-negotiation.mjs",
     "appwrite:provision-operations": "node --env-file=.env.local scripts/provision-appointment-schedule-locks.mjs --dry-run",
     "appwrite:apply-schedule-locks": "node --env-file=.env.local scripts/provision-appointment-schedule-locks.mjs --apply",
-    "test:unit": "node scripts/test-scheduling-logic.mjs && node --test scheduler/cloudflare/test/worker.test.mjs && node scripts/test-ai-egress-gate.mjs && node scripts/test-tenant-config.mjs && node scripts/test-tenant-settings.mjs && node scripts/test-tenant-brand-migration.mjs && node scripts/test-tenant-theme.mjs && node scripts/test-tenant-terminology.mjs"
+    "test:unit": "node scripts/test-scheduling-logic.mjs && node --test scheduler/cloudflare/test/worker.test.mjs && node scripts/test-ai-egress-gate.mjs && node scripts/test-tenant-config.mjs && node scripts/test-tenant-settings.mjs && node scripts/test-tenant-brand-migration.mjs && node scripts/test-tenant-theme.mjs && node scripts/test-tenant-terminology.mjs && node scripts/test-tenant-registration.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.4.0",
