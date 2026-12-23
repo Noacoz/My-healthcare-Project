@@ -133,8 +133,8 @@ export function AppointmentCalendar({
     return localNoonInZone(monthDate.getUTCFullYear(), monthDate.getUTCMonth() + 1, 15, timezone);
   });
 
-  const formatDisplayDate = (date: Date, options: Intl.DateTimeFormatOptions) => formatDate(date, timezone, options, displayLocale);
-  const formatDisplayTime = (value: string | Date) => formatTime(value, timezone, displayLocale);
+  const formatDisplayDate = (date: Date, timezoneValue: string, options: Intl.DateTimeFormatOptions) => formatDate(date, timezoneValue, options, displayLocale);
+  const formatDisplayTime = (value: string | Date, timezoneValue: string) => formatTime(value, timezoneValue, displayLocale);
 
   const label = view === "month"
     ? formatDisplayDate(anchor, timezone, { month: "long", year: "numeric" })
