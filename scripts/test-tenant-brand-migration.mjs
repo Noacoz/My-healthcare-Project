@@ -11,12 +11,13 @@ assert.equal(emptyConfig.locale.phoneCountry, "KE");
 assert.equal(isTenantConfigEnabled({}), false);
 assert.equal(isTenantConfigEnabled({ TENANT_CONFIG_ENABLED: "false" }), false);
 
-const [layout, authFrame, dashboardShell, provider, phoneField] = await Promise.all([
+const [layout, authFrame, dashboardShell, provider, phoneField, styles] = await Promise.all([
   readFile(new URL("../app/layout.tsx", import.meta.url), "utf8"),
   readFile(new URL("../components/auth/AuthFrame.tsx", import.meta.url), "utf8"),
   readFile(new URL("../components/dashboard/DashboardShell.tsx", import.meta.url), "utf8"),
   readFile(new URL("../components/tenant/TenantConfigProvider.tsx", import.meta.url), "utf8"),
   readFile(new URL("../components/CustomFormField.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../app/globals.css", import.meta.url), "utf8"),
 ]);
 
 assert.match(layout, /getTenantConfig\(\)/);
@@ -32,5 +33,10 @@ assert.match(provider, /createContext<TenantClientConfig \| null>/);
 assert.match(layout, /phoneCountry: tenantConfig\.locale\.phoneCountry/);
 assert.match(phoneField, /defaultCountry=\{tenantConfig\.locale\.phoneCountry as CountryCode\}/);
 assert.doesNotMatch(phoneField, /defaultCountry="KE"/);
+assert.match(layout, /tenantConfigEnabled = isTenantConfigEnabled\(\)/);
+assert.match(layout, /style=\{tenantThemeStyle\}/);
+assert.match(layout, /data-tenant-theme=\{tenantConfigEnabled \? "enabled" : undefined\}/);
+assert.match(styles, /body\[data-tenant-theme="enabled"\] \.cp-dashboard/);
+assert.match(styles, /--auth-accent: var\(--tenant-accent\)/);
 
 console.log("Tenant brand and auth locale migration defaults and integration guards passed.");
