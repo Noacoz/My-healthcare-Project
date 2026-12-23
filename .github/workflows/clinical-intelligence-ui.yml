@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
     paths:
-      - "app/__fixtures/clinical-intelligence/**"
+      - "app/ci-fixtures/clinical-intelligence/**"
       - "components/clinical-intelligence/**"
       - "tests/clinical-intelligence-ui/**"
       - ".github/workflows/clinical-intelligence-ui.yml"
@@ -64,7 +64,7 @@ jobs:
         run: |
           npm run start -- --hostname 127.0.0.1 > /tmp/carepulse-clinical-fixtures.log 2>&1 &
           for attempt in $(seq 1 45); do
-            if curl --silent --fail http://127.0.0.1:3000/__fixtures/clinical-intelligence?theme=light > /dev/null; then exit 0; fi
+            if curl --silent --fail http://127.0.0.1:3000/ci-fixtures/clinical-intelligence?theme=light > /dev/null; then exit 0; fi
             sleep 2
           done
           cat /tmp/carepulse-clinical-fixtures.log
