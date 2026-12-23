@@ -11,6 +11,7 @@ import {
 } from "@/lib/appwrite.config";
 import { requireAdminPermission, requireDoctor, requirePatient } from "@/lib/auth";
 import { parseStringify } from "@/lib/utils";
+import { createAppointmentIntelligenceAccumulator, createPatientRegistrationIntelligenceAccumulator } from "@/lib/intelligence/aggregation.mjs";
 
 const MAX_ANALYTICS_ROWS = 5000;
 
@@ -146,5 +147,85 @@ export async function getPatientAppointmentAnalytics(months = 24) {
     const appwriteError = error as { code?: number; type?: string };
     console.error("Patient appointment analytics failed:", { code: appwriteError?.code, type: appwriteError?.type });
     return { ready: false as const, rows: [], total: 0, truncated: false, reason: "Your appointment analytics could not be retrieved." };
+  }
+}
+
+
+const INTELLIGENCE_PAGE_SIZE = 500;
+
+async function aggregateAnalyticsPages(
+  tableId: string,
+  filterQueries: string[],
+  sortField: string,
+  selectedFields: string[],
+  consume: (row: Record<string, unknown>) => void,
+) {
+  let offset = 0;
+  let total = 0;
+  while (offset < MAX_ANALYTICS_ROWS) {
+    const result = await tablesDB.listRows({
+      databaseId: DATABASE_ID,
+      tableId,
+      queries: [
+        ...filterQueries,
+        Query.orderAsc(sortField),
+        Query.orderAsc("$id"),
+        Query.limit(INTELLIGENCE_PAGE_SIZE),
+        Query.offset(offset),
+        Query.select(selectedFields),
+      ],
+    });
+    total = result.total;
+    const rows = result.rows as unknown as Array<Record<string, unknown>>;
+    for (const row of rows) consume(row);
+    offset += rows.length;
+    if (rows.length < INTELLIGENCE_PAGE_SIZE) break;
+  }
+  return { truncated: total > offset };
+}
+
+/** Returns only privacy-suppressed aggregates; no appointment identifiers or patient fields leave the server. */
+export async function getAdminAppointmentIntelligence() {
+  await requireAdminPermission("appointments:read");
+  if (!DATABASE_ID || !APPOINTMENT_COLLECTION_ID) {
+    return { ready: false as const, statusDataByRange: {}, trendDataByRange: {}, truncated: false, reason: "Appointment intelligence is not configured." };
+  }
+  try {
+    const accumulator = createAppointmentIntelligenceAccumulator();
+    const paging = await aggregateAnalyticsPages(
+      APPOINTMENT_COLLECTION_ID,
+      [Query.greaterThanEqual("schedule", cutoffDate(24))],
+      "schedule",
+      ["schedule", "status"],
+      (row) => accumulator.add(row),
+    );
+    return { ready: true as const, ...accumulator.finish(), truncated: paging.truncated };
+  } catch (error) {
+    const appwriteError = error as { code?: number; type?: string };
+    console.error("Admin appointment intelligence failed:", { code: appwriteError?.code, type: appwriteError?.type });
+    return { ready: false as const, statusDataByRange: {}, trendDataByRange: {}, truncated: false, reason: "Appointment intelligence could not be retrieved." };
+  }
+}
+
+/** Returns only privacy-suppressed registration aggregates; no patient identifiers leave the server. */
+export async function getAdminPatientRegistrationIntelligence() {
+  await requireAdminPermission("patients:read");
+  if (!DATABASE_ID || !PATIENT_COLLECTION_ID) {
+    return { ready: false as const, trendDataByRange: {}, truncated: false, reason: "Patient registration intelligence is not configured." };
+  }
+  try {
+    const accumulator = createPatientRegistrationIntelligenceAccumulator();
+    const paging = await aggregateAnalyticsPages(
+      PATIENT_COLLECTION_ID,
+      [Query.greaterThanEqual("$createdAt", cutoffDate(24))],
+      "$createdAt",
+      ["$createdAt"],
+      (row) => accumulator.add(row),
+    );
+    return { ready: true as const, ...accumulator.finish(), truncated: paging.truncated };
+  } catch (error) {
+    const appwriteError = error as { code?: number; type?: string };
+    console.error("Patient registration intelligence failed:", { code: appwriteError?.code, type: appwriteError?.type });
+    return { ready: false as const, trendDataByRange: {}, truncated: false, reason: "Patient registration intelligence could not be retrieved." };
   }
 }
