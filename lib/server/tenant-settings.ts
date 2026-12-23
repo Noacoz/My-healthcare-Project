@@ -19,6 +19,7 @@ import {
   parseTenantSettingsRow,
   selectActiveTenantSettingsRow,
 } from "@/lib/tenant-settings-core.mjs";
+
 import { APPWRITE_TRANSACTION_TTL_SECONDS } from "@/lib/transactional-row";
 
 export const TENANT_SETTINGS_TABLE_ID = "tenant_settings";
