@@ -15,9 +15,9 @@ import { getAdminAppointmentWaitlist } from "@/lib/actions/waitlist.actions";
 import { requireAdminWorkspace } from "@/lib/auth";
 import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import { appointmentStatusDataByRange, departmentServiceChartData, monthlyRecordChartData } from "@/lib/dashboard-analytics";
+import { isAdminIntelligenceEnabled } from "@/lib/dashboard-widget-registry.mjs";
 import { getActiveDoctorDirectory } from "@/lib/doctor-directory";
 import { getCarePulseRolePermissions } from "@/lib/iam";
-import { isAdminIntelligenceEnabled } from "@/lib/dashboard-widget-registry.mjs";
 import type { Appointment } from "@/types/appwrite.types";
 
 const AdminPage = async () => {
