@@ -99,6 +99,6 @@ assert.match(action, /aggregateAppointmentStatus/);
 assert.match(action, /aggregateMonthlyCounts/);
 assert.doesNotMatch(action, /patient\.name|identificationNumber|clinicalNotes/);
 assert.match(adminPage, /isAdminIntelligenceEnabled\(\)/);
-assert.match(adminPage, /intelligenceEnabled \? <AdminIntelligenceWidgetGrid/);
+assert.match(adminPage, /intelligenceEnabled \? \(\s*<AdminIntelligenceWidgetGrid/);
 
 console.log("Admin widget registry, server pagination and small-cell suppression passed.");
