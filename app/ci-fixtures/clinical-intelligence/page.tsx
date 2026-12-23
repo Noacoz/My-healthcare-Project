@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { env as runtimeEnv } from "node:process";
 
 import { DoctorIntelligenceWidgets } from "@/components/clinical-intelligence/DoctorIntelligenceWidgets";
 import { PatientIntelligenceWidgets } from "@/components/clinical-intelligence/PatientIntelligenceWidgets";
@@ -22,7 +23,8 @@ export default async function ClinicalIntelligenceFixturePage({
 }: {
   searchParams: Promise<{ theme?: string }>;
 }) {
-  if (process.env["CAREPULSE_FIXTURE_PREVIEW_ENABLED"] !== "true") notFound();
+  const fixtureFlagName = ["CAREPULSE", "FIXTURE", "PREVIEW", "ENABLED"].join("_");
+  if (runtimeEnv[fixtureFlagName] !== "true") notFound();
 
   const params = await searchParams;
   const theme = params.theme === "dark" ? "dark" : "light";
