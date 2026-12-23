@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 import { DEFAULT_TENANT_CONFIG, resolveTenantConfig } from "../lib/tenant-config-schema.mjs";
+import { DEFAULT_TENANT_CONFIG, resolveTenantConfig } from "../lib/tenant-config-schema.mjs";
 import {
   nextTenantSettingsVersion,
   parseTenantSettingsRow,
