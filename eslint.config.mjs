@@ -63,6 +63,9 @@ const eslintConfig = defineConfig([
     "build/**",
     "node_modules/**",
     "next-env.d.ts",
+    // Local recovery/audit archives are not application source and must not be linted.
+    ".appwrite-fix-backup/**",
+    ".appwrite-fix-audit/**",
   ]),
 ]);
 
