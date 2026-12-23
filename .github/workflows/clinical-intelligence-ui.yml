@@ -56,7 +56,7 @@ jobs:
           npx tsc --noEmit
           npm run lint
 
-      - name: Build with CI-only fixture preview enabled
+      - name: Build production output with fixture route gated at runtime
         run: npm run build
 
       - name: Start production build
