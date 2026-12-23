@@ -56,12 +56,12 @@ jobs:
           npx tsc --noEmit
           npm run lint
 
-      - name: Build production output with fixture route gated at runtime
-        run: npm run build
-
-      - name: Start production build
+      - name: Build synthetic preview output with CI-only flag
         env:
           CAREPULSE_FIXTURE_PREVIEW_ENABLED: "true"
+        run: npm run build
+
+      - name: Start synthetic preview build
         run: |
           npm run start -- --hostname 127.0.0.1 > /tmp/carepulse-clinical-fixtures.log 2>&1 &
           for attempt in $(seq 1 45); do
@@ -74,9 +74,12 @@ jobs:
       - name: Run responsive, privacy and axe checks
         run: node tests/clinical-intelligence-ui/smoke.mjs
 
-      - name: Verify fixture route is disabled without the CI-only flag
+      - name: Build default production output without fixture flag
+        run: env -u CAREPULSE_FIXTURE_PREVIEW_ENABLED npm run build
+
+      - name: Verify default build hides the fixture route
         run: |
-          env -u CAREPULSE_FIXTURE_PREVIEW_ENABLED npm run start -- --hostname 127.0.0.1 --port 3001 > /tmp/carepulse-fixture-disabled.log 2>&1 &
+          npm run start -- --hostname 127.0.0.1 --port 3001 > /tmp/carepulse-fixture-disabled.log 2>&1 &
           for attempt in $(seq 1 45); do
             if curl --silent http://127.0.0.1:3001/ > /dev/null; then break; fi
             sleep 2
@@ -84,7 +87,7 @@ jobs:
           status="$(curl --silent --output /dev/null --write-out "%{http_code}" "http://127.0.0.1:3001/ci-fixtures/clinical-intelligence?theme=light")"
           if [ "$status" != "404" ]; then
             cat /tmp/carepulse-fixture-disabled.log
-            echo "Fixture preview must be disabled without CAREPULSE_FIXTURE_PREVIEW_ENABLED; received HTTP $status."
+            echo "Default production build must hide the fixture route; received HTTP $status."
             exit 1
           fi
 
