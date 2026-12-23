@@ -146,7 +146,7 @@ export function DashboardShell({
             {role === "doctor" && <DoctorWaitlistActivity />}
             {role === "patient" && <PatientWaitlistActivity />}
             {crossRoleAccess && (
-              <nav aria-label={`Switch ${tenantName} portal` className="flex flex-wrap items-center gap-2">
+              <nav aria-label={`Switch ${tenantName} portal`} className="flex flex-wrap items-center gap-2">
                 <Link href="/admin" className="text-xs font-semibold text-green-300 transition hover:text-white">Admin</Link>
                 <Link href="/doctor" className="text-xs font-semibold text-green-300 transition hover:text-white">Doctor</Link>
                 {patientUserId && (
