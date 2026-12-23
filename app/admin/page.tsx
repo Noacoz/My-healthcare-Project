@@ -1,11 +1,13 @@
 
 import { AdminAppointmentsTable } from "@/components/admin/AdminAppointmentsTable";
 import { AdminOperationsActivity } from "@/components/admin/AdminOperationsActivity";
+import { AdminIntelligenceWidgetGrid } from "@/components/admin/AdminIntelligenceWidgetGrid";
 import { DashboardActionCenter } from "@/components/dashboard/DashboardActionCenter";
 import { DashboardAnalytics } from "@/components/dashboard/DashboardAnalytics";
 import { PasskeyModal } from "@/components/PasskeyModal";
 import { StatCard } from "@/components/StatCard";
 import { getAdminAppointmentAnalytics, getAdminPatientRegistrationAnalytics } from "@/lib/actions/analytics.actions";
+import { getAdminIntelligenceSnapshot } from "@/lib/actions/admin-intelligence.actions";
 import { getRecentAppointmentList } from "@/lib/actions/appointment.actions";
 import { getAdminAuditTrail } from "@/lib/actions/audit.actions";
 import { getAdminServiceCatalog } from "@/lib/actions/catalog.actions";
@@ -15,27 +17,30 @@ import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
 import { appointmentStatusDataByRange, departmentServiceChartData, monthlyRecordChartData } from "@/lib/dashboard-analytics";
 import { getActiveDoctorDirectory } from "@/lib/doctor-directory";
 import { getCarePulseRolePermissions } from "@/lib/iam";
+import { isAdminIntelligenceEnabled } from "@/lib/dashboard-widget-registry.mjs";
 import type { Appointment } from "@/types/appwrite.types";
 
 const AdminPage = async () => {
   const account = await requireAdminWorkspace().catch(() => null);
   if (!account) return <PasskeyModal />;
   const permissions = getCarePulseRolePermissions(account.labels);
+  const intelligenceEnabled = isAdminIntelligenceEnabled();
   const emptyAppointments = {
     documents: [], totalCount: 0, scheduledCount: 0, pendingCount: 0,
     cancelledCount: 0, completedCount: 0, noShowCount: 0, countsAreRecentSample: false,
   };
 
   const emptyAnalytics = { ready: false as const, rows: [], total: 0, truncated: false, reason: "Analytics access is not included in this role." };
-  const [appointments, doctorDirectory, auditTrail, adminWaitlist, serviceCatalog, schedulingRules, appointmentAnalytics, patientAnalytics] = await Promise.all([
+  const [appointments, doctorDirectory, auditTrail, adminWaitlist, serviceCatalog, schedulingRules, appointmentAnalytics, patientAnalytics, intelligenceSnapshot] = await Promise.all([
     permissions.has("appointments:read") ? getRecentAppointmentList() : Promise.resolve(emptyAppointments),
     permissions.has("doctors:read") ? getActiveDoctorDirectory() : Promise.resolve({ ready: true, registryAvailable: true, usingLegacyDirectory: false, doctors: [], reason: undefined }),
     permissions.has("audit:read") ? getAdminAuditTrail() : Promise.resolve({ ready: false as const, events: [], reason: "Audit access is not included in this role." }),
     permissions.has("appointments:manage") ? getAdminAppointmentWaitlist() : Promise.resolve({ ready: false as const, entries: [] }),
     permissions.has("departments:read") ? getAdminServiceCatalog().catch(() => null) : Promise.resolve(null),
     getClinicSchedulingRules(),
-    permissions.has("appointments:read") ? getAdminAppointmentAnalytics(24) : Promise.resolve(emptyAnalytics),
-    permissions.has("patients:read") ? getAdminPatientRegistrationAnalytics(24) : Promise.resolve(emptyAnalytics),
+    permissions.has("appointments:read") && !intelligenceEnabled ? getAdminAppointmentAnalytics(24) : Promise.resolve(emptyAnalytics),
+    permissions.has("patients:read") && !intelligenceEnabled ? getAdminPatientRegistrationAnalytics(24) : Promise.resolve(emptyAnalytics),
+    intelligenceEnabled ? getAdminIntelligenceSnapshot() : Promise.resolve(null),
   ]);
   const analyticsRows = appointmentAnalytics.rows as Array<{ status: string; schedule: string | Date }>;
   const statusDataByRange = appointmentStatusDataByRange(analyticsRows);
@@ -131,7 +136,9 @@ const AdminPage = async () => {
           />
         </section>}
 
-        {permissions.has("appointments:read") && <DashboardAnalytics
+        {intelligenceEnabled ? (
+          <AdminIntelligenceWidgetGrid snapshot={intelligenceSnapshot} />
+        ) : permissions.has("appointments:read") ? <DashboardAnalytics
           title="Clinic activity"
           description="Appointment outcomes and recent monthly activity across the clinic."
           statusData={statusChart}
@@ -147,7 +154,7 @@ const AdminPage = async () => {
           tertiaryTrendData={departmentServiceChart}
           tertiaryTrendNote={serviceCatalog && permissions.has("departments:read") ? "Current active services grouped by active department; this catalogue snapshot is not date-filtered." : undefined}
           tertiaryTrendFixed
-        />}
+        /> : null}
 
         <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {permissions.has("iam:read") && <a href="/admin/iam" className="rounded-2xl border border-dark-400 bg-dark-200 p-5 transition hover:border-green-700">
