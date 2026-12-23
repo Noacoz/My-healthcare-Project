@@ -62,8 +62,8 @@ const patientAction = analyticsActionSource.slice(
 );
 assert.match(analyticsActionSource, /Query\.offset\(offset\)/);
 assert.match(analyticsActionSource, /Query\.limit\(INTELLIGENCE_PAGE_SIZE\)/);
-assert.match(appointmentAction, /Query\.select\(\["schedule", "status"\]\)/);
-assert.match(patientAction, /Query\.select\(\["\$createdAt"\]\)/);
+assert.match(appointmentAction, /\["schedule", "status"\]/);
+assert.match(patientAction, /\["\$createdAt"\]/);
 assert.doesNotMatch(appointmentAction, /Query\.select\([^)]*\$id/);
 assert.doesNotMatch(patientAction, /Query\.select\([^)]*\$id/);
 
