@@ -35,9 +35,8 @@ assert.equal(day[0].date, "2026-12-25");
 assert.equal(day[0].appointmentCount, 4);
 assert.equal(day[0].conflictCount, 1);
 assert.equal(day[0].shortBufferCount, 2);
-assert.equal(day[0].gapCount, 2);
-assert.equal(day[0].gaps[0].durationMinutes, 30);
-assert.equal(day[0].gaps[1].durationMinutes, 45);
+assert.equal(day[0].gapCount, 4);
+assert.deepEqual(day[0].gaps.map((gap) => gap.durationMinutes), [30, 10, 10, 45]);
 assert.equal(JSON.stringify(day).includes("MUST_NOT_LEAK"), false);
 assert.equal(JSON.stringify(day).includes("a1"), false);
 
