@@ -24,7 +24,7 @@ try {
       page.on("pageerror", (error) => pageErrors.push(error.message));
 
       const response = await page.goto(
-        baseUrl + "/__fixtures/clinical-intelligence?theme=" + theme,
+        baseUrl + "/ci-fixtures/clinical-intelligence?theme=" + theme,
         { waitUntil: "networkidle" },
       );
       assert.equal(response?.status(), 200, "Fixture preview must return HTTP 200.");
