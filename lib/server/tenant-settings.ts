@@ -1,0 +1,187 @@
+import "server-only";
+
+import { ID, Query } from "node-appwrite";
+
+import {
+  DATABASE_ID,
+  PROJECT_ID,
+  tablesDB,
+} from "@/lib/appwrite.config";
+import { createCarePulseAuditEvent } from "@/lib/server/operations";
+import {
+  isTenantConfigEnabled,
+  parseTenantConfig,
+  resolveTenantConfig,
+  type TenantConfig,
+} from "@/lib/tenant-config-schema.mjs";
+import {
+  nextTenantSettingsVersion,
+  parseTenantSettingsRow,
+  selectActiveTenantSettingsRow,
+} from "@/lib/tenant-settings-core.mjs";
+import { APPWRITE_TRANSACTION_TTL_SECONDS } from "@/lib/transactional-row";
+
+export const TENANT_SETTINGS_TABLE_ID = "tenant_settings";
+const TENANT_SETTINGS_CACHE_TTL_MS = 30_000;
+const tenantSettingsCache = new Map<string, { expiresAt: number; value: TenantConfig }>();
+
+function getTenantId() {
+  return process.env.TENANT_ID?.trim() || PROJECT_ID || "";
+}
+
+function getCacheKey(tenantId: string) {
+  return tenantId;
+}
+
+function cloneConfig(config: TenantConfig): TenantConfig {
+  return structuredClone(config);
+}
+
+function getDefaultConfig() {
+  return resolveTenantConfig({});
+}
+
+function getAppwriteErrorMetadata(error: unknown) {
+  const appwriteError = error as { code?: number; type?: string };
+  return { code: appwriteError?.code, type: appwriteError?.type };
+}
+
+/**
+ * Reads only the active tenant's non-clinical configuration.
+ * The feature flag is deliberately false unless TENANT_CONFIG_ENABLED=true.
+ */
+export async function getTenantConfig(): Promise<TenantConfig> {
+  if (!isTenantConfigEnabled()) return getDefaultConfig();
+
+  const tenantId = getTenantId();
+  if (!DATABASE_ID || !tenantId) return getDefaultConfig();
+
+  const cacheKey = getCacheKey(tenantId);
+  const cached = tenantSettingsCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) return cloneConfig(cached.value);
+
+  try {
+    const result = await tablesDB.listRows({
+      databaseId: DATABASE_ID,
+      tableId: TENANT_SETTINGS_TABLE_ID,
+      queries: [
+        Query.equal("tenantId", [tenantId]),
+        Query.equal("isActive", [true]),
+        Query.orderDesc("version"),
+        Query.limit(2),
+        Query.select(["$id", "version", "config", "isActive"]),
+      ],
+    });
+
+    const activeRow = selectActiveTenantSettingsRow(result.rows);
+    const config = parseTenantSettingsRow(activeRow);
+    tenantSettingsCache.set(cacheKey, {
+      expiresAt: Date.now() + TENANT_SETTINGS_CACHE_TTL_MS,
+      value: cloneConfig(config),
+    });
+    return cloneConfig(config);
+  } catch (error: unknown) {
+    console.error("Tenant settings read failed; using platform defaults:", getAppwriteErrorMetadata(error));
+    return getDefaultConfig();
+  }
+}
+
+/**
+ * Saves a new immutable version and its audit event in one Appwrite transaction.
+ * This function is server-only and is called only after settings:manage authorization.
+ */
+export async function saveTenantSettingsVersion(input: unknown, actorUserId: string) {
+  if (!isTenantConfigEnabled()) throw new Error("TENANT_CONFIG_DISABLED");
+  if (!DATABASE_ID || !getTenantId() || !actorUserId) {
+    throw new Error("TENANT_SETTINGS_STORAGE_NOT_CONFIGURED");
+  }
+
+  const config = parseTenantConfig(input);
+  const tenantId = getTenantId();
+  const table = { databaseId: DATABASE_ID, tableId: TENANT_SETTINGS_TABLE_ID };
+
+  const [activeResult, latestResult] = await Promise.all([
+    tablesDB.listRows({
+      ...table,
+      queries: [
+        Query.equal("tenantId", [tenantId]),
+        Query.equal("isActive", [true]),
+        Query.limit(2),
+        Query.select(["$id", "version", "isActive"]),
+      ],
+    }),
+    tablesDB.listRows({
+      ...table,
+      queries: [
+        Query.equal("tenantId", [tenantId]),
+        Query.orderDesc("version"),
+        Query.limit(1),
+        Query.select(["$id", "version", "isActive"]),
+      ],
+    }),
+  ]);
+
+  const activeRow = selectActiveTenantSettingsRow(activeResult.rows);
+  const version = nextTenantSettingsVersion(latestResult.rows[0] ?? null);
+  const transaction = await tablesDB.createTransaction({
+    ttl: APPWRITE_TRANSACTION_TTL_SECONDS,
+  });
+  let transactionOpen = true;
+
+  try {
+    if (activeRow) {
+      await tablesDB.updateRow({
+        ...table,
+        rowId: String(activeRow.$id),
+        data: { isActive: false, updatedByUserId: actorUserId },
+        transactionId: transaction.$id,
+      });
+    }
+
+    const savedRow = await tablesDB.createRow({
+      ...table,
+      rowId: ID.unique(),
+      data: {
+        tenantId,
+        version,
+        config: JSON.stringify(config),
+        isActive: true,
+        createdByUserId: actorUserId,
+        updatedByUserId: actorUserId,
+        publishedAt: new Date().toISOString(),
+      },
+      transactionId: transaction.$id,
+    });
+
+    const auditWritten = await createCarePulseAuditEvent({
+      actorUserId,
+      actorRole: "admin",
+      action: "tenant.settings_saved",
+      resourceType: "tenant_settings",
+      resourceId: String(savedRow.$id),
+      summary: "Administrator saved a tenant settings version.",
+      transactionId: transaction.$id,
+    });
+    if (!auditWritten) throw new Error("TENANT_SETTINGS_AUDIT_WRITE_FAILED");
+
+    await tablesDB.updateTransaction({
+      transactionId: transaction.$id,
+      commit: true,
+    });
+    transactionOpen = false;
+    tenantSettingsCache.delete(getCacheKey(tenantId));
+    return { rowId: String(savedRow.$id), version };
+  } catch (error: unknown) {
+    if (transactionOpen) {
+      await tablesDB.updateTransaction({
+        transactionId: transaction.$id,
+        rollback: true,
+      }).catch(() => undefined);
+    }
+
+    if ((error as { code?: number })?.code === 409) {
+      throw new Error("TENANT_SETTINGS_VERSION_CONFLICT");
+    }
+    throw error;
+  }
+}
