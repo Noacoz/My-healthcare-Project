@@ -76,7 +76,7 @@
 - Production tenant_settings provisioning remains **BLOCKED** until an owner-approved backup/export exists. No production schema/data/permissions changes.
 - Authenticated patient/doctor acceptance remains **BLOCKED** because the owner chose proceed without staging. No staging project will be created.
 - Module visibility and dashboard layout configuration are reserved for the Phase 2 widget registry; clinic_scheduling_rules remains the authoritative appointment timezone source. No duplicate scheduling-default record will be introduced.
-- Phase 2 is in progress: PR #72 builds a default-off, permission-aware admin widget registry, deterministic server-side aggregates, bounded server pagination and small-cell suppression using fixture tests. CAREPULSE_ADMIN_INTELLIGENCE_ENABLED defaults false; no Vercel environment variable was set.
+- Phase 2 is in progress: PR #75 builds a default-off, permission-aware admin widget registry, deterministic server-side aggregates, bounded server pagination and small-cell suppression using fixture tests. CAREPULSE_ADMIN_INTELLIGENCE_ENABLED defaults false; no Vercel environment variable was set.
 - Phase 3 patient/doctor widget code and fixture/unit tests may start only after Phase 2. Authenticated patient/doctor acceptance remains blocked because no staging project is authorised. Phases 4–9 remain not started under owner instruction.
 - PR #70 was closed unmerged because PR #69 already covered auth-brand substitution; no PR #70 changes reached main or Production.
 - No PHI may leave the system. No external LLM use or activation is authorised. No Vercel environment/settings/key/permission changes are authorised.
