@@ -11,18 +11,22 @@ assert.equal(emptyConfig.locale.phoneCountry, "KE");
 assert.equal(isTenantConfigEnabled({}), false);
 assert.equal(isTenantConfigEnabled({ TENANT_CONFIG_ENABLED: "false" }), false);
 
-const [layout, authFrame, dashboardShell, provider, phoneField, styles] = await Promise.all([
+const [layout, authFrame, dashboardShell, provider, phoneField, styles, registerForm, patientActions, authCopy] = await Promise.all([
   readFile(new URL("../app/layout.tsx", import.meta.url), "utf8"),
   readFile(new URL("../components/auth/AuthFrame.tsx", import.meta.url), "utf8"),
   readFile(new URL("../components/dashboard/DashboardShell.tsx", import.meta.url), "utf8"),
   readFile(new URL("../components/tenant/TenantConfigProvider.tsx", import.meta.url), "utf8"),
   readFile(new URL("../components/CustomFormField.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/globals.css", import.meta.url), "utf8"),
+  readFile(new URL("../components/forms/RegisterForm.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../lib/actions/patient.actions.ts", import.meta.url), "utf8"),
+  readFile(new URL("../lib/auth-ui-copy.ts", import.meta.url), "utf8"),
 ]);
 
 assert.match(layout, /getTenantConfig\(\)/);
 assert.match(layout, /TenantConfigProvider config=\{\{/);
 assert.match(layout, /title: config\.identity\.displayName/);
+assert.match(layout, /description: config\.identity\.description/);
 assert.match(layout, /config\.identity\.logoUrl/);
 assert.match(authFrame, /useTenantConfig\(\)/);
 assert.match(authFrame, /tenantConfig\.locale\.language/);
@@ -33,6 +37,12 @@ assert.match(provider, /createContext<TenantClientConfig \| null>/);
 assert.match(layout, /phoneCountry: tenantConfig\.locale\.phoneCountry/);
 assert.match(layout, /supportEmail: tenantConfig\.identity\.supportEmail/);
 assert.match(layout, /terminology: tenantConfig\.locale\.terminology/);
+assert.match(layout, /registration: \{ identificationTypes: tenantConfig\.registration\.identificationTypes \}/);
+assert.match(provider, /registration: Pick<TenantConfig\["registration"\], "identificationTypes">/);
+assert.match(registerForm, /tenantConfig\.registration\.identificationTypes\.map/);
+assert.match(patientActions, /tenantConfig\.registration\.identificationTypes\.includes/);
+assert.match(authCopy, /getTenantAuthCopy/);
+assert.match(authFrame, /getTenantAuthCopy\(language, tenantName\)/);
 assert.match(provider, /supportEmail/);
 assert.match(provider, /terminology/);
 assert.match(authFrame, /support\.supportEmail/);
