@@ -30,6 +30,7 @@ export async function getAdminAppointmentAnalytics(months = 24) {
     return { ready: false as const, rows: [], total: 0, truncated: false, reason: "Appointment analytics are not configured." };
   }
   try {
+    const pageLimit = Math.min(INTELLIGENCE_PAGE_SIZE, MAX_ANALYTICS_ROWS - offset);
     const result = await tablesDB.listRows({
       databaseId: DATABASE_ID,
       tableId: APPOINTMENT_COLLECTION_ID,
@@ -170,7 +171,7 @@ async function aggregateAnalyticsPages(
         ...filterQueries,
         Query.orderAsc(sortField),
         Query.orderAsc("$id"),
-        Query.limit(INTELLIGENCE_PAGE_SIZE),
+        Query.limit(pageLimit),
         Query.offset(offset),
         Query.select(selectedFields),
       ],
@@ -179,7 +180,7 @@ async function aggregateAnalyticsPages(
     const rows = result.rows as unknown as Array<Record<string, unknown>>;
     for (const row of rows) consume(row);
     offset += rows.length;
-    if (rows.length < INTELLIGENCE_PAGE_SIZE) break;
+    if (rows.length < pageLimit) break;
   }
   return { truncated: total > offset };
 }
