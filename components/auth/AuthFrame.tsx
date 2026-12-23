@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 
-import { AUTH_UI_COPY, type AuthLanguage, type AuthMode } from "@/lib/auth-ui-copy";
 import { useTenantConfig } from "@/components/tenant/TenantConfigProvider";
+import { AUTH_UI_COPY, type AuthLanguage, type AuthMode } from "@/lib/auth-ui-copy";
 
 type AuthContextValue = { copy: (typeof AUTH_UI_COPY)["en"]; language: AuthLanguage };
 const AuthUIContext = createContext<AuthContextValue>({ copy: AUTH_UI_COPY.en, language: "en" });
