@@ -5,10 +5,10 @@ import { ID, Query } from "node-appwrite";
 import { InputFile } from "node-appwrite/file";
 import { z } from "zod";
 
-import { IdentificationTypes } from "@/constants";
 import { requirePatient } from "@/lib/auth";
 import { findActiveDoctor } from "@/lib/doctor-directory";
 import { createCarePulseAuditEvent } from "@/lib/server/operations";
+import { getTenantConfig } from "@/lib/server/tenant-settings";
 
 import {
   BUCKET_ID,
@@ -46,6 +46,7 @@ export const registerPatient = async ({
     // Identity comes from the authenticated Appwrite session,
     // never from values supplied by the browser.
     const account = await requirePatient();
+    const tenantConfig = await getTenantConfig();
 
     const parsed = PatientRegistrationValidation.safeParse(patient);
 
@@ -69,7 +70,7 @@ export const registerPatient = async ({
 
     if (
       values.identificationType &&
-      !IdentificationTypes.includes(values.identificationType)
+      !tenantConfig.registration.identificationTypes.includes(values.identificationType)
     ) {
       return {
         success: false as const,
