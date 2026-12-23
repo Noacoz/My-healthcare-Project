@@ -8,6 +8,7 @@ export type TenantClientConfig = {
   enabled: boolean;
   identity: Pick<TenantConfig["identity"], "displayName" | "logoUrl" | "supportEmail" | "supportPhone" | "privacyUrl" | "termsUrl">;
   locale: Pick<TenantConfig["locale"], "language" | "phoneCountry" | "terminology">;
+  registration: Pick<TenantConfig["registration"], "identificationTypes">;
 };
 
 const TenantConfigContext = createContext<TenantClientConfig | null>(null);
