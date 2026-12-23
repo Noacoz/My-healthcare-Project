@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "app/ci-fixtures/clinical-intelligence/**"
+      - "proxy.ts"
       - "components/clinical-intelligence/**"
       - "tests/clinical-intelligence-ui/**"
       - ".github/workflows/clinical-intelligence-ui.yml"
