@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from "react";
 
 import { useActionFeedback } from "@/components/feedback/DashboardFeedbackProvider";
 import { useTenantConfig } from "@/components/tenant/TenantConfigProvider";
-import { getTenantIntlLocale } from "@/lib/tenant-locale.mjs";
 import { getAdminAuditTrail } from "@/lib/actions/audit.actions";
+import { getTenantIntlLocale } from "@/lib/tenant-locale.mjs";
 
 type AdminAuditEvent = {
   $id: string;
