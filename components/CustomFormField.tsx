@@ -11,6 +11,7 @@ import PhoneInput from "react-phone-number-input";
 import flags from "react-phone-number-input/flags";
 
 import { useTenantConfig } from "@/components/tenant/TenantConfigProvider";
+import { getTenantDatePickerFormat } from "@/lib/tenant-locale.mjs";
 
 import { Checkbox } from "./ui/checkbox";
 import {
@@ -145,7 +146,7 @@ const RenderInput = <
               selected={field.value}
               onChange={(date: Date | null) => field.onChange(date ?? undefined)}
               timeInputLabel="Time:"
-              dateFormat={props.dateFormat ?? "MM/dd/yyyy"}
+              dateFormat={props.dateFormat ?? getTenantDatePickerFormat(tenantConfig.locale.language, tenantConfig.enabled)}
               wrapperClassName="date-picker"
             />
           </FormControl>
