@@ -8,11 +8,12 @@ import { type Resolver, useForm } from "react-hook-form";
 import { z } from "zod";
 
 import { useAuthCopy } from "@/components/auth/AuthFrame";
+import { useTenantConfig } from "@/components/tenant/TenantConfigProvider";
 import { Form, FormControl } from "@/components/ui/form";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { SelectItem } from "@/components/ui/select";
-import { GenderOptions, IdentificationTypes, PatientFormDefaultValues } from "@/constants";
+import { GenderOptions, PatientFormDefaultValues } from "@/constants";
 import { registerPatient } from "@/lib/actions/patient.actions";
 import { PatientFormValidation } from "@/lib/validation";
 
@@ -45,6 +46,7 @@ const RegisterForm = ({
 }) => {
   const router = useRouter();
   const copy = useAuthCopy();
+  const tenantConfig = useTenantConfig();
   const [isLoading, setIsLoading] = useState(false);
   const [step, setStep] = useState(0);
 
@@ -55,6 +57,7 @@ const RegisterForm = ({
       name: user.name,
       email: user.email,
       phone: user.phone,
+      identificationType: tenantConfig.registration.identificationTypes[0],
     },
   });
 
@@ -202,7 +205,7 @@ const RegisterForm = ({
             <section className="authv2-wizard-section" aria-labelledby="wizard-document">
               <h3 id="wizard-document">{copy.idDocument}</h3>
               <CustomFormField fieldType={FormFieldType.SELECT} control={form.control} name="identificationType" label={copy.idType} placeholder={copy.idType}>
-                {IdentificationTypes.map((type) => <SelectItem key={type} value={type}>{type}</SelectItem>)}
+                {tenantConfig.registration.identificationTypes.map((type) => <SelectItem key={type} value={type}>{type}</SelectItem>)}
               </CustomFormField>
               <CustomFormField fieldType={FormFieldType.INPUT} control={form.control} name="identificationNumber" label={copy.idNumber} placeholder={copy.idNumber} />
               <div className="authv2-upload">
@@ -316,7 +319,7 @@ const RegisterForm = ({
         <section className="space-y-6">
           <div className="mb-9 space-y-1"><h2 className="sub-header">Identification and Verification</h2></div>
           <CustomFormField fieldType={FormFieldType.SELECT} control={form.control} name="identificationType" label="Identification Type" placeholder="Select identification type">
-            {IdentificationTypes.map((type, i) => <SelectItem key={type + i} value={type}>{type}</SelectItem>)}
+            {tenantConfig.registration.identificationTypes.map((type) => <SelectItem key={type} value={type}>{type}</SelectItem>)}
           </CustomFormField>
           <CustomFormField fieldType={FormFieldType.INPUT} control={form.control} name="identificationNumber" label="Identification Number" placeholder="Identification number" />
           <CustomFormField fieldType={FormFieldType.SKELETON} control={form.control} name="identificationDocument" label="Scanned Copy of Identification Document" renderSkeleton={(field) => <FormControl><FileUploader files={field.value} onChange={field.onChange} labels={{ browse: copy.uploadBrowse, dragDrop: copy.uploadDragDrop, restrictions: copy.uploadRestrictions, pdfSelected: copy.pdfSelected, uploadAlt: copy.uploadAlt, selectedDocumentAlt: copy.selectedDocumentAlt, fileTooLarge: copy.fileTooLarge, fileTypeInvalid: copy.fileTypeInvalid }} /></FormControl>} />
