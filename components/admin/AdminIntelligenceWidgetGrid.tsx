@@ -1,4 +1,4 @@
-import type { AdminIntelligenceSnapshot } from "@/lib/actions/admin-intelligence.actions";
+import type { AdminIntelligenceSnapshot } from "@/lib/admin-intelligence-types";
 
 function WidgetCard({ widget }: {
   widget: AdminIntelligenceSnapshot["widgets"][number];
