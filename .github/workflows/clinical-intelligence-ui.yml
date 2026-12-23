@@ -21,7 +21,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
-      CAREPULSE_FIXTURE_PREVIEW_ENABLED: "true"
       CLINICAL_INTELLIGENCE_BASE_URL: "http://127.0.0.1:3000"
       NEXT_PUBLIC_ENDPOINT: https://fra.cloud.appwrite.io/v1
       PROJECT_ID: build-placeholder
@@ -61,6 +60,8 @@ jobs:
         run: npm run build
 
       - name: Start production build
+        env:
+          CAREPULSE_FIXTURE_PREVIEW_ENABLED: "true"
         run: |
           npm run start -- --hostname 127.0.0.1 > /tmp/carepulse-clinical-fixtures.log 2>&1 &
           for attempt in $(seq 1 45); do
