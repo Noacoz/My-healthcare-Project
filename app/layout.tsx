@@ -48,8 +48,16 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
             identity: {
               displayName: tenantConfig.identity.displayName,
               logoUrl: tenantConfig.identity.logoUrl,
+              supportEmail: tenantConfig.identity.supportEmail,
+              supportPhone: tenantConfig.identity.supportPhone,
+              privacyUrl: tenantConfig.identity.privacyUrl,
+              termsUrl: tenantConfig.identity.termsUrl,
             },
-            locale: { language: tenantConfig.locale.language, phoneCountry: tenantConfig.locale.phoneCountry },
+            locale: {
+              language: tenantConfig.locale.language,
+              phoneCountry: tenantConfig.locale.phoneCountry,
+              terminology: tenantConfig.locale.terminology,
+            },
           }}>
             <DashboardFeedbackProvider>
               {children}

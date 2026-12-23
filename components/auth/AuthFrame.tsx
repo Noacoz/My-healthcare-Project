@@ -16,6 +16,7 @@ export function useAuthCopy() {
 export function AuthFrame({ mode, children, wide = false }: { mode: AuthMode; children: ReactNode; wide?: boolean }) {
   const tenantConfig = useTenantConfig();
   const tenantName = tenantConfig.identity.displayName;
+  const support = tenantConfig.identity;
   const [language, setLanguage] = useState<AuthLanguage>(tenantConfig.locale.language);
   const [theme, setTheme] = useState<"system" | "light" | "dark">("system");
   const [systemTheme, setSystemTheme] = useState<"light" | "dark">("dark");
@@ -81,7 +82,18 @@ export function AuthFrame({ mode, children, wide = false }: { mode: AuthMode; ch
             </div>
           </section>
         </main>
-        <footer className="authv2-footer"><span>© {new Date().getFullYear()} {tenantName}</span><span>{copy.footer.replace("CarePulse", tenantName)}</span></footer>
+        <footer className="authv2-footer">
+          <span>© {new Date().getFullYear()} {tenantName}</span>
+          <span>{copy.footer.replace("CarePulse", tenantName)}</span>
+          {(support.supportEmail || support.supportPhone || support.privacyUrl || support.termsUrl) && (
+            <nav className="authv2-footer-links" aria-label={language === "en" ? "Clinic contact and policies" : "Mawasiliano na sera za kliniki"}>
+              {support.supportEmail && <a href={`mailto:${support.supportEmail}`}>{language === "en" ? "Email support" : "Barua pepe ya msaada"}</a>}
+              {support.supportPhone && <a href={`tel:${support.supportPhone}`}>{language === "en" ? "Call support" : "Piga simu"}</a>}
+              {support.privacyUrl && <a href={support.privacyUrl} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">{language === "en" ? "Privacy" : "Faragha"}</a>}
+              {support.termsUrl && <a href={support.termsUrl} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">{language === "en" ? "Terms" : "Masharti"}</a>}
+            </nav>
+          )}
+        </footer>
       </div>
     </AuthUIContext.Provider>
   );
