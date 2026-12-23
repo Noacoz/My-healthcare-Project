@@ -3,7 +3,6 @@
 import { Query } from "node-appwrite";
 
 import type { AdminIntelligenceSnapshot } from "@/lib/admin-intelligence-types";
-
 import {
   APPOINTMENT_COLLECTION_ID,
   DATABASE_ID,
@@ -11,11 +10,11 @@ import {
   tablesDB,
 } from "@/lib/appwrite.config";
 import { requireAdminWorkspace } from "@/lib/auth";
-import { getCarePulseRolePermissions } from "@/lib/iam";
-import { getTenantConfig } from "@/lib/server/tenant-settings";
-import { collectPaginatedRows } from "@/lib/server/analytics-pagination.mjs";
-import { aggregateAppointmentStatus, aggregateMonthlyCounts } from "@/lib/intelligence-aggregates.mjs";
 import { isAdminIntelligenceEnabled, resolveDashboardWidgets } from "@/lib/dashboard-widget-registry.mjs";
+import { getCarePulseRolePermissions } from "@/lib/iam";
+import { aggregateAppointmentStatus, aggregateMonthlyCounts } from "@/lib/intelligence-aggregates.mjs";
+import { collectPaginatedRows } from "@/lib/server/analytics-pagination.mjs";
+import { getTenantConfig } from "@/lib/server/tenant-settings";
 
 const PAGE_SIZE = 500;
 const MAX_ROWS = 5000;
