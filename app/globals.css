@@ -621,3 +621,8 @@ body[data-tenant-theme="enabled"] .auth-v2 {
   --auth-accent: var(--tenant-accent);
   --auth-accent-ink: var(--tenant-accent-foreground);
 }
+
+
+.authv2-footer-links { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:14px; }
+.authv2-footer-links a { color:var(--auth-accent); text-underline-offset:3px; }
+.authv2-footer-links a:hover { text-decoration:underline; }
