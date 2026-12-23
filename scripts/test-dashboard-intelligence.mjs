@@ -93,6 +93,7 @@ const [action, adminPage] = await Promise.all([
   readFile(new URL("../app/admin/page.tsx", import.meta.url), "utf8"),
 ]);
 assert.match(action, /Query\.offset\(offset\)/);
+assert.match(action, /Query\.lessThanEqual\(dateField, upperBound\)/);
 assert.match(action, /Query\.select\(\["\$id", "schedule", "status"\]\)/);
 assert.match(action, /Query\.select\(\["\$id", "\$createdAt"\]\)/);
 assert.match(action, /aggregateAppointmentStatus/);
