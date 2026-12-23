@@ -28,3 +28,19 @@ admin:{eyebrow:"Usimamizi",heroTitle:"Ufikiaji salama kwa wasimamizi wa kliniki.
 wizardSteps:["Kuhusu wewe","Mawasiliano","Afya","Kitambulisho","Idhini","Kagua"]
 }
 };
+
+
+function replaceTenantBrand<T>(value: T, displayName: string): T {
+  if (typeof value === "string") return value.replaceAll("CarePulse", displayName) as T;
+  if (Array.isArray(value)) return value.map((item) => replaceTenantBrand(item, displayName)) as T;
+  if (value && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, nested]) => [key, replaceTenantBrand(nested, displayName)]),
+    ) as T;
+  }
+  return value;
+}
+
+export function getTenantAuthCopy(language: AuthLanguage, displayName: string) {
+  return replaceTenantBrand(AUTH_UI_COPY[language], displayName);
+}
