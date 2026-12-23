@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 
 import { chromium } from "playwright";
 
 const require = createRequire(import.meta.url);
 const axePath = require.resolve("axe-core/axe.min.js");
+const axeSource = await readFile(axePath, "utf8");
 const baseUrl = process.env.CLINICAL_INTELLIGENCE_BASE_URL || "http://127.0.0.1:3000";
 const outputDirectory = "artifacts/clinical-intelligence";
 await mkdir(outputDirectory, { recursive: true });
@@ -52,7 +53,14 @@ try {
         fullPage: true,
       });
 
-      await page.addScriptTag({ path: axePath });
+      const nonce = await page.locator("script[nonce]").first().getAttribute("nonce").catch(() => null);
+      await page.evaluate(({ source, nonceValue }) => {
+        const script = document.createElement("script");
+        if (nonceValue) script.setAttribute("nonce", nonceValue);
+        script.textContent = source;
+        document.head.appendChild(script);
+      }, { source: axeSource, nonceValue: nonce });
+      await page.waitForFunction(() => Boolean(window.axe));
       const pageViolations = await page.evaluate(async () => {
         const result = await window.axe.run(document, {
           runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] },
