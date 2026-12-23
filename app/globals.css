@@ -589,3 +589,35 @@
     font-size: 10px;
   }
 }
+
+
+/* Tenant brand colors are applied only when the server-side tenant flag is enabled. */
+body[data-tenant-theme="enabled"] .cp-dashboard {
+  --cp-primary: var(--tenant-primary);
+  --cp-ink: var(--tenant-surface-foreground);
+  --cp-surface: var(--tenant-surface);
+}
+body[data-tenant-theme="enabled"] .cp-dashboard .cp-nav-link-active,
+body[data-tenant-theme="enabled"] .cp-dashboard .cp-nav-link-active:hover {
+  color: var(--tenant-primary) !important;
+}
+body[data-tenant-theme="enabled"] .cp-dashboard .cp-secure-label > span {
+  background: var(--tenant-primary);
+}
+body[data-tenant-theme="enabled"] .cp-dashboard .shad-primary-btn {
+  background-color: var(--tenant-primary) !important;
+  color: var(--tenant-primary-foreground) !important;
+}
+body[data-tenant-theme="enabled"] .cp-dashboard .cp-dashboard-content .bg-dark-400,
+body[data-tenant-theme="enabled"] .cp-dashboard .cp-stat-card,
+body[data-tenant-theme="enabled"] .cp-dashboard .cp-dashboard-content .data-table,
+body[data-tenant-theme="enabled"] .cp-dashboard .cp-dashboard-content table {
+  background-color: var(--tenant-surface) !important;
+}
+body[data-tenant-theme="enabled"] .cp-dashboard .cp-dashboard-content > main {
+  color: var(--tenant-surface-foreground) !important;
+}
+body[data-tenant-theme="enabled"] .auth-v2 {
+  --auth-accent: var(--tenant-accent);
+  --auth-accent-ink: var(--tenant-accent-foreground);
+}

@@ -8,6 +8,8 @@ import { AuthAwareAssistant } from "@/components/auth/AuthAwareAssistant";
 import { DashboardFeedbackProvider } from "@/components/feedback/DashboardFeedbackProvider";
 import { TenantConfigProvider } from "@/components/tenant/TenantConfigProvider";
 import { getTenantConfig } from "@/lib/server/tenant-settings";
+import { isTenantConfigEnabled } from "@/lib/tenant-config-schema.mjs";
+import { getTenantThemeStyle } from "@/lib/tenant-theme.mjs";
 import { cn } from "@/lib/utils";
 
 const fontSans = FontSans({
@@ -31,10 +33,16 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const nonce = (await headers()).get("x-nonce") || undefined;
   const tenantConfig = await getTenantConfig();
+  const tenantConfigEnabled = isTenantConfigEnabled();
+  const tenantThemeStyle = getTenantThemeStyle(tenantConfig, tenantConfigEnabled) as React.CSSProperties | undefined;
 
   return (
     <html lang={tenantConfig.locale.language}>
-      <body className={cn("min-h-screen bg-dark-300 font-sans antialiased", fontSans.variable)}>
+      <body
+        className={cn("min-h-screen bg-dark-300 font-sans antialiased", fontSans.variable)}
+        style={tenantThemeStyle}
+        data-tenant-theme={tenantConfigEnabled ? "enabled" : undefined}
+      >
         <ThemeProvider attribute="class" defaultTheme="dark" nonce={nonce}>
           <TenantConfigProvider config={{
             identity: {
