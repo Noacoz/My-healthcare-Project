@@ -93,7 +93,7 @@ export function DoctorIntelligenceWidgets({
       {reconciliationAlerts.length ? <ul className={"mt-3 space-y-2 text-sm " + muted(theme)}>
         {reconciliationAlerts.map((alert) => <li key={alert.prescriptionId}>{alert.medicationName} · review required</li>)}
       </ul> : <p className={"mt-3 text-sm " + muted(theme)}>No fixture reconciliation reminders.</p>}
-      <p className={"mt-3 text-xs " + muted(theme)}>Reminders never change a prescription's status.</p>
+      <p className={"mt-3 text-xs " + muted(theme)}>Reminders never change a prescription status.</p>
     </Panel>
 
     <Panel title="Unsigned notes" theme={theme}>
