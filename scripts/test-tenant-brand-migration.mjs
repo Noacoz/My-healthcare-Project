@@ -26,6 +26,6 @@ assert.match(authFrame, /tenantConfig\.locale\.language/);
 assert.match(authFrame, /tenantConfig\.identity\.displayName/);
 assert.match(dashboardShell, /useTenantConfig\(\)/);
 assert.match(dashboardShell, /tenantConfig\.identity\.displayName/);
-assert.match(provider, /createContext<TenantConfig \| null>/);
+assert.match(provider, /createContext<TenantClientConfig \| null>/);
 
 console.log("Tenant brand and auth locale migration defaults and integration guards passed.");
