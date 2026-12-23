@@ -31,12 +31,15 @@ function getCutoffDate(months = RANGE_MONTHS) {
 
 async function readAggregateSource(tableId, dateField, selectedFields) {
   if (!DATABASE_ID || !tableId) throw new Error("AGGREGATE_SOURCE_NOT_CONFIGURED");
+  const cutoff = getCutoffDate();
+  const upperBound = new Date().toISOString();
   return collectPaginatedRows(
     ({ limit, offset }) => tablesDB.listRows({
       databaseId: DATABASE_ID,
       tableId,
       queries: [
-        Query.greaterThanEqual(dateField, getCutoffDate()),
+        Query.greaterThanEqual(dateField, cutoff),
+        Query.lessThanEqual(dateField, upperBound),
         Query.orderAsc("$id"),
         Query.limit(limit),
         Query.offset(offset),
