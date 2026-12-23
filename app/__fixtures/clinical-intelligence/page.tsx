@@ -88,7 +88,7 @@ export default async function ClinicalIntelligenceFixturePage({
     : "min-h-screen bg-slate-100 text-slate-900";
 
   return (
-    <div data-theme={theme} className={shell}>
+    <div data-theme={theme} className={shell + (theme === "dark" ? " dark" : "")}>
       <main className="mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6 lg:px-8">
         <header className="space-y-2">
           <p className="text-sm font-semibold uppercase tracking-wider text-emerald-600">CarePulse · fixture preview</p>
