@@ -2,6 +2,8 @@
 
 import { Query } from "node-appwrite";
 
+import type { AdminIntelligenceSnapshot } from "@/lib/admin-intelligence-types";
+
 import {
   APPOINTMENT_COLLECTION_ID,
   DATABASE_ID,
@@ -50,7 +52,7 @@ function getErrorMetadata(error) {
   return { code: appwriteError?.code, type: appwriteError?.type };
 }
 
-export async function getAdminIntelligenceSnapshot() {
+export async function getAdminIntelligenceSnapshot(): Promise<AdminIntelligenceSnapshot> {
   if (!isAdminIntelligenceEnabled()) return { enabled: false as const, widgets: [] };
 
   const account = await requireAdminWorkspace();
