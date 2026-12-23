@@ -18,7 +18,7 @@ const [layout, authFrame, dashboardShell, provider] = await Promise.all([
 ]);
 
 assert.match(layout, /getTenantConfig\(\)/);
-assert.match(layout, /TenantConfigProvider config=\{tenantConfig\}/);
+assert.match(layout, /TenantConfigProvider config=\{\{/);
 assert.match(layout, /title: config\.identity\.displayName/);
 assert.match(layout, /config\.identity\.logoUrl/);
 assert.match(authFrame, /useTenantConfig\(\)/);
