@@ -11,7 +11,7 @@ assert.equal(emptyConfig.locale.phoneCountry, "KE");
 assert.equal(isTenantConfigEnabled({}), false);
 assert.equal(isTenantConfigEnabled({ TENANT_CONFIG_ENABLED: "false" }), false);
 
-const [layout, authFrame, dashboardShell, provider, phoneField, styles, calendar, adminActivity, patientAppointments] = await Promise.all([
+const [layout, authFrame, dashboardShell, provider, phoneField, styles, calendar, adminActivity, patientAppointments, registerForm, patientActions] = await Promise.all([
   readFile(new URL("../app/layout.tsx", import.meta.url), "utf8"),
   readFile(new URL("../components/auth/AuthFrame.tsx", import.meta.url), "utf8"),
   readFile(new URL("../components/dashboard/DashboardShell.tsx", import.meta.url), "utf8"),
@@ -21,6 +21,8 @@ const [layout, authFrame, dashboardShell, provider, phoneField, styles, calendar
   readFile(new URL("../components/appointments/AppointmentCalendar.tsx", import.meta.url), "utf8"),
   readFile(new URL("../components/admin/AdminOperationsActivity.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/patients/[userId]/dashboard/appointments/page.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../components/forms/RegisterForm.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../lib/actions/patient.actions.ts", import.meta.url), "utf8"),
 ]);
 
 assert.match(layout, /getTenantConfig\(\)/);
@@ -33,7 +35,12 @@ assert.match(calendar, /getTenantIntlLocale\(tenantConfig\.locale\.language, ten
 assert.match(adminActivity, /getTenantIntlLocale\(tenantConfig\.locale\.language, tenantConfig\.enabled\)/);
 assert.match(patientAppointments, /getTenantIntlLocale\(tenantConfig\.locale\.language, isTenantConfigEnabled\(\)\)/);
 assert.match(layout, /title: config\.identity\.displayName/);
+assert.match(layout, /registration: \{ identificationTypes: tenantConfig\.registration\.identificationTypes \}/);
+assert.match(provider, /registration: Pick<TenantConfig\["registration"\], "identificationTypes">/);
+assert.match(registerForm, /tenantConfig\.registration\.identificationTypes\.map/);
+assert.match(patientActions, /tenantConfig\.registration\.identificationTypes\.includes/);
 assert.match(layout, /config\.identity\.logoUrl/);
+assert.match(layout, /description: config\.identity\.description/);
 assert.match(authFrame, /useTenantConfig\(\)/);
 assert.match(authFrame, /tenantConfig\.locale\.language/);
 assert.match(authFrame, /tenantConfig\.identity\.displayName/);
