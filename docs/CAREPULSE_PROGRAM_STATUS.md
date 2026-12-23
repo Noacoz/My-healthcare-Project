@@ -1,10 +1,22 @@
 # CarePulse program status
 
-**Current phase:** Phase 1 — tenant configuration foundation  
+**Current phase:** Phase 2 — admin intelligence widget registry and aggregate services  
 **Last updated:** 24 December 2026  
 **Owner decision:** proceed without staging  
-**Last merged PR:** #69 — tenant auth branding and locale formatting  
-**Main commit:** 5e98ad3be2b51d3167f2e9c13987fe5169a91397
+**Last merged PR:** #71 — tenant registration identity-type configuration  
+**Main commit:** 81129705a226dc0d1469aebe79851936c38a5c01
+
+## Latest merge evidence — PR #71
+- Exact PR head: 0adce1d6e8fb55908b0815fbac97a1d15ffd6727.
+- CarePulse quality run #760 / 51443007332 — SUCCESS; verify job 158964964953.
+- Security Scans run #205 / 51443007274 — SUCCESS; CodeQL job 158964962707 and Gitleaks job 158964963428.
+- Auth UI verification run #82 / 51443007348 — SUCCESS; job 158964964509.
+- Merge commit: 81129705a226dc0d1469aebe79851936c38a5c01.
+- Production deployment dpl_8V2fc8RuEPtwkjBg5NQRJbwiyxAx — READY.
+- Post-READY runtime errors (1 hour): none. Deployment error/fatal logs (15 minutes): none.
+- Signed-out smoke test: **not run, owner-side check**.
+- Rollback target immediately before PR #71: dpl_DqmqogJJhHtWCyna6P51oHBUcQNR, commit 5e98ad3be2b51d3167f2e9c13987fe5169a91397.
+- No Appwrite schema/data/permissions, Vercel settings/environment variables or secrets changed.
 
 ## Latest merge evidence — PR #69
 - Exact PR head: 2d67992d41f44691f80b9de418328338b36cd2b4.
@@ -58,12 +70,12 @@
 
 ## Phase gates, accepted items and blockers
 - Phase 0: complete under the owner's exact-head GitHub Actions G1 decision. Main branch protection remains disabled; no rulesets were changed.
-- Phase 1: in progress. PRs #63–#69 establish strict schema/defaults, gated private storage and audit, identity/language/phone-country integration, gated color consumption, support/policy/terminology consumers, tenant auth branding and locale formatting. PR #71 is applying the remaining validated registration identity-type configuration.
+- Phase 1 code foundation: **complete**. PR #71 added the validated tenant registration identity-type allowlist while preserving current defaults. TENANT_CONFIG_ENABLED remains false by default; production tenant_settings provisioning and authenticated patient/doctor acceptance remain blocked under the recorded owner decisions.
 - NEXT_PUBLIC_ENDPOINT and NEXT_PUBLIC_BUCKET_ID are accepted non-secret identifiers for the per-hospital build model. They are **not Phase 1 blockers** and must not be migrated.
 - Production tenant_settings provisioning remains **BLOCKED** until an owner-approved backup/export exists. No production schema/data/permissions changes.
 - Authenticated patient/doctor acceptance remains **BLOCKED** because the owner chose proceed without staging. No staging project will be created.
 - Module visibility and dashboard layout configuration are reserved for the Phase 2 widget registry; clinic_scheduling_rules remains the authoritative appointment timezone source. No duplicate scheduling-default record will be introduced.
-- Phase 2 has not started. Phase 3 widget code and fixture/unit tests may start after Phase 2; authenticated patient/doctor acceptance remains blocked. Phases 4–9 remain not started under owner instruction.
+- Phase 2 is in progress: this PR adds the role-aware admin widget registry, paginated aggregate services and <5-cell suppression behind a default-off flag. Phase 3 widget code and fixture tests may start after Phase 2; authenticated patient/doctor acceptance remains blocked. Phases 4–9 remain not started.
 - PR #70 was closed unmerged because PR #69 already covered auth-brand substitution; no PR #70 changes reached main or Production.
 - No PHI may leave the system. No external LLM use or activation is authorised. No Vercel environment/settings/key/permission changes are authorised.
 
