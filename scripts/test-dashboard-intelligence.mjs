@@ -50,8 +50,8 @@ const statusCells = aggregateAppointmentStatus([
   ...Array.from({ length: 2 }, () => ({ status: "pending" })),
   ...Array.from({ length: 8 }, () => ({ status: "scheduled" })),
   ...Array.from({ length: 12 }, () => ({ status: "completed" })),
-  ...Array.from({ length: 5 }, () => ({ status: "no_show" })),
-  ...Array.from({ length: 5 }, () => ({ status: "cancelled" })),
+  ...Array.from({ length: 10 }, () => ({ status: "no_show" })),
+  ...Array.from({ length: 10 }, () => ({ status: "cancelled" })),
 ]);
 assert.ok(statusCells.every((cell) => cell.suppressed || cell.value >= 5));
 assert.equal(statusCells.find((cell) => cell.key === "pending")?.value, null);
