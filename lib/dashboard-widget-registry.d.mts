@@ -14,6 +14,6 @@ export function isAdminIntelligenceEnabled(
 export function resolveDashboardWidgets(args: {
   role: string;
   permissions?: Iterable<string>;
-  modules?: Readonly<Record<string, boolean>>;
+  modules?: { appointments?: boolean };
   layout?: readonly string[];
 }): AdminDashboardWidgetDefinition[];
