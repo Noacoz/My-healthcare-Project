@@ -68,7 +68,16 @@ try {
         });
         return result.violations
           .filter((item) => item.impact === "serious" || item.impact === "critical")
-          .map((item) => ({ id: item.id, impact: item.impact, description: item.description, nodes: item.nodes.length }));
+          .map((item) => ({
+            id: item.id,
+            impact: item.impact,
+            description: item.description,
+            nodes: item.nodes.map((node) => ({
+              target: node.target,
+              html: node.html,
+              failureSummary: node.failureSummary,
+            })),
+          }));
       });
       violations.push({ width, theme, violations: pageViolations });
       assert.deepEqual(pageViolations, [], "Serious/critical accessibility violations at " + width + "px (" + theme + ").");
