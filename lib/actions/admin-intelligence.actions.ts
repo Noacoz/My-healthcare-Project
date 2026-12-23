@@ -28,7 +28,7 @@ function getCutoffDate(months = RANGE_MONTHS) {
   return date.toISOString();
 }
 
-async function readAggregateSource(tableId, dateField, selectedFields) {
+async function readAggregateSource(tableId: string | undefined, dateField: string, selectedFields: string[]) {
   if (!DATABASE_ID || !tableId) throw new Error("AGGREGATE_SOURCE_NOT_CONFIGURED");
   const cutoff = getCutoffDate();
   const upperBound = new Date().toISOString();
@@ -49,7 +49,7 @@ async function readAggregateSource(tableId, dateField, selectedFields) {
   );
 }
 
-function getErrorMetadata(error) {
+function getErrorMetadata(error: unknown) {
   const appwriteError = error as { code?: number; type?: string };
   return { code: appwriteError?.code, type: appwriteError?.type };
 }
