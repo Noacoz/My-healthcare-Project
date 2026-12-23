@@ -10,6 +10,9 @@ import { getPatientPortalData } from "@/lib/actions/portal.actions";
 import { getMyAppointmentWaitlist } from "@/lib/actions/waitlist.actions";
 import { requirePatient } from "@/lib/auth";
 import { getClinicSchedulingRules } from "@/lib/clinic-scheduling-rules";
+import { getTenantConfig } from "@/lib/server/tenant-settings";
+import { isTenantConfigEnabled } from "@/lib/tenant-config-schema.mjs";
+import { getTenantIntlLocale } from "@/lib/tenant-locale.mjs";
 import { formatDateTime } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -18,7 +21,8 @@ export default async function PatientAppointmentsPage({ params }: SearchParamPro
   const { userId } = await params;
   const account = await requirePatient().catch(() => redirect("/"));
   if (account.$id !== userId) redirect("/");
-  const [data, waitlist, rules] = await Promise.all([getPatientPortalData(), getMyAppointmentWaitlist(), getClinicSchedulingRules()]);
+  const [data, waitlist, rules, tenantConfig] = await Promise.all([getPatientPortalData(), getMyAppointmentWaitlist(), getClinicSchedulingRules(), getTenantConfig()]);
+  const dateLocale = getTenantIntlLocale(tenantConfig.locale.language, isTenantConfigEnabled()) ?? "en-US";
   if (!data.patient) redirect("/patients/" + account.$id + "/register");
   const rows = data.appointments as Array<{
     $id: string; schedule: string | Date; status: Status; primaryPhysician: string; reason: string;
@@ -37,7 +41,7 @@ export default async function PatientAppointmentsPage({ params }: SearchParamPro
           rows.map(row => {
             const editable = ["pending", "scheduled"].includes(row.status);
             return <article key={row.$id} className="space-y-3 rounded-2xl border border-dark-400 bg-dark-200 p-5">
-              <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start"><div><h2 className="font-semibold">Dr. {row.primaryPhysician}</h2><p className="mt-1 text-sm text-dark-700">{formatDateTime(row.schedule).dateTime}</p><p className="mt-2 text-sm">{row.reason}</p>{row.cancellationReason && <p className="mt-2 text-sm text-red-300">Cancellation reason: {row.cancellationReason}</p>}</div><StatusBadge status={row.status} /></div>
+              <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start"><div><h2 className="font-semibold">Dr. {row.primaryPhysician}</h2><p className="mt-1 text-sm text-dark-700">{formatDateTime(row.schedule, rules.timezone, dateLocale).dateTime}</p><p className="mt-2 text-sm">{row.reason}</p>{row.cancellationReason && <p className="mt-2 text-sm text-red-300">Cancellation reason: {row.cancellationReason}</p>}</div><StatusBadge status={row.status} /></div>
               {editable && !["doctor_proposed", "patient_requested"].includes(String(row.rescheduleStatus || "")) && <PatientAppointmentControls
                 appointmentId={row.$id}
                 timezone={rules.timezone}
