@@ -73,6 +73,20 @@ jobs:
       - name: Run responsive, privacy and axe checks
         run: node tests/clinical-intelligence-ui/smoke.mjs
 
+      - name: Verify fixture route is disabled without the CI-only flag
+        run: |
+          env -u CAREPULSE_FIXTURE_PREVIEW_ENABLED npm run start -- --hostname 127.0.0.1 --port 3001 > /tmp/carepulse-fixture-disabled.log 2>&1 &
+          for attempt in $(seq 1 45); do
+            if curl --silent http://127.0.0.1:3001/ > /dev/null; then break; fi
+            sleep 2
+          done
+          status="$(curl --silent --output /dev/null --write-out "%{http_code}" "http://127.0.0.1:3001/ci-fixtures/clinical-intelligence?theme=light")"
+          if [ "$status" != "404" ]; then
+            cat /tmp/carepulse-fixture-disabled.log
+            echo "Fixture preview must be disabled without CAREPULSE_FIXTURE_PREVIEW_ENABLED; received HTTP $status."
+            exit 1
+          fi
+
       - name: Upload fixture screenshots and accessibility evidence
         if: always()
         uses: actions/upload-artifact@v4
