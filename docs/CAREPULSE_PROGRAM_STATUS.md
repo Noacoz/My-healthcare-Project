@@ -1,10 +1,22 @@
 # CarePulse program status
 
-**Current phase:** Phase 1 — tenant configuration foundation  
+**Current phase:** Phase 2 — admin intelligence widget registry  
 **Last updated:** 24 December 2026  
 **Owner decision:** proceed without staging  
-**Last merged PR:** #69 — tenant auth branding and locale formatting  
-**Main commit:** 5e98ad3be2b51d3167f2e9c13987fe5169a91397
+**Last merged PR:** #71 — configurable registration identification options  
+**Main commit:** 81129705a226dc0d1469aebe79851936c38a5c01
+
+## Latest merge evidence — PR #71
+- Exact PR head: 0adce1d6e8fb55908b0815fbac97a1d15ffd6727.
+- CarePulse quality run #760 / 51443007332 — SUCCESS; verify job 158964964953.
+- Security Scans run #205 / 51443007274 — SUCCESS; CodeQL job 158964962707 and Gitleaks job 158964963428.
+- Auth UI verification run #82 / 51443007348 — SUCCESS; job 158964964509 (type-check, lint, CI-only flag-enabled build, Playwright auth checks, mobile Lighthouse reports and enforcement).
+- Merge commit: 81129705a226dc0d1469aebe79851936c38a5c01.
+- Production deployment dpl_8V2fc8RuEPtwkjBg5NQRJbwiyxAx — **READY** for the exact merge commit.
+- Post-READY runtime error query (1 hour): no runtime errors. Deployment-scoped error/fatal log query (15 minutes): no entries.
+- Signed-out smoke test: **not run, owner-side check**; no browser session was available.
+- Rollback target immediately before PR #71: deployment dpl_DqmqogJJhHtWCyna6P51oHBUcQNR, commit 5e98ad3be2b51d3167f2e9c13987fe5169a91397.
+- No Appwrite schema/data/permissions, Vercel settings/environment variables or secrets changed.
 
 ## Latest merge evidence — PR #69
 - Exact PR head: 2d67992d41f44691f80b9de418328338b36cd2b4.
@@ -51,20 +63,22 @@
 ## Owner questions and environment audit
 - CAREPULSE_SCHEDULE_LOCK_SECRET: Vercel record Ac8p4Aw67B758N0Y attributes creation/update to the Vercel account actor noacoz (user ID yrmOp49BXZRlJwEXcPsUDBL3). The record does **not** identify the human or mechanism that generated the secret value. The value was not read or disclosed.
 - Vercel variables changed by this assistant: **none**. Environment checks were read-only. NEXT_PUBLIC_AUTH_UI_V2=true predates this work and was not changed.
-- OTP transaction TTL fix commit c9ac1ec734960ba0abe19ea77f61ff89ce434bfb is an ancestor of current production commit 5e98ad3be2b51d3167f2e9c13987fe5169a91397 and is in current production. Rate-limit and verification transactions use **120 seconds**, not 60 seconds.
+- OTP transaction TTL fix commit c9ac1ec734960ba0abe19ea77f61ff89ce434bfb is an ancestor of current production commit 81129705a226dc0d1469aebe79851936c38a5c01 and is in current production. Rate-limit and verification transactions use **120 seconds**, not 60 seconds.
 - CAREPULSE_EXTERNAL_AI_ENABLED is absent from the connected Vercel project listing (hidden Production variable count 0). GROQ_API_KEY exists but cannot bypass approval/privacy gates. With external AI off, “Ask CarePulse AI” gives fixed-topic local guidance, does not send free-text or chat-history prompts to an LLM, and appointment metrics remain disabled.
 - PR #61 (open, not merged): ESLint global ignores for local .appwrite-fix-backup/** and .appwrite-fix-audit/** archives. Exact-head quality #713 / 51042798467 and Security Scans #158 / 51042798480 passed; outside current authorised scope.
 - PR #62 (open, not merged): standalone App Router global-error fallback preserving Sentry capture. Exact-head quality #718 / 51056218098 and Security Scans #163 / 51056218084 passed; outside current authorised Phase 1–3 scope.
 
 ## Phase gates, accepted items and blockers
 - Phase 0: complete under the owner's exact-head GitHub Actions G1 decision. Main branch protection remains disabled; no rulesets were changed.
-- Phase 1: in progress. PRs #63–#69 establish strict schema/defaults, gated private storage and audit, identity/language/phone-country integration, gated color consumption, support/policy/terminology consumers, tenant auth branding and locale formatting. PR #71 is applying the remaining validated registration identity-type configuration.
+- Phase 1: **complete at the code/configuration level**. PRs #63–#71 establish strict schema/defaults, gated private storage and audit, tenant identity/brand/support/legal/locale/phone/terminology/registration configuration, server-side settings authorization/audit and regression coverage. The feature remains default-off.
+- Phase 1 retained items are explicit: clinic_scheduling_rules remains the sole source of clinic scheduling/timezone defaults; the department catalogue remains an onboarding starter pack; gender remains the application-controlled Male/Female/Other enum; legacy doctor demo constants/assets remain retained until a complete import-graph review proves they can be removed; worker URL/cron remain deployment infrastructure.
 - NEXT_PUBLIC_ENDPOINT and NEXT_PUBLIC_BUCKET_ID are accepted non-secret identifiers for the per-hospital build model. They are **not Phase 1 blockers** and must not be migrated.
 - Production tenant_settings provisioning remains **BLOCKED** until an owner-approved backup/export exists. No production schema/data/permissions changes.
 - Authenticated patient/doctor acceptance remains **BLOCKED** because the owner chose proceed without staging. No staging project will be created.
 - Module visibility and dashboard layout configuration are reserved for the Phase 2 widget registry; clinic_scheduling_rules remains the authoritative appointment timezone source. No duplicate scheduling-default record will be introduced.
-- Phase 2 has not started. Phase 3 widget code and fixture/unit tests may start after Phase 2; authenticated patient/doctor acceptance remains blocked. Phases 4–9 remain not started under owner instruction.
+- Phase 2 is in progress: PR #75 builds a default-off, permission-aware admin widget registry, deterministic server-side aggregates, bounded server pagination and small-cell suppression using fixture tests. CAREPULSE_ADMIN_INTELLIGENCE_ENABLED defaults false; no Vercel environment variable was set.
+- Phase 3 patient/doctor widget code and fixture/unit tests may start only after Phase 2. Authenticated patient/doctor acceptance remains blocked because no staging project is authorised. Phases 4–9 remain not started under owner instruction.
 - PR #70 was closed unmerged because PR #69 already covered auth-brand substitution; no PR #70 changes reached main or Production.
 - No PHI may leave the system. No external LLM use or activation is authorised. No Vercel environment/settings/key/permission changes are authorised.
 
-**Next step:** continue Phase 1 completion with exact-head source inventory and regression gates; once Phase 1 is closed, begin Phase 2 widget registry and admin aggregates.
+**Next step:** complete Phase 2 exact-head quality/security gates and fixture verification, then stop and report as instructed.
