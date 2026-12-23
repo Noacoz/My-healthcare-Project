@@ -3,37 +3,55 @@
 **Current phase:** Phase 1 — tenant configuration foundation  
 **Last updated:** 24 December 2026  
 **Owner decision:** proceed without staging  
-**Last merged PR:** #68 — configured terminology and support details  
-**Main commit:** df0bdc31d9d7bd50809ce76e540dac0e611c34a0
+**Last merged PR:** #67 — gated tenant brand colors  
+**Main commit:** 474bc93cc0ca835d57e1467bf111c18a8f8bc7eb
 
-## Latest merge — PR #68
-- Exact head 115c96bacbc1c075d05f9612466a0c8a18b9849d; quality #751 / 51439233275 SUCCESS (job 158951947973); Security #196 / 51439233280 SUCCESS (CodeQL 158951947766, Gitleaks 158951948452); Auth UI #76 / 51439233333 SUCCESS (job 158951949035).
-- Merge commit df0bdc31d9d7bd50809ce76e540dac0e611c34a0; production deployment dpl_2DQ3KQh6mmZecEKCZh5tEv4hwNXb READY.
-- Post-READY runtime errors: none in 1-hour query; deployment error/fatal logs: none in 15-minute query.
-- Signed-out smoke test: **not run, owner-side check**. Rollback target immediately before #68: dpl_9GQEFmmYp5xxCu9HxUBRqNdzuEnV, commit 474bc93cc0ca835d57e1467bf111c18a8f8bc7eb.
+## Latest merge evidence — PR #68
+- Exact PR head: 115c96bacbc1c075d05f9612466a0c8a18b9849d.
+- CarePulse quality run #750 / 51439233275 — SUCCESS; verify job 158951947973.
+- Security Scans run #195 / 51439233280 — SUCCESS; CodeQL job 158951947766 and Gitleaks job 158951948452.
+- Auth UI verification run #76 / 51439233333 — SUCCESS; job 158951949035 (type-check, lint, CI-only flag-enabled build, Playwright auth page checks, mobile Lighthouse reports and enforcement).
+- Merge commit: df0bdc31d9d7bd50809ce76e540dac0e611c34a0.
+- Production deployment dpl_2DQ3KQh6mmZecEKCZh5tEv4hwNXb — **READY** for the exact merge commit.
+- Post-READY runtime error query (1 hour): no runtime errors. Deployment-scoped error/fatal log query (15 minutes): no entries.
+- Signed-out smoke test: **not run, owner-side check**; no browser session was available.
+- Rollback target immediately before PR #68: deployment dpl_9GQEFmmYp5xxCu9HxUBRqNdzuEnV, commit 474bc93cc0ca835d57e1467bf111c18a8f8bc7eb.
 - No Appwrite schema/data/permissions, Vercel settings/environment variables or secrets changed.
 
-## Prior Phase 1 merges
-- PR #67: exact head d1a384b8a50aa2436d085ecb09f706ced47abff8; quality #749 / 51437717512, security #194 / 51437717582, Auth UI #75 / 51437717578 all SUCCESS. Merge 474bc93cc0ca835d57e1467bf111c18a8f8bc7eb; deployment dpl_9GQEFmmYp5xxCu9HxUBRqNdzuEnV READY; runtime clean. Rollback target: dpl_D9oVNdH4KFVq2B5kwjSS3kAH7WgL, commit 98566d7bbe58a76d2fabc2e28fef4524bd34e6f0.
-- PR #66: exact head 7984e003b36aad4179e9df0f0c06671e7c8de05e; quality #747 / 51436078987, security #192 / 51436079130, Auth UI #74 / 51436079002 all SUCCESS. Merge 98566d7bbe58a76d2fabc2e28fef4524bd34e6f0; deployment dpl_D9oVNdH4KFVq2B5kwjSS3kAH7WgL READY; runtime clean. Rollback target: dpl_BMNXVjEfN9ZeEm6SYMecrRZfAdJL, commit 3d4a16a15dad3a4a59361d740a04bae2eee682ff.
-- PR #65: exact head 77b611b5b0380dad98eba5096cb7dea5792ca68e; quality #745 / 51360463970, security #190 / 51360464167, Auth UI #73 / 51360464013 all SUCCESS. Merge 3d4a16a15dad3a4a59361d740a04bae2eee682ff; deployment dpl_BMNXVjEfN9ZeEm6SYMecrRZfAdJL READY; runtime clean. Rollback target: dpl_EBh7PSvNXRTJiBTXrM7rqGsbZ94E, commit 25be485ec5637df49c2ccc5263739f09cca6a3d7.
-- PR #65 flag: TENANT_CONFIG_ENABLED, default **false**. Empty-config proof: scripts/test-tenant-config.mjs, assertion “empty tenant fallback snapshot must remain stable”. PR #65 confirmed **no Appwrite schema change**.
-- PR #64 merge 25be485ec5637df49c2ccc5263739f09cca6a3d7; deployment dpl_EBh7PSvNXRTJiBTXrM7rqGsbZ94E READY; rollback target dpl_9CnwKr6XntSK8jXR8afMHhjQcK6Z, commit 08014203547268e82cdaee1858eadbf4ce29e8a2.
+## Latest merge evidence — PR #67
+- Exact PR head: d1a384b8a50aa2436d085ecb09f706ced47abff8.
+- CarePulse quality run #749 / 51437717512 — SUCCESS; verify job 158946768105 (unit tests, ESLint, TypeScript and Next production build).
+- Security Scans run #194 / 51437717582 — SUCCESS; CodeQL job 158946768439 and Gitleaks job 158946768995.
+- Auth UI verification run #75 / 51437717578 — SUCCESS; job 158946768660 (type-check, lint, CI-only flag-enabled build, Playwright auth checks, four mobile Lighthouse reports and enforcement).
+- Merge commit: 474bc93cc0ca835d57e1467bf111c18a8f8bc7eb.
+- Production deployment dpl_9GQEFmmYp5xxCu9HxUBRqNdzuEnV — READY for the exact merge commit.
+- Post-READY runtime error query (1 hour): no runtime errors. Deployment-scoped error/fatal log query (15 minutes): no entries.
+- Signed-out smoke test: **not run, owner-side check**; no browser session was available for this verification.
+- Rollback target immediately before PR #67: deployment dpl_D9oVNdH4KFVq2B5kwjSS3kAH7WgL, commit 98566d7bbe58a76d2fabc2e28fef4524bd34e6f0.
+- No Appwrite schema/data/permissions, Vercel settings/environment variables or secrets changed.
 
-## Owner questions
-- CAREPULSE_SCHEDULE_LOCK_SECRET: Vercel record Ac8p4Aw67B758N0Y attributes creation/update to account actor noacoz (user ID yrmOp49BXZRlJwEXcPsUDBL3). It does not identify the human or mechanism that generated the value; the value was not read or disclosed.
-- Vercel variables changed by this assistant: **none**. NEXT_PUBLIC_AUTH_UI_V2=true predates this work and was not changed.
-- OTP fix c9ac1ec734960ba0abe19ea77f61ff89ce434bfb is in current production; rate-limit and verification transactions use **120 seconds**, not 60 seconds.
-- CAREPULSE_EXTERNAL_AI_ENABLED is absent from the connected Vercel project listing. GROQ_API_KEY exists but cannot bypass approval/privacy gates. With external AI off, Ask CarePulse AI gives fixed-topic local guidance, sends no free-text/chat-history prompt to an LLM, and appointment metrics remain disabled.
-- PR #61 (open, not merged): ESLint ignores for .appwrite-fix-backup/** and .appwrite-fix-audit/** archives; quality #713 / 51042798467 and security #158 / 51042798480 passed. PR #62 (open, not merged): standalone App Router global-error fallback preserving Sentry capture; quality #718 / 51056218098 and security #163 / 51056218084 passed. Both remain outside authorised scope.
+## Earlier Phase 1 merge evidence
+- PR #66 exact head 7984e003b36aad4179e9df0f0c06671e7c8de05e; quality #747 / 51436078987, security #192 / 51436079130, Auth UI #74 / 51436079002 — all SUCCESS. Merge commit 98566d7bbe58a76d2fabc2e28fef4524bd34e6f0; production deployment dpl_D9oVNdH4KFVq2B5kwjSS3kAH7WgL READY; runtime errors and error/fatal logs clean. Rollback target immediately before #66: dpl_BMNXVjEfN9ZeEm6SYMecrRZfAdJL, commit 3d4a16a15dad3a4a59361d740a04bae2eee682ff. Signed-out smoke test not run, owner-side check.
+- PR #65 exact head 77b611b5b0380dad98eba5096cb7dea5792ca68e; quality #745 / 51360463970, security #190 / 51360464167 (CodeQL 158679082622, Gitleaks 158679082975), Auth UI #73 / 51360464013 — all SUCCESS. Merge commit 3d4a16a15dad3a4a59361d740a04bae2eee682ff; production deployment dpl_BMNXVjEfN9ZeEm6SYMecrRZfAdJL READY; runtime queries clean. Rollback target immediately before #65: dpl_EBh7PSvNXRTJiBTXrM7rqGsbZ94E, commit 25be485ec5637df49c2ccc5263739f09cca6a3d7.
+- PR #65 feature flag: TENANT_CONFIG_ENABLED, default **false** (absent is false). Empty-config proof: scripts/test-tenant-config.mjs, assertion **“empty tenant fallback snapshot must remain stable”**. PR #65 confirmed **no Appwrite schema change** and did not provision tenant_settings.
+- PR #64 merge commit 25be485ec5637df49c2ccc5263739f09cca6a3d7; production deployment dpl_EBh7PSvNXRTJiBTXrM7rqGsbZ94E READY. Rollback target immediately before #64: dpl_9CnwKr6XntSK8jXR8afMHhjQcK6Z, commit 08014203547268e82cdaee1858eadbf4ce29e8a2.
 
-## Phase gates and accepted items
-- Phase 0 complete under owner G1 exact-head GitHub Actions decision; branch protection remains disabled.
-- Phase 1 remains in progress pending tenant-aware auth copy and locale-sensitive date display (PR #69).
-- NEXT_PUBLIC_ENDPOINT and NEXT_PUBLIC_BUCKET_ID are accepted non-secret identifiers under the per-hospital build model; not blockers and must not be migrated.
-- Production tenant_settings provisioning is **BLOCKED** until an owner-approved backup/export exists. No production schema/data/permissions changes.
-- Authenticated patient/doctor acceptance is **BLOCKED** because the owner chose proceed without staging. No staging project will be created.
-- Clinic timezone/scheduling defaults remain from clinic_scheduling_rules. Module visibility/dashboard layouts are Phase 2 widget-registry inputs. Department seed list remains onboarding starter data. Legal ID and gender choices remain platform defaults pending owner-approved jurisdiction/clinical policy. Legacy doctor demo constants are retained until imports can be verified; do not remove speculatively.
-- No PHI leaves the system; no external LLM use; no Vercel env/settings/key/permission changes.
+## Owner questions and environment audit
+- CAREPULSE_SCHEDULE_LOCK_SECRET: Vercel record Ac8p4Aw67B758N0Y attributes creation/update to the Vercel account actor noacoz (user ID yrmOp49BXZRlJwEXcPsUDBL3). The record does **not** identify the human or mechanism that generated the secret value. The value was not read or disclosed.
+- Vercel variables changed by this assistant: **none**. Environment checks were read-only. NEXT_PUBLIC_AUTH_UI_V2=true predates this work and was not changed.
+- OTP transaction TTL fix commit c9ac1ec734960ba0abe19ea77f61ff89ce434bfb is an ancestor of current production commit 474bc93cc0ca835d57e1467bf111c18a8f8bc7eb and is in current production. Rate-limit and verification transactions use **120 seconds**, not 60 seconds.
+- CAREPULSE_EXTERNAL_AI_ENABLED is absent from the connected Vercel project listing (hidden Production variable count 0). GROQ_API_KEY exists but cannot bypass approval/privacy gates. With external AI off, “Ask CarePulse AI” gives fixed-topic local guidance, does not send free-text or chat-history prompts to an LLM, and appointment metrics remain disabled.
+- PR #61 (open, not merged): ESLint global ignores for local .appwrite-fix-backup/** and .appwrite-fix-audit/** archives. Exact-head quality #713 / 51042798467 and Security Scans #158 / 51042798480 passed; outside current authorised scope.
+- PR #62 (open, not merged): standalone App Router global-error fallback preserving Sentry capture. Exact-head quality #718 / 51056218098 and Security Scans #163 / 51056218084 passed; outside current authorised Phase 1–3 scope.
 
-**Next:** finish Phase 1 locale/brand consumers and gates, then Phase 2 widget registry and admin aggregates.
+## Phase gates, accepted items and blockers
+- Phase 0: complete under the owner's exact-head GitHub Actions G1 decision. Main branch protection remains disabled; no rulesets were changed.
+- Phase 1: in progress. PRs #63–#68 establish strict schema/defaults, gated private storage and audit, identity/language/phone-country integration, gated color consumption, and safe support/policy/terminology consumers.
+- NEXT_PUBLIC_ENDPOINT and NEXT_PUBLIC_BUCKET_ID are accepted non-secret identifiers for the per-hospital build model. They are **not Phase 1 blockers** and must not be migrated.
+- Production tenant_settings provisioning remains **BLOCKED** until an owner-approved backup/export exists. No production schema/data/permissions changes.
+- Authenticated patient/doctor acceptance remains **BLOCKED** because the owner chose proceed without staging. No staging project will be created.
+- Module visibility and dashboard layout configuration are reserved for the Phase 2 widget registry; clinic_scheduling_rules remains the authoritative appointment timezone source. No duplicate scheduling-default record will be introduced.
+- Phase 2 has not started. Phase 3 widget code and fixture/unit tests may start after Phase 2; authenticated patient/doctor acceptance remains blocked. Phases 4–9 remain not started under owner instruction.
+- No PHI may leave the system. No external LLM use or activation is authorised. No Vercel environment/settings/key/permission changes are authorised.
+
+**Next step:** continue Phase 1 completion with exact-head source inventory and regression gates; once Phase 1 is closed, begin Phase 2 widget registry and admin aggregates.
