@@ -52,6 +52,7 @@ type AuditInput = {
   resourceId: string;
   patientId?: string;
   summary?: string;
+  transactionId?: string;
 };
 
 export async function createCarePulseNotification(input: NotificationInput): Promise<boolean> {
@@ -108,6 +109,7 @@ export async function createCarePulseAuditEvent(input: AuditInput): Promise<bool
       databaseId: DATABASE_ID,
       tableId: AUDIT_LOG_COLLECTION_ID,
       rowId: ID.unique(),
+      ...(input.transactionId ? { transactionId: input.transactionId } : {}),
       data: {
         actorUserId: input.actorUserId,
         actorRole: input.actorRole,

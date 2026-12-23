@@ -3,7 +3,6 @@ import "server-only";
 import { ID, Query } from "node-appwrite";
 
 import {
-  AUDIT_LOG_COLLECTION_ID,
   DATABASE_ID,
   PROJECT_ID,
   tablesDB,
@@ -14,6 +13,7 @@ import {
   resolveTenantConfig,
   type TenantConfig,
 } from "@/lib/tenant-config-schema.mjs";
+import { createCarePulseAuditEvent } from "@/lib/server/operations";
 import { APPWRITE_TRANSACTION_TTL_SECONDS } from "@/lib/transactional-row";
 import {
   nextTenantSettingsVersion,
@@ -92,7 +92,7 @@ export async function getTenantConfig(): Promise<TenantConfig> {
  */
 export async function saveTenantSettingsVersion(input: unknown, actorUserId: string) {
   if (!isTenantConfigEnabled()) throw new Error("TENANT_CONFIG_DISABLED");
-  if (!DATABASE_ID || !AUDIT_LOG_COLLECTION_ID || !getTenantId() || !actorUserId) {
+  if (!DATABASE_ID || !getTenantId() || !actorUserId) {
     throw new Error("TENANT_SETTINGS_STORAGE_NOT_CONFIGURED");
   }
 
@@ -153,20 +153,16 @@ export async function saveTenantSettingsVersion(input: unknown, actorUserId: str
       transactionId: transaction.$id,
     });
 
-    await tablesDB.createRow({
-      databaseId: DATABASE_ID,
-      tableId: AUDIT_LOG_COLLECTION_ID,
-      rowId: ID.unique(),
-      data: {
-        actorUserId,
-        actorRole: "admin",
-        action: "tenant.settings_saved",
-        resourceType: "tenant_settings",
-        resourceId: String(savedRow.$id),
-        summary: "Administrator saved a tenant settings version.",
-      },
+    const auditWritten = await createCarePulseAuditEvent({
+      actorUserId,
+      actorRole: "admin",
+      action: "tenant.settings_saved",
+      resourceType: "tenant_settings",
+      resourceId: String(savedRow.$id),
+      summary: "Administrator saved a tenant settings version.",
       transactionId: transaction.$id,
     });
+    if (!auditWritten) throw new Error("TENANT_SETTINGS_AUDIT_WRITE_FAILED");
 
     await tablesDB.updateTransaction({
       transactionId: transaction.$id,
