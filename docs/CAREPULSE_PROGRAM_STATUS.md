@@ -1,6 +1,6 @@
 # CarePulse program status
 
-**Current phase:** Phase 1 — tenant configuration foundation  
+**Current phase:** Phase 2 — admin intelligence widget registry and aggregate services  
 **Last updated:** 24 December 2026  
 **Owner decision:** proceed without staging  
 **Last merged PR:** #67 — gated tenant brand colors  
