@@ -1,13 +1,13 @@
 
 import { AdminAppointmentsTable } from "@/components/admin/AdminAppointmentsTable";
-import { AdminOperationsActivity } from "@/components/admin/AdminOperationsActivity";
 import { AdminIntelligenceWidgetGrid } from "@/components/admin/AdminIntelligenceWidgetGrid";
+import { AdminOperationsActivity } from "@/components/admin/AdminOperationsActivity";
 import { DashboardActionCenter } from "@/components/dashboard/DashboardActionCenter";
 import { DashboardAnalytics } from "@/components/dashboard/DashboardAnalytics";
 import { PasskeyModal } from "@/components/PasskeyModal";
 import { StatCard } from "@/components/StatCard";
-import { getAdminAppointmentAnalytics, getAdminPatientRegistrationAnalytics } from "@/lib/actions/analytics.actions";
 import { getAdminIntelligenceSnapshot } from "@/lib/actions/admin-intelligence.actions";
+import { getAdminAppointmentAnalytics, getAdminPatientRegistrationAnalytics } from "@/lib/actions/analytics.actions";
 import { getRecentAppointmentList } from "@/lib/actions/appointment.actions";
 import { getAdminAuditTrail } from "@/lib/actions/audit.actions";
 import { getAdminServiceCatalog } from "@/lib/actions/catalog.actions";
