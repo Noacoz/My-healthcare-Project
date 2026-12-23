@@ -3,8 +3,8 @@
 **Current phase:** Phase 1 — tenant configuration foundation  
 **Last updated:** 24 December 2026  
 **Owner decision:** proceed without staging  
-**Last merged PR:** #67 — gated tenant brand colors  
-**Main commit:** 474bc93cc0ca835d57e1467bf111c18a8f8bc7eb
+**Last merged PR:** #68 — configured support, policy links and dashboard terminology  
+**Main commit:** df0bdc31d9d7bd50809ce76e540dac0e611c34a0
 
 ## Latest merge evidence — PR #68
 - Exact PR head: 115c96bacbc1c075d05f9612466a0c8a18b9849d.
@@ -46,8 +46,9 @@
 
 ## Phase gates, accepted items and blockers
 - Phase 0: complete under the owner's exact-head GitHub Actions G1 decision. Main branch protection remains disabled; no rulesets were changed.
-- Phase 1: in progress. PRs #63–#68 establish strict schema/defaults, gated private storage and audit, identity/language/phone-country integration, gated color consumption, and safe support/policy/terminology consumers.
+- Phase 1: in progress. PRs #63–#68 establish strict schema/defaults, gated private storage and audit, identity/language/phone-country integration, gated color consumption, and safe support/policy/terminology consumers. PR #69 adds tenant-controlled identification-type options and tenant-name substitution across auth copy and metadata.
 - NEXT_PUBLIC_ENDPOINT and NEXT_PUBLIC_BUCKET_ID are accepted non-secret identifiers for the per-hospital build model. They are **not Phase 1 blockers** and must not be migrated.
+- Gender values remain the application-controlled Male/Female/Other enum for compatibility with the existing patient data model; they are not tenant-editable. Identification-type choices are tenant-configurable and server-validated.
 - Production tenant_settings provisioning remains **BLOCKED** until an owner-approved backup/export exists. No production schema/data/permissions changes.
 - Authenticated patient/doctor acceptance remains **BLOCKED** because the owner chose proceed without staging. No staging project will be created.
 - Module visibility and dashboard layout configuration are reserved for the Phase 2 widget registry; clinic_scheduling_rules remains the authoritative appointment timezone source. No duplicate scheduling-default record will be introduced.
