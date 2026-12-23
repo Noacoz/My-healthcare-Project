@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { DEFAULT_TENANT_CONFIG, isTenantConfigEnabled, parseTenantConfig, resolveTenantConfig } from "../lib/tenant-config-schema.mjs";
+
 import { tenantSettingsMigration, assertTenantSettingsMigrationTarget } from "../migrations/tenant-settings.mjs";
 
 const snapshot = JSON.stringify({
