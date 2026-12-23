@@ -62,6 +62,8 @@ jobs:
         run: npm run build
 
       - name: Start synthetic preview build
+        env:
+          CAREPULSE_FIXTURE_PREVIEW_ENABLED: "true"
         run: |
           npm run start -- --hostname 127.0.0.1 > /tmp/carepulse-clinical-fixtures.log 2>&1 &
           for attempt in $(seq 1 45); do
