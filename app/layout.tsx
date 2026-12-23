@@ -29,10 +29,8 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const [nonce, tenantConfig] = await Promise.all([
-    headers().then((value) => value.get("x-nonce") || undefined),
-    getTenantConfig(),
-  ]);
+  const nonce = (await headers()).get("x-nonce") || undefined;
+  const tenantConfig = await getTenantConfig();
 
   return (
     <html lang={tenantConfig.locale.language}>
