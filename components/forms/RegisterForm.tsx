@@ -8,12 +8,12 @@ import { type Resolver, useForm } from "react-hook-form";
 import { z } from "zod";
 
 import { useAuthCopy } from "@/components/auth/AuthFrame";
+import { useTenantConfig } from "@/components/tenant/TenantConfigProvider";
 import { Form, FormControl } from "@/components/ui/form";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { SelectItem } from "@/components/ui/select";
 import { GenderOptions, PatientFormDefaultValues } from "@/constants";
-import { useTenantConfig } from "@/components/tenant/TenantConfigProvider";
 import { registerPatient } from "@/lib/actions/patient.actions";
 import { PatientFormValidation } from "@/lib/validation";
 
