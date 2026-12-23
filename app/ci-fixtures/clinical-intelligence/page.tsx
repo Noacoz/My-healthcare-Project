@@ -1,5 +1,6 @@
-import { notFound } from "next/navigation";
 import { env as runtimeEnv } from "node:process";
+
+import { notFound } from "next/navigation";
 
 import { DoctorIntelligenceWidgets } from "@/components/clinical-intelligence/DoctorIntelligenceWidgets";
 import { PatientIntelligenceWidgets } from "@/components/clinical-intelligence/PatientIntelligenceWidgets";
