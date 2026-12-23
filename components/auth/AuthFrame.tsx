@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 
+import { useTenantConfig } from "@/components/tenant/TenantConfigProvider";
 import { AUTH_UI_COPY, type AuthLanguage, type AuthMode } from "@/lib/auth-ui-copy";
 
 type AuthContextValue = { copy: (typeof AUTH_UI_COPY)["en"]; language: AuthLanguage };
@@ -13,7 +14,9 @@ export function useAuthCopy() {
 }
 
 export function AuthFrame({ mode, children, wide = false }: { mode: AuthMode; children: ReactNode; wide?: boolean }) {
-  const [language, setLanguage] = useState<AuthLanguage>("en");
+  const tenantConfig = useTenantConfig();
+  const tenantName = tenantConfig.identity.displayName;
+  const [language, setLanguage] = useState<AuthLanguage>(tenantConfig.locale.language);
   const [theme, setTheme] = useState<"system" | "light" | "dark">("system");
   const [systemTheme, setSystemTheme] = useState<"light" | "dark">("dark");
   const copy = AUTH_UI_COPY[language];
@@ -32,9 +35,9 @@ export function AuthFrame({ mode, children, wide = false }: { mode: AuthMode; ch
     <AuthUIContext.Provider value={{ copy, language }}>
       <div className="auth-v2" lang={language} data-theme={resolvedTheme} data-mode={mode}>
         <header className="authv2-header">
-          <Link className="authv2-brand" href="/" aria-label="CarePulse home">
+          <Link className="authv2-brand" href="/" aria-label={`${tenantName} home`}>
             <span className="authv2-brand-mark" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M4 21h9l4-8 6 16 5-10h8" /></svg></span>
-            <span>CarePulse</span>
+            <span>{tenantName}</span>
           </Link>
           <div className="authv2-header-actions">
             <span className="authv2-concept-label">{content.portalLabel}</span>
@@ -78,7 +81,7 @@ export function AuthFrame({ mode, children, wide = false }: { mode: AuthMode; ch
             </div>
           </section>
         </main>
-        <footer className="authv2-footer"><span>© {new Date().getFullYear()} CarePulse</span><span>{copy.footer}</span></footer>
+        <footer className="authv2-footer"><span>© {new Date().getFullYear()} {tenantName}</span><span>{copy.footer.replace("CarePulse", tenantName)}</span></footer>
       </div>
     </AuthUIContext.Provider>
   );

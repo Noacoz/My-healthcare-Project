@@ -1,0 +1,31 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+import { DEFAULT_TENANT_CONFIG, isTenantConfigEnabled, resolveTenantConfig } from "../lib/tenant-config-schema.mjs";
+
+const emptyConfig = resolveTenantConfig({});
+assert.deepEqual(emptyConfig, DEFAULT_TENANT_CONFIG);
+assert.equal(emptyConfig.identity.displayName, "CarePulse");
+assert.equal(emptyConfig.locale.language, "en");
+assert.equal(isTenantConfigEnabled({}), false);
+assert.equal(isTenantConfigEnabled({ TENANT_CONFIG_ENABLED: "false" }), false);
+
+const [layout, authFrame, dashboardShell, provider] = await Promise.all([
+  readFile(new URL("../app/layout.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../components/auth/AuthFrame.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../components/dashboard/DashboardShell.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../components/tenant/TenantConfigProvider.tsx", import.meta.url), "utf8"),
+]);
+
+assert.match(layout, /getTenantConfig\(\)/);
+assert.match(layout, /TenantConfigProvider config=\{\{/);
+assert.match(layout, /title: config\.identity\.displayName/);
+assert.match(layout, /config\.identity\.logoUrl/);
+assert.match(authFrame, /useTenantConfig\(\)/);
+assert.match(authFrame, /tenantConfig\.locale\.language/);
+assert.match(authFrame, /tenantConfig\.identity\.displayName/);
+assert.match(dashboardShell, /useTenantConfig\(\)/);
+assert.match(dashboardShell, /tenantConfig\.identity\.displayName/);
+assert.match(provider, /createContext<TenantClientConfig \| null>/);
+
+console.log("Tenant brand and auth locale migration defaults and integration guards passed.");

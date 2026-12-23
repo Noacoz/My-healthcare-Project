@@ -14,6 +14,7 @@ import { DoctorWaitlistActivity } from "@/components/doctor/DoctorWaitlistActivi
 import { LogoutButton } from "@/components/LogoutButton";
 import { NotificationCenter } from "@/components/notifications/NotificationCenter";
 import { PatientWaitlistActivity } from "@/components/patient/PatientWaitlistActivity";
+import { useTenantConfig } from "@/components/tenant/TenantConfigProvider";
 
 type DashboardRole = "admin" | "doctor" | "patient";
 type NavigationItem = { href: string; label: string; icon: LucideIcon; permission?: string };
@@ -100,20 +101,22 @@ export function DashboardShell({
   appointmentRequestsEnabled?: boolean;
 }) {
   const pathname = usePathname();
+  const tenantConfig = useTenantConfig();
+  const tenantName = tenantConfig.identity.displayName;
   const config = getNavigation(role, patientUserId, adminPermissions);
 
   return (
     <div className="cp-dashboard">
       <aside className="cp-sidebar">
-        <Link href="/" className="cp-brand" aria-label="CarePulse home">
+        <Link href="/" className="cp-brand" aria-label={`${tenantName} home`}>
           <span className="cp-brand-mark"><HeartPulse size={22} strokeWidth={2.2} /></span>
-          <span>Care<span>Pulse</span></span>
+          <span>{tenantName === "CarePulse" ? <>Care<span>Pulse</span></> : tenantName}</span>
         </Link>
         <div className="cp-sidebar-caption">{config.label}</div>
         <SidebarLinks items={config.items} pathname={pathname} role={role} />
         <div className="cp-sidebar-footer">
           <div className="cp-sidebar-footer-icon"><Activity size={18} /></div>
-          <div><p>CarePulse workspace</p><span>Secure clinical operations</span></div>
+          <div><p>{tenantName} workspace</p><span>Secure clinical operations</span></div>
         </div>
       </aside>
 
@@ -130,7 +133,7 @@ export function DashboardShell({
               </div>
             </details>
             <div>
-              <p className="cp-topbar-eyebrow">CarePulse / {config.label}</p>
+              <p className="cp-topbar-eyebrow">{tenantName} / {config.label}</p>
               <p className="cp-topbar-title">
                 {role === "admin" ? "Clinic overview" : role === "doctor" ? "Doctor dashboard" : "Your health"}
               </p>
@@ -143,7 +146,7 @@ export function DashboardShell({
             {role === "doctor" && <DoctorWaitlistActivity />}
             {role === "patient" && <PatientWaitlistActivity />}
             {crossRoleAccess && (
-              <nav aria-label="Switch CarePulse portal" className="flex flex-wrap items-center gap-2">
+              <nav aria-label={`Switch ${tenantName} portal`} className="flex flex-wrap items-center gap-2">
                 <Link href="/admin" className="text-xs font-semibold text-green-300 transition hover:text-white">Admin</Link>
                 <Link href="/doctor" className="text-xs font-semibold text-green-300 transition hover:text-white">Doctor</Link>
                 {patientUserId && (

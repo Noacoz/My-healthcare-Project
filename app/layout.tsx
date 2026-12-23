@@ -6,6 +6,8 @@ import { ThemeProvider } from "next-themes";
 
 import { AuthAwareAssistant } from "@/components/auth/AuthAwareAssistant";
 import { DashboardFeedbackProvider } from "@/components/feedback/DashboardFeedbackProvider";
+import { TenantConfigProvider } from "@/components/tenant/TenantConfigProvider";
+import { getTenantConfig } from "@/lib/server/tenant-settings";
 import { cn } from "@/lib/utils";
 
 const fontSans = FontSans({
@@ -14,24 +16,38 @@ const fontSans = FontSans({
   variable: "--font-sans",
 });
 
-export const metadata: Metadata = {
-  title: "CarePulse",
-  description:
-    "An AI-assisted healthcare management platform with a role-aware assistant for explaining authorised appointment metrics and guiding patients, clinicians, and administrators.",
-  icons: { icon: "/assets/icons/logo-icon.svg" },
-};
+const metadataDescription =
+  "An AI-assisted healthcare management platform with a role-aware assistant for explaining authorised appointment metrics and guiding patients, clinicians, and administrators.";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const config = await getTenantConfig();
+  return {
+    title: config.identity.displayName,
+    description: metadataDescription,
+    icons: { icon: config.identity.logoUrl || "/assets/icons/logo-icon.svg" },
+  };
+}
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const nonce = (await headers()).get("x-nonce") || undefined;
+  const tenantConfig = await getTenantConfig();
 
   return (
-    <html lang="en">
+    <html lang={tenantConfig.locale.language}>
       <body className={cn("min-h-screen bg-dark-300 font-sans antialiased", fontSans.variable)}>
         <ThemeProvider attribute="class" defaultTheme="dark" nonce={nonce}>
-          <DashboardFeedbackProvider>
-            {children}
-            <AuthAwareAssistant />
-          </DashboardFeedbackProvider>
+          <TenantConfigProvider config={{
+            identity: {
+              displayName: tenantConfig.identity.displayName,
+              logoUrl: tenantConfig.identity.logoUrl,
+            },
+            locale: { language: tenantConfig.locale.language },
+          }}>
+            <DashboardFeedbackProvider>
+              {children}
+              <AuthAwareAssistant />
+            </DashboardFeedbackProvider>
+          </TenantConfigProvider>
         </ThemeProvider>
       </body>
     </html>
