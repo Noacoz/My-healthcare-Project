@@ -84,6 +84,7 @@ export type SmartSlot = {
   doctorId?: string;
   doctorName?: string;
   serviceId?: string;
+  patientId?: string;
   startAt: DateInput;
   durationMinutes?: number;
 };
