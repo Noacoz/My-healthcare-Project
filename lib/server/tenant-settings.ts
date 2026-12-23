@@ -7,19 +7,19 @@ import {
   PROJECT_ID,
   tablesDB,
 } from "@/lib/appwrite.config";
+import { createCarePulseAuditEvent } from "@/lib/server/operations";
 import {
   isTenantConfigEnabled,
   parseTenantConfig,
   resolveTenantConfig,
   type TenantConfig,
 } from "@/lib/tenant-config-schema.mjs";
-import { createCarePulseAuditEvent } from "@/lib/server/operations";
-import { APPWRITE_TRANSACTION_TTL_SECONDS } from "@/lib/transactional-row";
 import {
   nextTenantSettingsVersion,
   parseTenantSettingsRow,
   selectActiveTenantSettingsRow,
 } from "@/lib/tenant-settings-core.mjs";
+import { APPWRITE_TRANSACTION_TTL_SECONDS } from "@/lib/transactional-row";
 
 export const TENANT_SETTINGS_TABLE_ID = "tenant_settings";
 const TENANT_SETTINGS_CACHE_TTL_MS = 30_000;

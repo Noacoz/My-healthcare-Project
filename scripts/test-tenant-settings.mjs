@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
+import { DEFAULT_TENANT_CONFIG, resolveTenantConfig } from "../lib/tenant-config-schema.mjs";
 import {
   nextTenantSettingsVersion,
   parseTenantSettingsRow,
   selectActiveTenantSettingsRow,
 } from "../lib/tenant-settings-core.mjs";
-import { DEFAULT_TENANT_CONFIG, resolveTenantConfig } from "../lib/tenant-config-schema.mjs";
 
 assert.deepEqual(parseTenantSettingsRow(null), DEFAULT_TENANT_CONFIG);
 assert.deepEqual(parseTenantSettingsRow({ config: "{}" }), resolveTenantConfig({}));
