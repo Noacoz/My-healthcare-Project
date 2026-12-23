@@ -19,6 +19,7 @@ import {
   tablesDB,
 } from "@/lib/appwrite.config";
 import { requireAdmin, requireAdminPermission, requireDoctor, requirePatient } from "@/lib/auth";
+import { canReleaseClinicalRead } from "@/lib/clinical-audit-gate.mjs";
 import {
   canDoctorAccessMedicalRecord,
   decideMedicalRecordSharingTransition,
@@ -635,6 +636,31 @@ export async function getAssignedPatientClinicalContext(appointmentId: string) {
       };
     }
 
+    const auditRecorded = await createCarePulseAuditEvent({
+      actorUserId: doctor.userId,
+      actorRole: "doctor",
+      action: "clinical.patient_context_viewed",
+      resourceType: "patient",
+      resourceId: String(appointment.userId),
+      patientId: String(appointment.userId),
+      summary: "Assigned doctor requested the patient's clinical context for a confirmed appointment.",
+    });
+    if (!canReleaseClinicalRead(auditRecorded)) {
+      return {
+        ready: false as const,
+        reason: "Patient context is temporarily unavailable because access logging could not be completed. Please retry.",
+        patient: null,
+        consultations: [],
+        recentPrescriptions: [],
+        sharedDocuments: [],
+        prescriptionReconciliationReady: false,
+        vitalReadings: [],
+        vitalsReady: false,
+        labOrders: [],
+        labOrdersReady: false,
+      };
+    }
+
     const patient = await getPatientProfile(String(appointment.userId));
 
     if (!patient) {
@@ -831,16 +857,6 @@ export async function getAssignedPatientClinicalContext(appointmentId: string) {
 
       return age >= 0 && age <= 125 ? age : null;
     })();
-
-    await createCarePulseAuditEvent({
-      actorUserId: doctor.userId,
-      actorRole: "doctor",
-      action: "clinical.patient_context_viewed",
-      resourceType: "patient",
-      resourceId: String(patient.$id),
-      patientId: String(patient.$id),
-      summary: "Assigned doctor viewed the patient's self-reported history and recent clinical summary.",
-    });
 
     return parseStringify({
       ready: true as const,
@@ -2101,6 +2117,30 @@ export async function getPatientClinicalData() {
     const account = await requirePatient();
     requireClinicalConfig();
 
+    const auditRecorded = await createCarePulseAuditEvent({
+      actorUserId: account.$id,
+      actorRole: "patient",
+      action: "clinical.patient_records_viewed",
+      resourceType: "patient",
+      resourceId: account.$id,
+      patientId: account.$id,
+      summary: "Patient requested their own medical records and released results.",
+    });
+    if (!canReleaseClinicalRead(auditRecorded)) {
+      return {
+        ready: false as const,
+        reason: "Medical records are temporarily unavailable because access logging could not be completed. Please retry.",
+        records: [],
+        prescriptions: [],
+        consultations: [],
+        vitals: [],
+        vitalsReady: false,
+        labOrders: [],
+        labOrdersReady: false,
+        sharingReady: false,
+      };
+    }
+
     const patient = await getPatientProfile(account.$id);
 
     let sharingReady = false;
@@ -2345,6 +2385,23 @@ export async function getDoctorSharedMedicalRecords() {
     const doctor = await getDoctorContext();
     await requireMedicalRecordSharingSchema();
 
+    const auditRecorded = await createCarePulseAuditEvent({
+      actorUserId: doctor.userId,
+      actorRole: "doctor",
+      action: "medical_record.shared_inbox_viewed",
+      resourceType: "doctor",
+      resourceId: doctor.doctorId,
+      summary: "Doctor requested the list of medical documents explicitly shared with their profile.",
+    });
+    if (!canReleaseClinicalRead(auditRecorded)) {
+      return {
+        ready: false as const,
+        documents: [],
+        total: 0,
+        reason: "The shared medical-document inbox is temporarily unavailable because access logging could not be completed. Please retry.",
+      };
+    }
+
     const result = await tablesDB.listRows({
       databaseId: DATABASE_ID!,
       tableId: MEDICAL_RECORD_COLLECTION_ID!,
@@ -2382,17 +2439,6 @@ export async function getDoctorSharedMedicalRecords() {
         return null;
       }
     }))).filter((document): document is NonNullable<typeof document> => document !== null);
-
-    if (documents.length > 0) {
-      await createCarePulseAuditEvent({
-        actorUserId: doctor.userId,
-        actorRole: "doctor",
-        action: "medical_record.shared_inbox_viewed",
-        resourceType: "doctor",
-        resourceId: doctor.doctorId,
-        summary: "Doctor viewed the list of medical documents explicitly shared with their profile.",
-      });
-    }
 
     return parseStringify({
       ready: true as const,
@@ -2451,6 +2497,26 @@ export async function getDoctorSharedMedicalRecords() {
 export async function getDoctorClinicalData() {
   try {
     const doctor = await getDoctorContext();
+
+    const auditRecorded = await createCarePulseAuditEvent({
+      actorUserId: doctor.userId,
+      actorRole: "doctor",
+      action: "clinical.doctor_dashboard_viewed",
+      resourceType: "doctor",
+      resourceId: doctor.doctorId,
+      summary: "Doctor requested their clinical dashboard records and review queue.",
+    });
+    if (!canReleaseClinicalRead(auditRecorded)) {
+      return {
+        ready: false as const,
+        reason: "Clinical dashboard data is temporarily unavailable because access logging could not be completed. Please retry.",
+        notes: [],
+        prescriptions: [],
+        labOrders: [],
+        labOrdersReady: false,
+        labOrdersReason: "Clinical data is unavailable until access logging succeeds.",
+      };
+    }
 
     const [notes, prescriptions] = await Promise.all([
       tablesDB.listRows({

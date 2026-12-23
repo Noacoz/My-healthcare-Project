@@ -2,7 +2,7 @@
 
 ## Scope boundary
 
-This phase-3 change is a fixture-only logic foundation. It does not query Appwrite, read patient records, add database fields, provision resources, or connect new widgets to live clinical data. The pure helpers in `lib/clinical-intelligence.mjs` accept synthetic inputs only. The test suite uses fabricated identifiers and values.
+This phase-3 work separates synthetic widget development from live clinical data access. The pure helpers in `lib/clinical-intelligence.mjs` and the preview route use synthetic inputs only and do not query Appwrite. A separate server-action hardening change reuses the existing `audit_logs` writer before existing clinical reads and fails closed if the audit write does not return literal `true`. It adds no new clinical data query or schema field. All fixture tests use fabricated identifiers and values.
 
 No production feature flag or Vercel environment variable was added or changed. No Appwrite schema, data, permissions, indexes, secrets, or settings were changed. No external AI or LLM is used.
 
@@ -25,6 +25,14 @@ No production feature flag or Vercel environment variable was added or changed. 
 | Waitlist status | DONE | Existing patient waitlist panel and activity refresh are present. |
 | Calendar file | TODO | No current calendar export is present. The fixture helper creates a minimal ICS event with time and optional location only; it excludes appointment reason and clinical detail. |
 
+## Access and audit safety
+
+- `getAssignedPatientClinicalContext` validates the assigned doctor and confirmed appointment, writes `clinical.patient_context_viewed`, and only then reads the patient profile/history. If the audit writer fails, the action returns no patient context.
+- `getPatientClinicalData` writes `clinical.patient_records_viewed` before reading the patient's own records. If the audit writer fails, no records are returned.
+- `getDoctorSharedMedicalRecords` writes `medical_record.shared_inbox_viewed` before querying explicitly shared documents, including when the inbox is empty. If the audit writer fails, no documents are returned.
+- `getDoctorClinicalData` writes `clinical.doctor_dashboard_viewed` before querying the doctor's clinical dashboard data. If the audit writer fails, the action returns empty collections.
+- `canReleaseClinicalRead` accepts only the literal boolean `true`; truthy values, `false`, `null`, and missing values all deny release. `scripts/test-clinical-audit-gate.mjs` verifies the gate and the audit-before-read ordering without contacting Appwrite.
+
 ## Fixture logic added
 
 - Doctor day-at-a-glance calculations for availability gaps, buffer shortfalls and overlapping appointments. Outputs contain operational times/counts only, not patient identifiers or names.
@@ -39,14 +47,14 @@ No production feature flag or Vercel environment variable was added or changed. 
 
 - G1: owner-approved exact-head GitHub Actions are the accepted verification route while the owner is away. No local Windows output is claimed.
 - G2: exact-head quality, Gitleaks and CodeQL runs must pass before merge.
-- G3: after merge, production deployment must be READY and runtime error queries clean. Production baseline before this PR: commit `1d96a935dd2170906511c723f127d0cfb3e568bc`, deployment `dpl_8sMwJTtxjWbSWGkeYJ6jiJ4fXpe4` (READY).
+- G3: after merge, production deployment must be READY and runtime error queries clean. Current production baseline before the audit-gate PR: commit `4f71fc6a7478c94e15003c242e423f95f6d1b42f`, deployment `dpl_GNBC7wk8Kb2b9ftRk9PDJwvYNfGG` (READY).
 - G4: fixture correctness is tested. The dedicated CI workflow captures six screenshots (375, 768 and 1440 px in light and dark themes), checks horizontal overflow, checks that fixture identifiers do not leak, and runs axe for WCAG 2.1 A/AA serious/critical violations on the synthetic preview. These are fixture-preview results, not evidence from the live dashboards. Authenticated authorization tests and Playwright acceptance with synthetic patient/doctor accounts require staging and are **BLOCKED / NOT RUN** because staging is not authorized or available.
 - G5: no production Appwrite or external-service access is introduced by this fixture-only module.
 - G6: this document records the inventory, scope and remaining acceptance blockers. Phase 3 is **not complete** until the required synthetic-account authorization, Playwright and accessibility evidence can be run.
 
 ## Explicitly not done
 
-- No Appwrite reads/writes, schema migrations, indexes, table permissions or production data access were added.
+- No new clinical data reads or schema migrations were added. Existing clinical reads now require a successful audit write before data retrieval; no indexes or table permissions were changed.
 - No real patient/doctor accounts or PHI were used in tests.
 - No patient/doctor live dashboard integration of the new helpers is enabled by this PR.
 - No follow-up dates, refill dates, preparation checklists, result reference ranges or clinical explanations are fabricated or inferred.
