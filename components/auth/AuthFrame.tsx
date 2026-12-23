@@ -4,7 +4,7 @@ import Link from "next/link";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 
 import { useTenantConfig } from "@/components/tenant/TenantConfigProvider";
-import { AUTH_UI_COPY, type AuthLanguage, type AuthMode } from "@/lib/auth-ui-copy";
+import { getTenantAuthCopy, type AuthLanguage, type AuthMode } from "@/lib/auth-ui-copy";
 
 type AuthContextValue = { copy: (typeof AUTH_UI_COPY)["en"]; language: AuthLanguage };
 const AuthUIContext = createContext<AuthContextValue>({ copy: AUTH_UI_COPY.en, language: "en" });
@@ -20,7 +20,7 @@ export function AuthFrame({ mode, children, wide = false }: { mode: AuthMode; ch
   const [language, setLanguage] = useState<AuthLanguage>(tenantConfig.locale.language);
   const [theme, setTheme] = useState<"system" | "light" | "dark">("system");
   const [systemTheme, setSystemTheme] = useState<"light" | "dark">("dark");
-  const copy = AUTH_UI_COPY[language];
+  const copy = getTenantAuthCopy(language, tenantName);
   const content = copy.modes[mode];
   const resolvedTheme = theme === "system" ? systemTheme : theme;
 
