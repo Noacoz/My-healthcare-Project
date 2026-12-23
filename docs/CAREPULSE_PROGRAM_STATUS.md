@@ -6,6 +6,18 @@
 **Last merged PR:** #67 — gated tenant brand colors  
 **Main commit:** 474bc93cc0ca835d57e1467bf111c18a8f8bc7eb
 
+## Latest merge evidence — PR #68
+- Exact PR head: 115c96bacbc1c075d05f9612466a0c8a18b9849d.
+- CarePulse quality run #750 / 51439233275 — SUCCESS; verify job 158951947973.
+- Security Scans run #195 / 51439233280 — SUCCESS; CodeQL job 158951947766 and Gitleaks job 158951948452.
+- Auth UI verification run #76 / 51439233333 — SUCCESS; job 158951949035 (type-check, lint, CI-only flag-enabled build, Playwright auth page checks, mobile Lighthouse reports and enforcement).
+- Merge commit: df0bdc31d9d7bd50809ce76e540dac0e611c34a0.
+- Production deployment dpl_2DQ3KQh6mmZecEKCZh5tEv4hwNXb — **READY** for the exact merge commit.
+- Post-READY runtime error query (1 hour): no runtime errors. Deployment-scoped error/fatal log query (15 minutes): no entries.
+- Signed-out smoke test: **not run, owner-side check**; no browser session was available.
+- Rollback target immediately before PR #68: deployment dpl_9GQEFmmYp5xxCu9HxUBRqNdzuEnV, commit 474bc93cc0ca835d57e1467bf111c18a8f8bc7eb.
+- No Appwrite schema/data/permissions, Vercel settings/environment variables or secrets changed.
+
 ## Latest merge evidence — PR #67
 - Exact PR head: d1a384b8a50aa2436d085ecb09f706ced47abff8.
 - CarePulse quality run #749 / 51437717512 — SUCCESS; verify job 158946768105 (unit tests, ESLint, TypeScript and Next production build).
@@ -34,7 +46,7 @@
 
 ## Phase gates, accepted items and blockers
 - Phase 0: complete under the owner's exact-head GitHub Actions G1 decision. Main branch protection remains disabled; no rulesets were changed.
-- Phase 1: in progress. PRs #63–#67 establish strict schema/defaults, gated private storage and audit, identity/language/phone-country integration, and gated color consumption. PR #68 is applying safe contact, policy-link and terminology consumers.
+- Phase 1: in progress. PRs #63–#68 establish strict schema/defaults, gated private storage and audit, identity/language/phone-country integration, gated color consumption, and safe support/policy/terminology consumers.
 - NEXT_PUBLIC_ENDPOINT and NEXT_PUBLIC_BUCKET_ID are accepted non-secret identifiers for the per-hospital build model. They are **not Phase 1 blockers** and must not be migrated.
 - Production tenant_settings provisioning remains **BLOCKED** until an owner-approved backup/export exists. No production schema/data/permissions changes.
 - Authenticated patient/doctor acceptance remains **BLOCKED** because the owner chose proceed without staging. No staging project will be created.
@@ -42,4 +54,4 @@
 - Phase 2 has not started. Phase 3 widget code and fixture/unit tests may start after Phase 2; authenticated patient/doctor acceptance remains blocked. Phases 4–9 remain not started under owner instruction.
 - No PHI may leave the system. No external LLM use or activation is authorised. No Vercel environment/settings/key/permission changes are authorised.
 
-**Next step:** complete Phase 1's remaining safe runtime consumers and gates, then begin Phase 2 widget registry and admin aggregates.
+**Next step:** continue Phase 1 completion with exact-head source inventory and regression gates; once Phase 1 is closed, begin Phase 2 widget registry and admin aggregates.
