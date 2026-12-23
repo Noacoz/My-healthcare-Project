@@ -38,7 +38,13 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     <html lang={tenantConfig.locale.language}>
       <body className={cn("min-h-screen bg-dark-300 font-sans antialiased", fontSans.variable)}>
         <ThemeProvider attribute="class" defaultTheme="dark" nonce={nonce}>
-          <TenantConfigProvider config={tenantConfig}>
+          <TenantConfigProvider config={{
+            identity: {
+              displayName: tenantConfig.identity.displayName,
+              logoUrl: tenantConfig.identity.logoUrl,
+            },
+            locale: { language: tenantConfig.locale.language },
+          }}>
             <DashboardFeedbackProvider>
               {children}
               <AuthAwareAssistant />
