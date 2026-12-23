@@ -11,7 +11,7 @@ export type CarePulsePermission =
   | "reports:read" | "audit:read"
   | "iam:read" | "iam:manage"
   | "billing:read" | "billing:manage"
-  | "support:manage";
+  | "support:manage" | "settings:manage";
 
 export type CarePulseRoleDefinition = {
   id: string;
@@ -29,7 +29,7 @@ const allOperationalPermissions: CarePulsePermission[] = [
   "scheduling:manage", "departments:read", "departments:manage",
   "clinical:read", "clinical:manage", "lab:read", "lab:manage",
   "prescriptions:read", "prescriptions:manage", "records:read", "records:manage",
-  "reports:read", "audit:read", "iam:read",
+  "reports:read", "audit:read", "iam:read", "settings:manage",
 ];
 
 export const CAREPULSE_ROLES: CarePulseRoleDefinition[] = [
