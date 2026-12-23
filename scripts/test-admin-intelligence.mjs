@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 
 import {
   createAppointmentIntelligenceAccumulator,
@@ -51,4 +52,19 @@ assert.deepEqual(getVisibleAdminWidgets(
 ), ["patient-registrations", "appointment-trend", "appointment-status", "department-service-mix"]);
 assert.deepEqual(getVisibleAdminWidgets(["appointments:read"], { appointments: false }), []);
 
-console.log("Admin intelligence registry, pagination aggregates and small-cell suppression passed.");
+const analyticsActionSource = await readFile(new URL("../lib/actions/analytics.actions.ts", import.meta.url), "utf8");
+const appointmentAction = analyticsActionSource.slice(
+  analyticsActionSource.indexOf("export async function getAdminAppointmentIntelligence"),
+  analyticsActionSource.indexOf("export async function getAdminPatientRegistrationIntelligence"),
+);
+const patientAction = analyticsActionSource.slice(
+  analyticsActionSource.indexOf("export async function getAdminPatientRegistrationIntelligence"),
+);
+assert.match(analyticsActionSource, /Query\.offset\(offset\)/);
+assert.match(analyticsActionSource, /Query\.limit\(INTELLIGENCE_PAGE_SIZE\)/);
+assert.match(appointmentAction, /Query\.select\(\["schedule", "status"\]\)/);
+assert.match(patientAction, /Query\.select\(\["\$createdAt"\]\)/);
+assert.doesNotMatch(appointmentAction, /Query\.select\([^)]*\$id/);
+assert.doesNotMatch(patientAction, /Query\.select\([^)]*\$id/);
+
+console.log("Admin intelligence registry, paginated aggregate privacy and small-cell suppression passed.");
