@@ -6,8 +6,8 @@ import {
   createPatientRegistrationIntelligenceAccumulator,
   suppressSmallCells,
 } from "../lib/intelligence/aggregation.mjs";
-import { getVisibleAdminWidgets } from "../lib/intelligence/registry.mjs";
 import { isAdminIntelligenceEnabled } from "../lib/intelligence/flags.mjs";
+import { getVisibleAdminWidgets } from "../lib/intelligence/registry.mjs";
 
 assert.equal(isAdminIntelligenceEnabled({}), false);
 assert.equal(isAdminIntelligenceEnabled({ CAREPULSE_ADMIN_INTELLIGENCE_ENABLED: "true" }), true);
