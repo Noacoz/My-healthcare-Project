@@ -10,8 +10,8 @@ import {
   tablesDB,
 } from "@/lib/appwrite.config";
 import { requireAdminPermission, requireDoctor, requirePatient } from "@/lib/auth";
-import { parseStringify } from "@/lib/utils";
 import { createAppointmentIntelligenceAccumulator, createPatientRegistrationIntelligenceAccumulator } from "@/lib/intelligence/aggregation.mjs";
+import { parseStringify } from "@/lib/utils";
 
 const MAX_ANALYTICS_ROWS = 5000;
 
