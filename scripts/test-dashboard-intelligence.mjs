@@ -28,7 +28,7 @@ assert.deepEqual(resolveDashboardWidgets({
   role: "admin",
   permissions: ["appointments:read", "patients:read"],
   modules: { appointments: false },
-}), ["patient-registrations"].map((id) => id));
+}).map((widget) => widget.id), ["patient-registrations"]);
 assert.deepEqual(resolveDashboardWidgets({
   role: "admin",
   permissions: ["appointments:read", "patients:read"],
