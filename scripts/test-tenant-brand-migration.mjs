@@ -7,14 +7,16 @@ const emptyConfig = resolveTenantConfig({});
 assert.deepEqual(emptyConfig, DEFAULT_TENANT_CONFIG);
 assert.equal(emptyConfig.identity.displayName, "CarePulse");
 assert.equal(emptyConfig.locale.language, "en");
+assert.equal(emptyConfig.locale.phoneCountry, "KE");
 assert.equal(isTenantConfigEnabled({}), false);
 assert.equal(isTenantConfigEnabled({ TENANT_CONFIG_ENABLED: "false" }), false);
 
-const [layout, authFrame, dashboardShell, provider] = await Promise.all([
+const [layout, authFrame, dashboardShell, provider, phoneField] = await Promise.all([
   readFile(new URL("../app/layout.tsx", import.meta.url), "utf8"),
   readFile(new URL("../components/auth/AuthFrame.tsx", import.meta.url), "utf8"),
   readFile(new URL("../components/dashboard/DashboardShell.tsx", import.meta.url), "utf8"),
   readFile(new URL("../components/tenant/TenantConfigProvider.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../components/CustomFormField.tsx", import.meta.url), "utf8"),
 ]);
 
 assert.match(layout, /getTenantConfig\(\)/);
