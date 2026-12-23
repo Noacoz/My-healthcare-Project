@@ -5,8 +5,8 @@ import { createContext, useContext, type ReactNode } from "react";
 import type { TenantConfig } from "@/lib/tenant-config-schema.mjs";
 
 export type TenantClientConfig = {
-  identity: Pick<TenantConfig["identity"], "displayName" | "logoUrl">;
-  locale: Pick<TenantConfig["locale"], "language" | "phoneCountry">;
+  identity: Pick<TenantConfig["identity"], "displayName" | "logoUrl" | "supportEmail" | "supportPhone" | "privacyUrl" | "termsUrl">;
+  locale: Pick<TenantConfig["locale"], "language" | "phoneCountry" | "terminology">;
 };
 
 const TenantConfigContext = createContext<TenantClientConfig | null>(null);
