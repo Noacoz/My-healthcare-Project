@@ -22,7 +22,7 @@ export default async function ClinicalIntelligenceFixturePage({
 }: {
   searchParams: Promise<{ theme?: string }>;
 }) {
-  if (process.env.CAREPULSE_FIXTURE_PREVIEW_ENABLED !== "true") notFound();
+  if (process.env["CAREPULSE_FIXTURE_PREVIEW_ENABLED"] !== "true") notFound();
 
   const params = await searchParams;
   const theme = params.theme === "dark" ? "dark" : "light";
