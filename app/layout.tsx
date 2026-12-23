@@ -45,6 +45,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       >
         <ThemeProvider attribute="class" defaultTheme="dark" nonce={nonce}>
           <TenantConfigProvider config={{
+            enabled: tenantConfigEnabled,
             identity: {
               displayName: tenantConfig.identity.displayName,
               logoUrl: tenantConfig.identity.logoUrl,

@@ -5,6 +5,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 
 import { useTenantConfig } from "@/components/tenant/TenantConfigProvider";
 import { AUTH_UI_COPY, type AuthLanguage, type AuthMode } from "@/lib/auth-ui-copy";
+import { replaceTenantBrand } from "@/lib/tenant-brand-copy.mjs";
 
 type AuthContextValue = { copy: (typeof AUTH_UI_COPY)["en"]; language: AuthLanguage };
 const AuthUIContext = createContext<AuthContextValue>({ copy: AUTH_UI_COPY.en, language: "en" });
@@ -20,7 +21,7 @@ export function AuthFrame({ mode, children, wide = false }: { mode: AuthMode; ch
   const [language, setLanguage] = useState<AuthLanguage>(tenantConfig.locale.language);
   const [theme, setTheme] = useState<"system" | "light" | "dark">("system");
   const [systemTheme, setSystemTheme] = useState<"light" | "dark">("dark");
-  const copy = AUTH_UI_COPY[language];
+  const copy = replaceTenantBrand(AUTH_UI_COPY[language], tenantName);
   const content = copy.modes[mode];
   const resolvedTheme = theme === "system" ? systemTheme : theme;
 
@@ -84,7 +85,7 @@ export function AuthFrame({ mode, children, wide = false }: { mode: AuthMode; ch
         </main>
         <footer className="authv2-footer">
           <span>© {new Date().getFullYear()} {tenantName}</span>
-          <span>{copy.footer.replace("CarePulse", tenantName)}</span>
+          <span>{copy.footer}</span>
           {(support.supportEmail || support.supportPhone || support.privacyUrl || support.termsUrl) && (
             <nav className="authv2-footer-links" aria-label={language === "en" ? "Clinic contact and policies" : "Mawasiliano na sera za kliniki"}>
               {support.supportEmail && <a href={`mailto:${support.supportEmail}`}>{language === "en" ? "Email support" : "Barua pepe ya msaada"}</a>}

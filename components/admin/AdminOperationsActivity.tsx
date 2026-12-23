@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 
 import { useActionFeedback } from "@/components/feedback/DashboardFeedbackProvider";
+import { useTenantConfig } from "@/components/tenant/TenantConfigProvider";
 import { getAdminAuditTrail } from "@/lib/actions/audit.actions";
+import { getTenantIntlLocale } from "@/lib/tenant-locale.mjs";
 
 type AdminAuditEvent = {
   $id: string;
@@ -23,6 +25,8 @@ export function AdminOperationsActivity({
   timezone: string;
   showAuditTrailLink?: boolean;
 }) {
+  const tenantConfig = useTenantConfig();
+  const dateLocale = getTenantIntlLocale(tenantConfig.locale.language, tenantConfig.enabled) ?? "en-KE";
   const [events, setEvents] = useState(initialEvents.slice(0, 4));
   const { notify } = useActionFeedback();
   const seenIds = useRef(new Set(initialEvents.map((event) => event.$id)));
@@ -106,7 +110,7 @@ export function AdminOperationsActivity({
                 <p className="mt-1 text-xs capitalize text-dark-600">{event.actorRole} · {event.resourceType} · {event.action.replaceAll(".", " ")}</p>
               </div>
               <time className="shrink-0 text-xs text-dark-600" dateTime={event.$createdAt}>
-                {new Date(event.$createdAt).toLocaleString("en-KE", { timeZone: timezone })}
+                {new Date(event.$createdAt).toLocaleString(dateLocale, { timeZone: timezone })}
               </time>
             </article>
           ))}

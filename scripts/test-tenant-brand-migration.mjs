@@ -11,17 +11,27 @@ assert.equal(emptyConfig.locale.phoneCountry, "KE");
 assert.equal(isTenantConfigEnabled({}), false);
 assert.equal(isTenantConfigEnabled({ TENANT_CONFIG_ENABLED: "false" }), false);
 
-const [layout, authFrame, dashboardShell, provider, phoneField, styles] = await Promise.all([
+const [layout, authFrame, dashboardShell, provider, phoneField, styles, calendar, adminActivity, patientAppointments] = await Promise.all([
   readFile(new URL("../app/layout.tsx", import.meta.url), "utf8"),
   readFile(new URL("../components/auth/AuthFrame.tsx", import.meta.url), "utf8"),
   readFile(new URL("../components/dashboard/DashboardShell.tsx", import.meta.url), "utf8"),
   readFile(new URL("../components/tenant/TenantConfigProvider.tsx", import.meta.url), "utf8"),
   readFile(new URL("../components/CustomFormField.tsx", import.meta.url), "utf8"),
   readFile(new URL("../app/globals.css", import.meta.url), "utf8"),
+  readFile(new URL("../components/appointments/AppointmentCalendar.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../components/admin/AdminOperationsActivity.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../app/patients/[userId]/dashboard/appointments/page.tsx", import.meta.url), "utf8"),
 ]);
 
 assert.match(layout, /getTenantConfig\(\)/);
 assert.match(layout, /TenantConfigProvider config=\{\{/);
+assert.match(layout, /enabled: tenantConfigEnabled/);
+assert.match(provider, /enabled: boolean/);
+assert.match(authFrame, /replaceTenantBrand\(AUTH_UI_COPY\[language\], tenantName\)/);
+assert.match(phoneField, /getTenantDatePickerFormat\(tenantConfig\.locale\.language, tenantConfig\.enabled\)/);
+assert.match(calendar, /getTenantIntlLocale\(tenantConfig\.locale\.language, tenantConfig\.enabled\)/);
+assert.match(adminActivity, /getTenantIntlLocale\(tenantConfig\.locale\.language, tenantConfig\.enabled\)/);
+assert.match(patientAppointments, /getTenantIntlLocale\(tenantConfig\.locale\.language, isTenantConfigEnabled\(\)\)/);
 assert.match(layout, /title: config\.identity\.displayName/);
 assert.match(layout, /config\.identity\.logoUrl/);
 assert.match(authFrame, /useTenantConfig\(\)/);

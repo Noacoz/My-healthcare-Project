@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
+import { useTenantConfig } from "@/components/tenant/TenantConfigProvider";
+import { getTenantIntlLocale } from "@/lib/tenant-locale.mjs";
 import { parseDateTimeLocalInTimeZone } from "@/lib/timezone";
 
 type CalendarAppointment = {
@@ -55,15 +57,15 @@ function mondayOf(date: Date, timezone: string) {
   return addDays(date, -((weekdayIndex + 6) % 7));
 }
 
-function formatTime(value: string | Date, timezone: string) {
+function formatTime(value: string | Date, timezone: string, locale?: string) {
   const date = new Date(value);
   return Number.isNaN(date.getTime())
     ? "Invalid time"
-    : date.toLocaleTimeString([], { timeZone: timezone, hour: "2-digit", minute: "2-digit" });
+    : date.toLocaleTimeString(locale, { timeZone: timezone, hour: "2-digit", minute: "2-digit" });
 }
 
-function formatDate(date: Date, timezone: string, options: Intl.DateTimeFormatOptions) {
-  return date.toLocaleDateString([], { ...options, timeZone: timezone });
+function formatDate(date: Date, timezone: string, options: Intl.DateTimeFormatOptions, locale?: string) {
+  return date.toLocaleDateString(locale, { ...options, timeZone: timezone });
 }
 
 function statusClass(status: string) {
@@ -85,6 +87,8 @@ export function AppointmentCalendar({
   timezone?: string;
 }) {
   const router = useRouter();
+  const tenantConfig = useTenantConfig();
+  const displayLocale = getTenantIntlLocale(tenantConfig.locale.language, tenantConfig.enabled);
   const [anchor, setAnchor] = useState(() => todayInZone(timezone));
   const [view, setView] = useState<ViewMode>("week");
   const [showCancelled, setShowCancelled] = useState(false);
@@ -129,12 +133,15 @@ export function AppointmentCalendar({
     return localNoonInZone(monthDate.getUTCFullYear(), monthDate.getUTCMonth() + 1, 15, timezone);
   });
 
+  const formatDisplayDate = (date: Date, timezoneValue: string, options: Intl.DateTimeFormatOptions) => formatDate(date, timezoneValue, options, displayLocale);
+  const formatDisplayTime = (value: string | Date, timezoneValue: string) => formatTime(value, timezoneValue, displayLocale);
+
   const label = view === "month"
-    ? formatDate(anchor, timezone, { month: "long", year: "numeric" })
+    ? formatDisplayDate(anchor, timezone, { month: "long", year: "numeric" })
     : view === "week"
-      ? formatDate(mondayOf(anchor, timezone), timezone, { month: "short", day: "numeric" }) + " – " +
-        formatDate(addDays(mondayOf(anchor, timezone), 6), timezone, { month: "short", day: "numeric", year: "numeric" })
-      : formatDate(anchor, timezone, { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+      ? formatDisplayDate(mondayOf(anchor, timezone), timezone, { month: "short", day: "numeric" }) + " – " +
+        formatDisplayDate(addDays(mondayOf(anchor, timezone), 6), timezone, { month: "short", day: "numeric", year: "numeric" })
+      : formatDisplayDate(anchor, timezone, { weekday: "long", month: "long", day: "numeric", year: "numeric" });
 
   return (
     <section className="space-y-4 rounded-2xl border border-dark-400 bg-dark-200 p-5 md:p-6" aria-label={heading}>
@@ -176,21 +183,21 @@ export function AppointmentCalendar({
         {visibleDates.map(date => {
           const key = dateKeyInZone(date, timezone);
           const items = grouped.get(key) || [];
-          const inMonth = formatDate(date, timezone, { month: "2-digit", year: "numeric" }) === formatDate(anchor, timezone, { month: "2-digit", year: "numeric" });
+          const inMonth = formatDisplayDate(date, timezone, { month: "2-digit", year: "numeric" }) === formatDisplayDate(anchor, timezone, { month: "2-digit", year: "numeric" });
           const maxItems = view === "month" ? 3 : 30;
           return (
             <div key={key} className={(view === "month" && !inMonth ? "opacity-40 " : "") +
               (view === "day" ? "rounded-xl border border-dark-400 p-3" : "min-h-24 rounded-lg border border-dark-400 p-1.5 md:min-h-32 md:p-2")}>
               <div className="mb-2 flex items-center justify-between">
                 <span className="text-xs font-semibold text-dark-700">
-                  {view === "day" ? formatDate(date, timezone, { weekday: "long", month: "short", day: "numeric" }) : formatDate(date, timezone, { day: "numeric" })}
+                  {view === "day" ? formatDisplayDate(date, timezone, { weekday: "long", month: "short", day: "numeric" }) : formatDisplayDate(date, timezone, { day: "numeric" })}
                 </span>
                 <span className="text-[10px] text-dark-600">{items.length || ""}</span>
               </div>
               <div className="space-y-1.5">
                 {items.slice(0, maxItems).map(item => (
                   <article key={item.$id} className={"rounded-md border px-2 py-1.5 text-[11px] " + statusClass(item.status)} title={item.reason || "Appointment"}>
-                    <p className="font-semibold tabular-nums">{formatTime(item.schedule, timezone)} · {item.status.replaceAll("_", " ")}</p>
+                    <p className="font-semibold tabular-nums">{formatDisplayTime(item.schedule, timezone)} · {item.status.replaceAll("_", " ")}</p>
                     <p className="mt-0.5 truncate">
                       {item.patient && typeof item.patient === "object"
                         ? item.patient.name || "Patient"
