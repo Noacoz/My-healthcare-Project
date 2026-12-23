@@ -1,0 +1,104 @@
+name: CarePulse clinical intelligence fixture UI
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "app/ci-fixtures/clinical-intelligence/**"
+      - "proxy.ts"
+      - "components/clinical-intelligence/**"
+      - "tests/clinical-intelligence-ui/**"
+      - ".github/workflows/clinical-intelligence-ui.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: clinical-intelligence-ui-${{ github.event.pull_request.number || github.ref }}-${{ github.event.pull_request.head.sha || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  verify-fixture-ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      CLINICAL_INTELLIGENCE_BASE_URL: "http://127.0.0.1:3000"
+      NEXT_PUBLIC_ENDPOINT: https://fra.cloud.appwrite.io/v1
+      PROJECT_ID: build-placeholder
+      API_KEY: build-placeholder
+      CAREPULSE_SCHEDULE_LOCK_SECRET: build-placeholder-build-placeholder
+      DATABASE_ID: carepulse
+      PATIENT_COLLECTION_ID: patients
+      DOCTOR_COLLECTION_ID: doctors
+      APPOINTMENT_COLLECTION_ID: appointments
+      NEXT_PUBLIC_BUCKET_ID: patient-documents
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Install temporary fixture UI tools
+        run: npm install --no-save --no-package-lock playwright@1.66.1 axe-core@4.11.0
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Type-check and lint
+        run: |
+          npx tsc --noEmit
+          npm run lint
+
+      - name: Build synthetic preview output with CI-only flag
+        env:
+          CAREPULSE_FIXTURE_PREVIEW_ENABLED: "true"
+        run: npm run build
+
+      - name: Start synthetic preview build
+        env:
+          CAREPULSE_FIXTURE_PREVIEW_ENABLED: "true"
+        run: |
+          npm run start -- --hostname 127.0.0.1 > /tmp/carepulse-clinical-fixtures.log 2>&1 &
+          for attempt in $(seq 1 45); do
+            if curl --silent --fail http://127.0.0.1:3000/ci-fixtures/clinical-intelligence?theme=light > /dev/null; then exit 0; fi
+            sleep 2
+          done
+          cat /tmp/carepulse-clinical-fixtures.log
+          exit 1
+
+      - name: Run responsive, privacy and axe checks
+        run: node tests/clinical-intelligence-ui/smoke.mjs
+
+      - name: Build default production output without fixture flag
+        run: env -u CAREPULSE_FIXTURE_PREVIEW_ENABLED npm run build
+
+      - name: Verify default build hides the fixture route
+        run: |
+          npm run start -- --hostname 127.0.0.1 --port 3001 > /tmp/carepulse-fixture-disabled.log 2>&1 &
+          for attempt in $(seq 1 45); do
+            if curl --silent http://127.0.0.1:3001/ > /dev/null; then break; fi
+            sleep 2
+          done
+          status="$(curl --silent --output /dev/null --write-out "%{http_code}" "http://127.0.0.1:3001/ci-fixtures/clinical-intelligence?theme=light")"
+          if [ "$status" != "404" ]; then
+            cat /tmp/carepulse-fixture-disabled.log
+            echo "Default production build must hide the fixture route; received HTTP $status."
+            exit 1
+          fi
+
+      - name: Upload fixture screenshots and accessibility evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: carepulse-clinical-intelligence-fixture-evidence
+          path: artifacts/clinical-intelligence/
+          if-no-files-found: warn
+          retention-days: 14
