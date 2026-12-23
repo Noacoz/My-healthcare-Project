@@ -94,8 +94,9 @@ const [action, adminPage] = await Promise.all([
 ]);
 assert.match(action, /Query\.offset\(offset\)/);
 assert.match(action, /Query\.lessThanEqual\(dateField, upperBound\)/);
-assert.match(action, /Query\.select\(\["\$id", "schedule", "status"\]\)/);
-assert.match(action, /Query\.select\(\["\$id", "\$createdAt"\]\)/);
+assert.ok(action.includes("Query.select(selectedFields)"));
+assert.ok(action.includes('readAggregateSource(APPOINTMENT_COLLECTION_ID, "schedule", ["$id", "schedule", "status"])'));
+assert.ok(action.includes('readAggregateSource(PATIENT_COLLECTION_ID, "$createdAt", ["$id", "$createdAt"])'));
 assert.match(action, /aggregateAppointmentStatus/);
 assert.match(action, /aggregateMonthlyCounts/);
 assert.doesNotMatch(action, /patient\.name|identificationNumber|clinicalNotes/);
