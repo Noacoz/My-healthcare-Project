@@ -83,7 +83,7 @@ assert.equal(buildPatientNextStep({
 }).key, "prepare_for_visit");
 
 const slots = rankSmartSlotSuggestions([
-  { id: "soonest", doctorId: "doctor-b", startAt: "2026-12-25T07:00:00.000Z" },
+  { id: "soonest", doctorId: "doctor-b", startAt: "2026-12-25T07:00:00.000Z", patientId: "MUST_NOT_LEAK" },
   { id: "same-doctor-later", doctorId: "doctor-a", startAt: "2026-12-25T10:00:00.000Z" },
   { id: "preferred-time", doctorId: "doctor-c", startAt: "2026-12-25T06:30:00.000Z" },
 ], {
@@ -95,6 +95,7 @@ const slots = rankSmartSlotSuggestions([
 assert.equal(slots[0].id, "same-doctor-later");
 assert.ok(slots[0].matchReasons.includes("same_doctor"));
 assert.ok(slots.every((slot) => Date.parse(slot.startAt) > now.getTime()));
+assert.ok(slots.every((slot) => !("patientId" in slot)));
 
 const checklist = normalizeServicePreparationChecklist([
   { title: "  Arrive early  ", instructions: "  Bring your referral letter.  " },
