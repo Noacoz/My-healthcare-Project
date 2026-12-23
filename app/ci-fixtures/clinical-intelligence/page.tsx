@@ -88,12 +88,12 @@ export default async function ClinicalIntelligenceFixturePage({
     : "min-h-screen bg-slate-100 text-slate-900";
 
   return (
-    <div data-theme={theme} className={shell + (theme === "dark" ? " dark" : "")}>
+    <div data-theme={theme} className={shell}>
       <main className="mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6 lg:px-8">
         <header className="space-y-2">
-          <p className="text-sm font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">CarePulse · fixture preview</p>
+          <p className={"text-sm font-semibold uppercase tracking-wider " + (theme === "dark" ? "text-emerald-300" : "text-emerald-700")}>CarePulse · fixture preview</p>
           <h1 className="text-3xl font-bold tracking-tight">Clinical intelligence widgets</h1>
-          <p className="max-w-3xl text-sm leading-6 text-slate-600 dark:text-slate-300">
+          <p className={"max-w-3xl text-sm leading-6 " + (theme === "dark" ? "text-slate-300" : "text-slate-600")}>
             Synthetic data only. This preview is disabled unless the CI-only fixture flag is explicitly enabled.
             It does not connect to Appwrite, patient records, or external AI.
           </p>
@@ -102,7 +102,7 @@ export default async function ClinicalIntelligenceFixturePage({
         <section aria-labelledby="doctor-fixtures" className="space-y-4">
           <div>
             <h2 id="doctor-fixtures" className="text-xl font-semibold">Doctor workspace</h2>
-            <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Operational schedule, results queue, and reconciliation fixtures.</p>
+            <p className={"mt-1 text-sm " + (theme === "dark" ? "text-slate-300" : "text-slate-600")}>Operational schedule, results queue, and reconciliation fixtures.</p>
           </div>
           <DoctorIntelligenceWidgets
             days={days}
@@ -117,7 +117,7 @@ export default async function ClinicalIntelligenceFixturePage({
         <section aria-labelledby="patient-fixtures" className="space-y-4">
           <div>
             <h2 id="patient-fixtures" className="text-xl font-semibold">Patient workspace</h2>
-            <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Next step, booking suggestions, preparation, released results, and calendar fixtures.</p>
+            <p className={"mt-1 text-sm " + (theme === "dark" ? "text-slate-300" : "text-slate-600")}>Next step, booking suggestions, preparation, released results, and calendar fixtures.</p>
           </div>
           <PatientIntelligenceWidgets
             nextStep={nextStep}
@@ -130,7 +130,7 @@ export default async function ClinicalIntelligenceFixturePage({
           />
         </section>
 
-        <footer className="border-t border-slate-300 pt-4 text-xs text-slate-600 dark:border-slate-700 dark:text-slate-400">
+        <footer className={"border-t pt-4 text-xs " + (theme === "dark" ? "border-slate-700 text-slate-300" : "border-slate-300 text-slate-600")}>
           Not a clinical record or medical advice. All names, results, appointments and medication references are synthetic fixtures.
         </footer>
       </main>
