@@ -8,6 +8,7 @@ assert.deepEqual(emptyConfig, DEFAULT_TENANT_CONFIG);
 assert.equal(emptyConfig.identity.displayName, "CarePulse");
 assert.equal(emptyConfig.locale.language, "en");
 assert.equal(emptyConfig.locale.phoneCountry, "KE");
+assert.equal(emptyConfig.locale.phoneCountry, "KE");
 assert.equal(isTenantConfigEnabled({}), false);
 assert.equal(isTenantConfigEnabled({ TENANT_CONFIG_ENABLED: "false" }), false);
 
