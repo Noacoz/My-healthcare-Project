@@ -18,14 +18,11 @@ const fontSans = FontSans({
   variable: "--font-sans",
 });
 
-const metadataDescription =
-  "An AI-assisted healthcare management platform with a role-aware assistant for explaining authorised appointment metrics and guiding patients, clinicians, and administrators.";
-
 export async function generateMetadata(): Promise<Metadata> {
   const config = await getTenantConfig();
   return {
     title: config.identity.displayName,
-    description: metadataDescription,
+    description: config.identity.description,
     icons: { icon: config.identity.logoUrl || "/assets/icons/logo-icon.svg" },
   };
 }
@@ -58,6 +55,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
               phoneCountry: tenantConfig.locale.phoneCountry,
               terminology: tenantConfig.locale.terminology,
             },
+            registration: { identificationTypes: tenantConfig.registration.identificationTypes },
           }}>
             <DashboardFeedbackProvider>
               {children}
