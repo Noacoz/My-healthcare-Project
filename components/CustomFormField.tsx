@@ -1,4 +1,4 @@
-import type { E164Number } from "libphonenumber-js/core";
+import type { CountryCode, E164Number } from "libphonenumber-js/core";
 import Image from "next/image";
 import ReactDatePicker from "react-datepicker";
 import {
@@ -9,6 +9,8 @@ import {
 } from "react-hook-form";
 import PhoneInput from "react-phone-number-input";
 import flags from "react-phone-number-input/flags";
+
+import { useTenantConfig } from "@/components/tenant/TenantConfigProvider";
 
 import { Checkbox } from "./ui/checkbox";
 import {
@@ -62,6 +64,8 @@ const RenderInput = <
   field: ControllerRenderProps<TFieldValues, TName>;
   props: CustomProps<TFieldValues, TName>;
 }) => {
+  const tenantConfig = useTenantConfig();
+
   switch (props.fieldType) {
     case FormFieldType.INPUT:
       return (
@@ -100,7 +104,7 @@ const RenderInput = <
         <FormControl>
           <PhoneInput
             flags={flags}
-            defaultCountry="KE"
+            defaultCountry={tenantConfig.locale.phoneCountry as CountryCode}
             placeholder={props.placeholder}
             international
             withCountryCallingCode
