@@ -20,7 +20,7 @@ export default async function TenantSettingsFixturePage({
   });
   return (
     <div data-theme={theme} className={theme === "dark" ? "min-h-screen bg-slate-950 text-slate-100" : "min-h-screen bg-slate-100 text-slate-900"}>
-      <TenantSettingsWorkbench initialConfig={fixtureConfig} fixtureMode />
+      <TenantSettingsWorkbench initialConfig={fixtureConfig} fixtureMode theme={theme} />
     </div>
   );
 }
