@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 
 import { TenantSettingsWorkbench } from "@/components/admin/TenantSettingsWorkbench";
 import { requireAdminPermission } from "@/lib/auth";
-import { getTenantConfig } from "@/lib/server/tenant-settings";
+import { getTenantConfig, getTenantSettingsAuditEvents } from "@/lib/server/tenant-settings";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +12,9 @@ export default async function AdminTenantSettingsPage() {
   const administrator = await requireAdminPermission("settings:manage").catch(() => null);
   if (!administrator) notFound();
 
-  const config = await getTenantConfig();
-  return <TenantSettingsWorkbench initialConfig={config} />;
+  const [config, auditEvents] = await Promise.all([
+    getTenantConfig(),
+    getTenantSettingsAuditEvents(),
+  ]);
+  return <TenantSettingsWorkbench initialConfig={config} initialAuditEvents={auditEvents} />;
 }
