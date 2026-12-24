@@ -5,7 +5,6 @@ import { ID, Query } from "node-appwrite";
 import {
   DATABASE_ID,
   PROJECT_ID,
-  AUDIT_LOG_COLLECTION_ID,
   tablesDB,
 } from "@/lib/appwrite.config";
 import { createCarePulseAuditEvent } from "@/lib/server/operations";
@@ -193,42 +192,6 @@ export async function saveTenantSettingsVersion(
   }
 }
 
-
-export type TenantSettingsAuditEvent = {
-  id: string;
-  actorRole: string;
-  action: string;
-  summary: string;
-  createdAt: string;
-};
-
-export async function getTenantSettingsAuditEvents(): Promise<TenantSettingsAuditEvent[]> {
-  if (!isTenantConfigEnabled() || !DATABASE_ID || !AUDIT_LOG_COLLECTION_ID) return [];
-
-  try {
-    const result = await tablesDB.listRows({
-      databaseId: DATABASE_ID,
-      tableId: AUDIT_LOG_COLLECTION_ID,
-      queries: [
-        Query.equal("resourceType", ["tenant_settings"]),
-        Query.orderDesc("$createdAt"),
-        Query.limit(20),
-        Query.select(["$id", "$createdAt", "actorRole", "action", "summary"]),
-      ],
-    });
-
-    return result.rows.map((row) => ({
-      id: String(row.$id),
-      actorRole: String(row.actorRole || "unknown"),
-      action: String(row.action || "tenant.settings_changed"),
-      summary: String(row.summary || "Tenant settings changed."),
-      createdAt: String(row.$createdAt || ""),
-    }));
-  } catch (error: unknown) {
-    console.error("Tenant settings audit read failed; history is unavailable:", getAppwriteErrorMetadata(error));
-    return [];
-  }
-}
 
 
 export async function getPreviousTenantSettingsConfig(): Promise<TenantConfig | null> {
