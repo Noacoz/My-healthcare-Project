@@ -16,6 +16,7 @@ on:
       - "proxy.ts"
       - "app/globals.css"
       - "package.json"
+      - "docs/CAREPULSE_PROGRAM_STATUS.md"
       - ".github/workflows/tenant-settings-ui.yml"
 
 permissions:
