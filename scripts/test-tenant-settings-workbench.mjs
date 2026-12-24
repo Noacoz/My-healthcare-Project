@@ -29,7 +29,6 @@ assert.match(component, /saveTenantSettings\(previous, "rollback"\)/);
 assert.match(component, /initialPreviousConfig/);
 assert.match(component, /data-testid="tenant-audit-list"/);
 assert.match(component, /initialAuditEvents/);
-assert.match(component, /saveTenantSettings\(previous, "rollback"\)/);
 assert.match(server, /Query\.equal\("resourceType", \["tenant_settings"\]\)/);
 assert.match(server, /getPreviousTenantSettingsConfig/);
 assert.match(server, /Query\.limit\(2\)/);
