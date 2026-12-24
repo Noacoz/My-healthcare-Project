@@ -687,3 +687,7 @@ body[data-tenant-theme="enabled"] .auth-v2 {
   background-color: #fffbeb !important;
   color: #78350f !important;
 }
+
+.tenant-settings-workbench[data-theme="light"] .text-amber-200 {
+  color: #92400e !important;
+}
