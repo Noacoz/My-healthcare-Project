@@ -1,13 +1,34 @@
 # CarePulse program status
 
-**Current phase:** Phase 3 — doctor and patient intelligence (fixture-only scope)  
+**Current phase:** Phase 4 — tenant settings workbench (flag-off, fixture-only code scope)  
 **Last updated:** 25 December 2026  
 **Owner decision:** proceed without staging; fixture-only work may proceed; no production schema/data/permissions/secrets/environment changes  
-**Current main commit:** 9d4f0d9595a64c05aa8e1884e6675319e4c9ce1a  
+**Current main commit before Phase 4 PR:** d3522f6ca93b911557013b6455e7ed4a88583d85 (PR #81 documentation merge)  
 **Current production deployment:** `dpl_8RFRsoe1HdzwQCqDSqcRBUpgzLEQ` — READY  
 **Current rollback reference:** `dpl_8RFRsoe1HdzwQCqDSqcRBUpgzLEQ`, commit `9d4f0d9595a64c05aa8e1884e6675319e4c9ce1a` (READY; verified as the current production baseline, not represented as a Vercel-designated rollback candidate)
 
 ## Current verified snapshot — 25 December 2026
+
+### Phase 4 — implementation in progress; flag-off and fixture-only
+- PR #82: [flag-gated tenant settings workbench](https://github.com/Noacoz/My-healthcare-Project/pull/82), branch `feat/phase-4-tenant-settings-workbench`. Exact head at initial PR creation: `990f87658af1d3e18006a95d2b64ebff25e3dcb3`; subsequent commits are on the same PR branch. Do not treat the PR as merged or accepted until all exact-head gates are green.
+- PR #82 adds a `settings:manage`-protected `/admin/settings` route, hidden unless `TENANT_CONFIG_ENABLED` is exactly `true`; the fixture route `/ci-fixtures/tenant-settings` is hidden unless `CAREPULSE_TENANT_SETTINGS_FIXTURE_ENABLED` is exactly `true`. Both flags remain unset/off in production.
+- Workbench scope: editable draft, local preview, publish via the existing versioned tenant-settings service, previous-snapshot rollback as a new version, and session audit activity. Successful live publish/rollback continues to use the existing server-side audit transaction. Fixture mode simulates all mutations locally and never accesses Appwrite or patient data.
+- Added unit guard checks, dedicated Playwright + axe UI workflow, six viewport/theme combinations (375/768/1440 × light/dark), interaction coverage for preview/publish/rollback/audit, overflow/accessibility checks, and default-build HTTP 404 checks for both routes.
+- No Appwrite schema/data/permissions/indexes, migration, Vercel setting/environment variable, secret, deployment, or staging resource is changed. No live tenant settings write has been exercised.
+- Phase 4 remains **IN PROGRESS / NOT ACCEPTED** until exact-head CarePulse quality, Security Scans, and the dedicated tenant settings fixture UI workflow all pass. Do not merge on partial green.
+
+### Authenticated acceptance register — every item BLOCKED
+The owner chose proceed without staging. The following authenticated acceptance items are explicitly **BLOCKED — isolated staging required; NOT RUN**. Do not replace these with unauthenticated fixture tests, do not test against production, and do not create staging:
+- Patient registration, login/session renewal, profile create/read/update, and patient-only route/API authorization.
+- Doctor registration/profile create/read/update, doctor approval, and doctor-only route/API authorization.
+- Patient ownership checks and doctor-to-patient assignment checks, including cross-tenant/cross-patient denial and record/document access.
+- Appointment authenticated booking, slot contention/double-book race, approval, reschedule/propose-new-time, cancellation, completion, waitlist offer/acceptance, and timezone-change rejection.
+- IAM role assignment/revocation, permission-boundary denial for receptionist/operations/doctor/patient roles, and privileged administrator access.
+- Tenant settings authenticated `settings:manage` allow/deny checks, persisted publish, persisted rollback, version-conflict behavior, and durable audit verification.
+- Authenticated clinical record, prescription, laboratory result, and dashboard access; audit-write failure denial and no-data-leak checks.
+- Authenticated browser end-to-end smoke, session expiry/CSRF behavior, keyboard/screen-reader flows, and role-specific responsive accessibility acceptance.
+
+The above items remain blocked even if fixture UI workflows pass. Phase 4 code-only progress does not constitute authenticated or production acceptance.
 
 ### Phase 2 — complete
 - PR #75 exact merged head: `13a988b60c4550690a03c0e2f7f0b1e23f86d56a`; merge commit: `9f98d1d1bee4e63f832fe4896facdd5335169648`.
@@ -119,4 +140,4 @@
 - PR #70 was closed unmerged because PR #69 already covered auth-brand substitution; no PR #70 changes reached main or Production.
 - No PHI may leave the system. No external LLM use or activation is authorised. No Vercel environment/settings/key/permission changes are authorised.
 
-**Next step:** Phase 3 fixture-only work is verified. Stop at the Phase 3 acceptance boundary: authenticated ownership/assignment and live-dashboard acceptance remain blocked without staging. Do not proceed to Phase 4 or alter production resources without separate owner authorization.
+**Next step:** Complete Phase 4 fixture-only implementation and exact-head CI gates, update this record with the final head/run IDs and the unchanged production rollback reference, then stop. Authenticated acceptance remains blocked without staging; do not activate flags, provision storage, or change production resources.
