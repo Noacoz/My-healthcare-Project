@@ -1,0 +1,30 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+import { isTenantConfigEnabled, resolveTenantConfig } from "../lib/tenant-config-schema.mjs";
+
+assert.equal(isTenantConfigEnabled({}), false, "Tenant configuration must remain disabled when unset.");
+assert.equal(isTenantConfigEnabled({ TENANT_CONFIG_ENABLED: "false" }), false);
+assert.equal(isTenantConfigEnabled({ TENANT_CONFIG_ENABLED: "true" }), true);
+
+const fixture = resolveTenantConfig({
+  identity: { displayName: "Northstar Fixture Clinic" },
+  locale: { timezone: "Africa/Nairobi" },
+});
+assert.equal(fixture.identity.displayName, "Northstar Fixture Clinic");
+assert.equal(fixture.locale.timezone, "Africa/Nairobi");
+assert.equal(fixture.modules.billing, false);
+assert.equal(fixture.modules.telehealth, false);
+
+const page = await readFile(new URL("../app/ci-fixtures/tenant-settings/page.tsx", import.meta.url), "utf8");
+const component = await readFile(new URL("../components/admin/TenantSettingsWorkbench.tsx", import.meta.url), "utf8");
+const adminPage = await readFile(new URL("../app/admin/settings/page.tsx", import.meta.url), "utf8");
+assert.match(page, /CAREPULSE_TENANT_SETTINGS_FIXTURE_ENABLED !== "true"/);
+assert.match(adminPage, /TENANT_CONFIG_ENABLED !== "true"/);
+assert.match(adminPage, /requireAdminPermission\("settings:manage"\)/);
+assert.match(component, /fixtureMode \? "fixture" : "server"/);
+assert.match(component, /saveTenantSettings\(previous\)/);
+assert.match(component, /data-testid="tenant-audit-list"/);
+assert.match(component, /Synthetic fixture only[\s\S]*no Appwrite/);
+
+console.log("Tenant settings workbench flag guards, synthetic fixtures, publish/rollback wiring and audit boundary passed.");
