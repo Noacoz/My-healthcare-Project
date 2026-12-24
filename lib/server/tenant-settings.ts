@@ -229,3 +229,26 @@ export async function getTenantSettingsAuditEvents(): Promise<TenantSettingsAudi
     return [];
   }
 }
+
+
+export async function getPreviousTenantSettingsConfig(): Promise<TenantConfig | null> {
+  if (!isTenantConfigEnabled() || !DATABASE_ID || !getTenantId()) return null;
+
+  try {
+    const result = await tablesDB.listRows({
+      databaseId: DATABASE_ID,
+      tableId: TENANT_SETTINGS_TABLE_ID,
+      queries: [
+        Query.equal("tenantId", [getTenantId()]),
+        Query.orderDesc("version"),
+        Query.limit(2),
+        Query.select(["$id", "version", "config", "isActive"]),
+      ],
+    });
+    if (result.rows.length < 2) return null;
+    return parseTenantSettingsRow(result.rows[1]);
+  } catch (error: unknown) {
+    console.error("Previous tenant settings snapshot unavailable:", getAppwriteErrorMetadata(error));
+    return null;
+  }
+}
