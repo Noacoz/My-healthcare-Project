@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { saveTenantSettings } from "@/lib/actions/tenant-settings.actions";
+import { rollbackTenantSettings, saveTenantSettings } from "@/lib/actions/tenant-settings.actions";
 import type { TenantConfig } from "@/lib/tenant-config-schema.mjs";
 
 type AuditEntry = { id: string; action: string; version?: number; at: string; summary?: string; actorRole?: string; source: "fixture" | "session" | "server" };
@@ -98,7 +98,7 @@ export function TenantSettingsWorkbench({
     try {
       let nextVersion = version + 1;
       if (!fixtureMode) {
-        const result = await saveTenantSettings(previous, "rollback");
+        const result = await rollbackTenantSettings();
         if (!result.success) {
           setMessage(result.error);
           return;
