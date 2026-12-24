@@ -46,6 +46,28 @@ assert.equal(secondarySuppression[0].value, null);
 assert.equal(secondarySuppression[1].value, null);
 assert.equal(secondarySuppression[2].value, 12);
 
+const fastCheck = await import("fast-check").catch(() => null);
+const assertSmallCellInvariant = (values) => {
+  const input = values.map((value, index) => ({ key: String(index), label: "Cell " + index, value }));
+  const output = suppressSmallCells(input);
+  assert.equal(output.length, input.length);
+  assert.ok(output.every((cell) => cell.suppressed ? cell.value === null : typeof cell.value === "number" && cell.value >= 5));
+  const smallCount = values.filter((value) => value < 5).length;
+  if (smallCount === 1 && values.length > 1) assert.ok(output.filter((cell) => cell.suppressed).length >= 2);
+};
+if (fastCheck) {
+  fastCheck.assert(fastCheck.property(
+    fastCheck.array(fastCheck.integer({ min: 0, max: 100 }), { minLength: 2, maxLength: 12 }),
+    assertSmallCellInvariant,
+  ), { numRuns: 1000 });
+} else {
+  for (let a = 0; a <= 10; a += 1) {
+    for (let b = 0; b <= 10; b += 1) {
+      for (let c = 0; c <= 10; c += 1) assertSmallCellInvariant([a, b, c]);
+    }
+  }
+}
+
 const statusCells = aggregateAppointmentStatus([
   ...Array.from({ length: 2 }, () => ({ status: "pending" })),
   ...Array.from({ length: 8 }, () => ({ status: "scheduled" })),
@@ -88,9 +110,11 @@ assert.deepEqual(pageCalls, [
   { limit: 100, offset: 1000 },
 ]);
 
-const [action, adminPage] = await Promise.all([
+const [action, adminPage, legacyAnalytics, analyticsComponent] = await Promise.all([
   readFile(new URL("../lib/actions/admin-intelligence.actions.ts", import.meta.url), "utf8"),
   readFile(new URL("../app/admin/page.tsx", import.meta.url), "utf8"),
+  readFile(new URL("../lib/dashboard-analytics.ts", import.meta.url), "utf8"),
+  readFile(new URL("../components/dashboard/DashboardAnalytics.tsx", import.meta.url), "utf8"),
 ]);
 assert.match(action, /Query\.offset\(offset\)/);
 assert.match(action, /Query\.lessThanEqual\(dateField, upperBound\)/);
@@ -102,5 +126,10 @@ assert.match(action, /aggregateMonthlyCounts/);
 assert.doesNotMatch(action, /patient\.name|identificationNumber|clinicalNotes/);
 assert.match(adminPage, /isAdminIntelligenceEnabled\(\)/);
 assert.match(adminPage, /intelligenceEnabled \? \(\s*<AdminIntelligenceWidgetGrid/);
+assert.match(adminPage, /appointments\.pendingCount < 5 \? "Hidden"/);
+assert.match(adminPage, /scheduledCount < 5/);
+assert.match(legacyAnalytics, /suppressSmallCells/);
+assert.match(legacyAnalytics, /suppressChartCells\(buckets\)/);
+assert.match(analyticsComponent, /item\.suppressed \|\| item\.value === null \? "Hidden"/);
 
 console.log("Admin widget registry, server pagination and small-cell suppression passed.");
