@@ -5,10 +5,18 @@ import { buildContentSecurityPolicy } from "@/lib/security-headers";
 export function proxy(request: NextRequest) {
   // This route contains synthetic fixtures only and is built into the CI preview
   // output only. Keep it an actual HTTP 404 in every default production build.
-  if (
-    request.nextUrl.pathname === "/ci-fixtures/clinical-intelligence" &&
-    process.env.CAREPULSE_FIXTURE_PREVIEW_ENABLED !== "true"
-  ) {
+  const pathname = request.nextUrl.pathname;
+  const protectedFixtureRoute =
+    pathname === "/ci-fixtures/tenant-settings" &&
+    process.env.CAREPULSE_TENANT_SETTINGS_FIXTURE_ENABLED !== "true";
+  const protectedAdminSettingsRoute =
+    pathname === "/admin/settings" &&
+    process.env.TENANT_CONFIG_ENABLED !== "true";
+  const protectedClinicalFixtureRoute =
+    pathname === "/ci-fixtures/clinical-intelligence" &&
+    process.env.CAREPULSE_FIXTURE_PREVIEW_ENABLED !== "true";
+
+  if (protectedFixtureRoute || protectedAdminSettingsRoute || protectedClinicalFixtureRoute) {
     const notFoundResponse = new NextResponse(null, { status: 404 });
     notFoundResponse.headers.set("Cache-Control", "no-store");
     return notFoundResponse;
