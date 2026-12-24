@@ -49,9 +49,12 @@ const AdminPage = async () => {
   const patientTrend = monthlyRecordChartData(patientAnalytics.rows as Array<{ $createdAt: string }>, "$createdAt", 24);
   const recentAppointmentRows = appointments.documents as unknown as Appointment[];
   const departmentServiceChart = serviceCatalog ? departmentServiceChartData(serviceCatalog.departments as unknown as Array<{ $id: string; name: string; isActive?: boolean }>, serviceCatalog.services as unknown as Array<{ departmentId: string; isActive?: boolean }>) : [];
+  const activeWaitlistCount = adminWaitlist.ready
+    ? adminWaitlist.entries.filter((entry) => ["waiting", "offered"].includes(String(entry.status))).length
+    : 0;
   const adminActions = [
-    ...(permissions.has("appointments:manage") ? [{ title: "Appointment calendar & queue", description: "Review incoming requests, the clinic-wide calendar, workload and daily capacity.", href: "/admin/appointments", status: appointments.pendingCount + " pending", tone: appointments.pendingCount > 0 ? "attention" as const : "good" as const }] : []),
-    ...(permissions.has("appointments:manage") ? [{ title: "Cancellation waitlist", description: "Review patients waiting for released appointment slots and monitor active offers.", href: "/admin/waitlist", status: adminWaitlist.ready ? adminWaitlist.entries.filter((entry) => ["waiting", "offered"].includes(String(entry.status))).length + " active requests" : "Not configured", tone: adminWaitlist.ready ? "neutral" as const : "attention" as const }] : []),
+    ...(permissions.has("appointments:manage") ? [{ title: "Appointment calendar & queue", description: "Review incoming requests, the clinic-wide calendar, workload and daily capacity.", href: "/admin/appointments", status: appointments.pendingCount < 5 ? "Hidden" : appointments.pendingCount + " pending", tone: appointments.pendingCount > 0 ? "attention" as const : "good" as const }] : []),
+    ...(permissions.has("appointments:manage") ? [{ title: "Cancellation waitlist", description: "Review patients waiting for released appointment slots and monitor active offers.", href: "/admin/waitlist", status: adminWaitlist.ready ? (activeWaitlistCount < 5 ? "Hidden" : activeWaitlistCount + " active requests") : "Not configured", tone: adminWaitlist.ready ? "neutral" as const : "attention" as const }] : []),
     ...(permissions.has("doctors:read") ? [{ title: "Clinical workforce", description: doctorDirectory.registryAvailable ? "Review active doctor profiles and their published availability." : "The doctor registry needs administrator attention before confirmations can proceed.", href: "/admin/doctors", status: doctorDirectory.registryAvailable ? doctorDirectory.doctors.length + " active profiles" : "Setup required", tone: doctorDirectory.registryAvailable ? "good" as const : "attention" as const }] : []),
     ...(permissions.has("patients:read") ? [{ title: "Patient directory", description: "Find patient contact profiles and coordinate non-clinical front-desk workflows.", href: "/admin/patients", status: "Open patient directory", tone: "neutral" as const }] : []),
     ...(permissions.has("lab:manage") ? [{ title: "Laboratory operations", description: "Track laboratory processing and result-review queues using your assigned permissions.", href: "/admin/laboratory", status: "Open lab queue", tone: "neutral" as const }] : []),
@@ -106,31 +109,31 @@ const AdminPage = async () => {
         {permissions.has("appointments:read") && <section className="admin-stat">
           <StatCard
             type="appointments"
-            count={appointments.scheduledCount}
+            count={appointments.scheduledCount < 5 ? "Hidden" : appointments.scheduledCount}
             label={appointments.countsAreRecentSample ? "Scheduled (latest 100)" : "Scheduled appointments"}
             icon={"/assets/icons/appointments.svg"}
           />
           <StatCard
             type="pending"
-            count={appointments.pendingCount}
+            count={appointments.pendingCount < 5 ? "Hidden" : appointments.pendingCount}
             label={appointments.countsAreRecentSample ? "Pending (latest 100)" : "Pending appointments"}
             icon={"/assets/icons/pending.svg"}
           />
           <StatCard
             type="cancelled"
-            count={appointments.cancelledCount}
+            count={appointments.cancelledCount < 5 ? "Hidden" : appointments.cancelledCount}
             label={appointments.countsAreRecentSample ? "Cancelled (latest 100)" : "Cancelled appointments"}
             icon={"/assets/icons/cancelled.svg"}
           />
           <StatCard
             type="completed"
-            count={appointments.completedCount}
+            count={appointments.completedCount < 5 ? "Hidden" : appointments.completedCount}
             label={appointments.countsAreRecentSample ? "Completed (latest 100)" : "Completed appointments"}
             icon={"/assets/icons/check.svg"}
           />
           <StatCard
             type="no_show"
-            count={appointments.noShowCount}
+            count={appointments.noShowCount < 5 ? "Hidden" : appointments.noShowCount}
             label={appointments.countsAreRecentSample ? "No-show (latest 100)" : "No-show appointments"}
             icon={"/assets/icons/cancelled.svg"}
           />
@@ -140,7 +143,7 @@ const AdminPage = async () => {
           <AdminIntelligenceWidgetGrid snapshot={intelligenceSnapshot} />
         ) : permissions.has("appointments:read") ? <DashboardAnalytics
           title="Clinic activity"
-          description="Appointment outcomes and recent monthly activity across the clinic."
+          description="Appointment outcomes and recent monthly activity across the clinic. Categories below five are hidden, including secondary suppression."
           statusData={statusChart}
           statusDataByRange={statusDataByRange}
           trendTitle="Appointments by month"
