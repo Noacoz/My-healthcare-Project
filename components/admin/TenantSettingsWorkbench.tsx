@@ -57,19 +57,21 @@ export function TenantSettingsWorkbench({
     setBusy(true);
     setMessage("");
     try {
+      let nextVersion = version + 1;
       if (!fixtureMode) {
         const result = await saveTenantSettings(draft);
         if (!result.success) {
           setMessage(result.error);
           return;
         }
+        nextVersion = result.version;
         setVersion(result.version);
       } else {
-        setVersion((current) => current + 1);
+        setVersion(nextVersion);
       }
       setPrevious(copyConfig(published));
       setPublished(copyConfig(draft));
-      record("publish", fixtureMode ? version + 1 : version, fixtureMode ? "fixture" : "server");
+      record("publish", nextVersion, fixtureMode ? "fixture" : "server");
       setMessage("Version published. The active preview now reflects this snapshot.");
     } catch {
       setMessage("The tenant settings change could not be published.");
@@ -83,21 +85,23 @@ export function TenantSettingsWorkbench({
     setBusy(true);
     setMessage("");
     try {
+      let nextVersion = version + 1;
       if (!fixtureMode) {
         const result = await saveTenantSettings(previous);
         if (!result.success) {
           setMessage(result.error);
           return;
         }
+        nextVersion = result.version;
         setVersion(result.version);
       } else {
-        setVersion((current) => current + 1);
+        setVersion(nextVersion);
       }
       const restored = copyConfig(previous);
       setPrevious(copyConfig(published));
       setPublished(restored);
       setDraft(copyConfig(restored));
-      record("rollback", fixtureMode ? version + 1 : version, fixtureMode ? "fixture" : "server");
+      record("rollback", nextVersion, fixtureMode ? "fixture" : "server");
       setMessage("Previous snapshot restored as a new version.");
     } catch {
       setMessage("The previous tenant settings snapshot could not be restored.");
