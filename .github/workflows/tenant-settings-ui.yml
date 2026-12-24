@@ -6,9 +6,16 @@ on:
     paths:
       - "app/admin/settings/**"
       - "app/ci-fixtures/tenant-settings/**"
+      - "components/admin/AdminNavigation.tsx"
       - "components/admin/TenantSettingsWorkbench.tsx"
+      - "lib/actions/audit.actions.ts"
       - "lib/actions/tenant-settings.actions.ts"
+      - "lib/server/tenant-settings.ts"
+      - "scripts/test-tenant-settings-workbench.mjs"
       - "tests/tenant-settings-ui/**"
+      - "proxy.ts"
+      - "app/globals.css"
+      - "package.json"
       - ".github/workflows/tenant-settings-ui.yml"
 
 permissions:
