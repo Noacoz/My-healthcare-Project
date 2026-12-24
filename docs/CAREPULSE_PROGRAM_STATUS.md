@@ -1,10 +1,48 @@
 # CarePulse program status
 
-**Current phase:** Phase 2 — admin intelligence widget registry  
-**Last updated:** 24 December 2026  
-**Owner decision:** proceed without staging  
-**Last merged PR:** #71 — configurable registration identification options  
-**Main commit:** 81129705a226dc0d1469aebe79851936c38a5c01
+**Current phase:** Phase 3 — doctor and patient intelligence (fixture-only scope)  
+**Last updated:** 25 December 2026  
+**Owner decision:** proceed without staging; fixture-only work may proceed; no production schema/data/permissions/secrets/environment changes  
+**Current main commit:** 9d4f0d9595a64c05aa8e1884e6675319e4c9ce1a  
+**Current production deployment:** `dpl_8RFRsoe1HdzwQCqDSqcRBUpgzLEQ` — READY  
+**Current rollback reference:** `dpl_8RFRsoe1HdzwQCqDSqcRBUpgzLEQ`, commit `9d4f0d9595a64c05aa8e1884e6675319e4c9ce1a` (READY; verified as the current production baseline, not represented as a Vercel-designated rollback candidate)
+
+## Current verified snapshot — 25 December 2026
+
+### Phase 2 — complete
+- PR #75 exact merged head: `13a988b60c4550690a03c0e2f7f0b1e23f86d56a`; merge commit: `9f98d1d1bee4e63f832fe4896facdd5335169648`.
+- CarePulse quality run #773 / `51452219243` — SUCCESS.
+- Security Scans run #218 / `51452219253` — SUCCESS.
+- `CAREPULSE_ADMIN_INTELLIGENCE_ENABLED` is default-off: only the exact string `true` enables it. No Vercel environment variable was added or changed by this work.
+- No Appwrite schema, data, permissions, indexes, secrets or production settings changed.
+
+### Phase 3 — fixture-only implementation verified; live acceptance blocked
+- PR #78 exact head: `6330c6958c09915ef3b7127a8b184bd084b6799a`; merge commit: `397d9ffe7169dc05c33135c046a71fdf60b5030a`. Quality #779 / `51454792859` and Security #224 / `51454792881` — SUCCESS. Pure synthetic helper logic only; no feature flag introduced; no Appwrite schema touched.
+- PR #79 exact head: `7b2ab509f93735a4ae725a4a9401d38ed81c29c4`; merge commit: `4f71fc6a7478c94e15003c242e423f95f6d1b42f`. Quality #793 / `51460073897`, fixture UI #13 / `51460074553`, Security #238 / `51460074240` — SUCCESS. `CAREPULSE_FIXTURE_PREVIEW_ENABLED` is disabled when absent; the preview route returns 404 unless it is exactly `true`. The flag is supplied only to the dedicated CI job, not configured in Vercel. No Appwrite schema touched.
+- PR #80 exact head: `6f7771dbc8aeab5e04c2161795704a446239aa94`; merge commit: `9d4f0d9595a64c05aa8e1884e6675319e4c9ce1a`. Quality #795 / `51461382818` and Security #240 / `51461382817` — SUCCESS. Existing clinical reads fail closed unless their existing audit write succeeds; uses existing `audit_logs` only, with no schema changes.
+- Current-main quality run #796 and Security run #241 were verified SUCCESS in the current production snapshot.
+- The fixture UI workflow verifies synthetic-only rendering at 375, 768 and 1440 px in light/dark themes, horizontal overflow, fixture identifier leakage and serious/critical axe findings. The default production build is separately built without the fixture flag and must return HTTP 404 for the fixture route.
+- No live patient/doctor dashboard integration is enabled by these PRs. No real patient/doctor accounts or PHI are used by the fixture tests. No external AI/LLM is used.
+
+### Production baseline and rollback reference
+- Current production deployment: `dpl_8RFRsoe1HdzwQCqDSqcRBUpgzLEQ`, URL `my-healthcare-project-euh8jtokw-noacozs-projects.vercel.app`, aliases include `my-healthcare-project-five.vercel.app`.
+- Deployment state: READY; source commit: `9d4f0d9595a64c05aa8e1884e6675319e4c9ce1a`; production target.
+- Runtime error aggregation over the preceding 24 hours: no runtime errors found.
+- Deployment-scoped warning/error/fatal log query over the latest 50-minute window: no matching entries.
+- Earlier production deployment `dpl_8V2fc8RuEPtwkjBg5NQRJbwiyxAx` at `81129705a226dc0d1469aebe79851936c38a5c01` is an older baseline, not the current rollback reference.
+- The current deployment is recorded as the known-good rollback reference for the next change. Vercel did not identify it as a rollback candidate in the queried deployment listing; do not claim that the platform has pre-authorized a rollback.
+
+### Phase 3 stop conditions and remaining blockers
+- Fixture-only helper, preview, responsive, privacy, accessibility and audit-gate CI evidence is implemented and green.
+- Authenticated patient ownership / doctor assignment authorization tests, authenticated Playwright acceptance and live-dashboard accessibility evidence remain **BLOCKED / NOT RUN** because the owner chose proceed without staging. Do not create staging.
+- Do not connect the fixture helpers to live dashboards, query real clinical records for preview, add clinical schema fields, or provision Appwrite resources under this fixture-only authorization.
+- No production feature flag is to be enabled. No Vercel environment variable, setting, secret, deployment, Appwrite schema/data/permission or index change is authorized by this Phase 3 fixture scope.
+- Phase 3 cannot be represented as fully accepted for live authenticated use while its staging-dependent authorization and acceptance evidence is blocked. Fixture-only implementation is the completed portion; stop here rather than bypassing the owner’s no-staging decision.
+- Main branch protection remains disabled; no branch protection or ruleset changes have been made.
+
+---
+
+## Historical records
 
 ## Latest merge evidence — PR #71
 - Exact PR head: 0adce1d6e8fb55908b0815fbac97a1d15ffd6727.
@@ -81,4 +119,4 @@
 - PR #70 was closed unmerged because PR #69 already covered auth-brand substitution; no PR #70 changes reached main or Production.
 - No PHI may leave the system. No external LLM use or activation is authorised. No Vercel environment/settings/key/permission changes are authorised.
 
-**Next step:** complete Phase 2 exact-head quality/security gates and fixture verification, then stop and report as instructed.
+**Next step:** Phase 3 fixture-only work is verified. Stop at the Phase 3 acceptance boundary: authenticated ownership/assignment and live-dashboard acceptance remain blocked without staging. Do not proceed to Phase 4 or alter production resources without separate owner authorization.
