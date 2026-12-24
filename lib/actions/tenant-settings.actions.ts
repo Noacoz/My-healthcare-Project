@@ -5,11 +5,12 @@ import { revalidatePath } from "next/cache";
 import { requireAdminPermission } from "@/lib/auth";
 import { saveTenantSettingsVersion } from "@/lib/server/tenant-settings";
 
-export async function saveTenantSettings(input: unknown) {
+export async function saveTenantSettings(input: unknown, operation: "publish" | "rollback" = "publish") {
   try {
     const administrator = await requireAdminPermission("settings:manage");
-    const saved = await saveTenantSettingsVersion(input, administrator.$id);
+    const saved = await saveTenantSettingsVersion(input, administrator.$id, operation);
     revalidatePath("/admin");
+    revalidatePath("/admin/settings");
     return {
       success: true as const,
       version: saved.version,
