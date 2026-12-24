@@ -70,7 +70,7 @@ export function TenantSettingsWorkbench({
     try {
       let nextVersion = version + 1;
       if (!fixtureMode) {
-        const result = await saveTenantSettings(draft, "publish");
+        const result = await saveTenantSettings(draft);
         if (!result.success) {
           setMessage(result.error);
           return;
