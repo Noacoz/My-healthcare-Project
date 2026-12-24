@@ -1,4 +1,5 @@
 import type { DashboardChartDatum } from "@/components/dashboard/DashboardAnalytics";
+import { suppressSmallCells } from "@/lib/intelligence-aggregates.mjs";
 
 const STATUS_COLORS: Record<string, string> = {
   pending: "#e5a84b",
@@ -7,6 +8,19 @@ const STATUS_COLORS: Record<string, string> = {
   no_show: "#df6b6b",
   cancelled: "#8a929b",
 };
+
+function suppressChartCells(data: DashboardChartDatum[]): DashboardChartDatum[] {
+  const suppressed = suppressSmallCells(data.map((item, index) => ({
+    key: String(index),
+    label: item.label,
+    value: item.value,
+  })));
+  return data.map((item, index) => ({
+    ...item,
+    value: suppressed[index]?.value ?? null,
+    suppressed: suppressed[index]?.suppressed ?? false,
+  }));
+}
 
 const STATUS_LABELS: Record<string, string> = {
   pending: "Pending",
@@ -19,11 +33,11 @@ const STATUS_LABELS: Record<string, string> = {
 export function appointmentStatusChartData(
   counts: Partial<Record<"pending" | "scheduled" | "completed" | "no_show" | "cancelled", number>>
 ): DashboardChartDatum[] {
-  return (["pending", "scheduled", "completed", "no_show", "cancelled"] as const).map((status) => ({
+  return suppressChartCells((["pending", "scheduled", "completed", "no_show", "cancelled"] as const).map((status) => ({
     label: STATUS_LABELS[status],
     value: Number.isFinite(Number(counts[status] ?? 0)) ? Math.max(0, Math.floor(Number(counts[status] ?? 0))) : 0,
     color: STATUS_COLORS[status],
-  }));
+  })));
 }
 
 export function appointmentStatusFromRows(
@@ -88,7 +102,7 @@ export function weekdayAppointmentDataByRange(
       }
       if (counts.has(day)) counts.set(day, (counts.get(day) || 0) + 1);
     }
-    return [months, labels.map((label, index) => ({ label, value: counts.get(label) || 0, color: colors[index] }))];
+    return [months, suppressChartCells(labels.map((label, index) => ({ label, value: counts.get(label) || 0, color: colors[index] })))];
   }));
 }
 
@@ -138,5 +152,5 @@ export function monthlyRecordChartData(
     if (bucket) bucket.value += 1;
   }
 
-  return buckets;
+  return suppressChartCells(buckets);
 }
