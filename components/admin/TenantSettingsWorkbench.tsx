@@ -5,7 +5,7 @@ import { useState } from "react";
 import { saveTenantSettings } from "@/lib/actions/tenant-settings.actions";
 import type { TenantConfig } from "@/lib/tenant-config-schema.mjs";
 
-type AuditEntry = { id: string; action: string; version?: number; at: string; summary?: string; source: "fixture" | "session" | "server" };
+type AuditEntry = { id: string; action: string; version?: number; at: string; summary?: string; actorRole?: string; source: "fixture" | "session" | "server" };
 
 function copyConfig(config: TenantConfig): TenantConfig {
   return structuredClone(config);
@@ -31,6 +31,7 @@ export function TenantSettingsWorkbench({
     action: event.action,
     at: event.createdAt,
     summary: event.summary,
+    actorRole: event.actorRole,
     source: "server",
   })));
   const [busy, setBusy] = useState(false);
@@ -249,6 +250,7 @@ export function TenantSettingsWorkbench({
                   <span className="min-w-0">
                     <span className="block font-medium">{entry.action.replace("tenant.settings_", "").replaceAll("_", " ")}{entry.version ? " · v" + entry.version : ""}</span>
                     {entry.summary && <span className="mt-1 block text-xs text-dark-600">{entry.summary}</span>}
+                    {entry.actorRole && <span className="mt-1 block text-[11px] text-dark-600">Actor role: {entry.actorRole}</span>}
                     <span className="mt-1 block text-[11px] text-dark-600">{entry.source === "server" ? "Persisted audit event" : entry.source === "fixture" ? "Fixture event" : "Session preview"}</span>
                   </span>
                   <time className="text-xs text-dark-600" dateTime={entry.at}>{entry.at ? new Date(entry.at).toLocaleString() : "Time unavailable"}</time>
