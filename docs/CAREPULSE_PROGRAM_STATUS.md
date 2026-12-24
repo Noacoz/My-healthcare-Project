@@ -4,8 +4,8 @@
 **Last updated:** 25 December 2026  
 **Owner decision:** proceed without staging; fixture-only work may proceed; no production schema/data/permissions/secrets/environment changes  
 **Current main commit before Phase 4 PR:** d3522f6ca93b911557013b6455e7ed4a88583d85 (PR #81 documentation merge)  
-**Current production deployment:** `dpl_8RFRsoe1HdzwQCqDSqcRBUpgzLEQ` — READY  
-**Current rollback reference:** `dpl_8RFRsoe1HdzwQCqDSqcRBUpgzLEQ`, commit `9d4f0d9595a64c05aa8e1884e6675319e4c9ce1a` (READY; verified as the current production baseline, not represented as a Vercel-designated rollback candidate)
+**Current production deployment:** `dpl_2rEiW2q4nRBZGcmAgPHng6V9vE97` — READY  
+**Current rollback reference:** `dpl_2rEiW2q4nRBZGcmAgPHng6V9vE97`, commit `d3522f6ca93b911557013b6455e7ed4a88583d85` (READY; Vercel reports `isRollbackCandidate: true`)
 
 ## Current verified snapshot — 25 December 2026
 
@@ -46,12 +46,13 @@ The above items remain blocked even if fixture UI workflows pass. Phase 4 code-o
 - No live patient/doctor dashboard integration is enabled by these PRs. No real patient/doctor accounts or PHI are used by the fixture tests. No external AI/LLM is used.
 
 ### Production baseline and rollback reference
-- Current production deployment: `dpl_8RFRsoe1HdzwQCqDSqcRBUpgzLEQ`, URL `my-healthcare-project-euh8jtokw-noacozs-projects.vercel.app`, aliases include `my-healthcare-project-five.vercel.app`.
-- Deployment state: READY; source commit: `9d4f0d9595a64c05aa8e1884e6675319e4c9ce1a`; production target.
-- Runtime error aggregation over the preceding 24 hours: no runtime errors found.
+- Current production deployment: `dpl_2rEiW2q4nRBZGcmAgPHng6V9vE97`, URL `my-healthcare-project-e7bfz0gv1-noacozs-projects.vercel.app`; aliases include `my-healthcare-project-five.vercel.app`.
+- Deployment state: READY; source commit: `d3522f6ca93b911557013b6455e7ed4a88583d85` (PR #81 documentation-only merge); production target.
+- Vercel deployment listing reports `isRollbackCandidate: true` for `dpl_2rEiW2q4nRBZGcmAgPHng6V9vE97`. This is the current platform-designated rollback candidate.
+- Runtime error aggregation over the latest 1-hour window: no runtime errors found.
 - Deployment-scoped warning/error/fatal log query over the latest 50-minute window: no matching entries.
-- Earlier production deployment `dpl_8V2fc8RuEPtwkjBg5NQRJbwiyxAx` at `81129705a226dc0d1469aebe79851936c38a5c01` is an older baseline, not the current rollback reference.
-- The current deployment is recorded as the known-good rollback reference for the next change. Vercel did not identify it as a rollback candidate in the queried deployment listing; do not claim that the platform has pre-authorized a rollback.
+- Previous production deployment `dpl_8RFRsoe1HdzwQCqDSqcRBUpgzLEQ` at `9d4f0d9595a64c05aa8e1884e6675319e4c9ce1a` remains READY but is superseded as the current rollback reference.
+- The Phase 4 PR branch is not deployed; no manual deployment was created.
 
 ### Phase 3 stop conditions and remaining blockers
 - Fixture-only helper, preview, responsive, privacy, accessibility and audit-gate CI evidence is implemented and green.
