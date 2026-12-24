@@ -116,7 +116,7 @@ function StatusDonut({ data }: { data: DashboardChartDatum[] }) {
     data: {
       labels: normalized.map((item) => item.label),
       datasets: [{
-        data: normalized.map((item) => item.value),
+        data: normalized.map((item) => item.value ?? 0),
         backgroundColor: normalized.map((item) => item.color),
         borderColor: "#171d1b",
         borderWidth: 4,
