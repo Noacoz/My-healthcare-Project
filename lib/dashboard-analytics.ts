@@ -9,7 +9,7 @@ const STATUS_COLORS: Record<string, string> = {
   cancelled: "#8a929b",
 };
 
-function suppressChartCells(data: DashboardChartDatum[]): DashboardChartDatum[] {
+function suppressChartCells(data: Array<Omit<DashboardChartDatum, "value"> & { value: number }>): DashboardChartDatum[] {
   const suppressed = suppressSmallCells(data.map((item, index) => ({
     key: String(index),
     label: item.label,
