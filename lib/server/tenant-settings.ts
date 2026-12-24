@@ -5,6 +5,7 @@ import { ID, Query } from "node-appwrite";
 import {
   DATABASE_ID,
   PROJECT_ID,
+  AUDIT_LOG_COLLECTION_ID,
   tablesDB,
 } from "@/lib/appwrite.config";
 import { createCarePulseAuditEvent } from "@/lib/server/operations";
@@ -90,7 +91,11 @@ export async function getTenantConfig(): Promise<TenantConfig> {
  * Saves a new immutable version and its audit event in one Appwrite transaction.
  * This function is server-only and is called only after settings:manage authorization.
  */
-export async function saveTenantSettingsVersion(input: unknown, actorUserId: string) {
+export async function saveTenantSettingsVersion(
+  input: unknown,
+  actorUserId: string,
+  operation: "publish" | "rollback" = "publish",
+) {
   if (!isTenantConfigEnabled()) throw new Error("TENANT_CONFIG_DISABLED");
   if (!DATABASE_ID || !getTenantId() || !actorUserId) {
     throw new Error("TENANT_SETTINGS_STORAGE_NOT_CONFIGURED");
@@ -156,10 +161,12 @@ export async function saveTenantSettingsVersion(input: unknown, actorUserId: str
     const auditWritten = await createCarePulseAuditEvent({
       actorUserId,
       actorRole: "admin",
-      action: "tenant.settings_saved",
+      action: operation === "rollback" ? "tenant.settings_rolled_back" : "tenant.settings_published",
       resourceType: "tenant_settings",
       resourceId: String(savedRow.$id),
-      summary: "Administrator saved a tenant settings version.",
+      summary: operation === "rollback"
+        ? "Administrator restored a previous tenant settings snapshot as a new version."
+        : "Administrator published a tenant settings version.",
       transactionId: transaction.$id,
     });
     if (!auditWritten) throw new Error("TENANT_SETTINGS_AUDIT_WRITE_FAILED");
@@ -183,5 +190,42 @@ export async function saveTenantSettingsVersion(input: unknown, actorUserId: str
       throw new Error("TENANT_SETTINGS_VERSION_CONFLICT");
     }
     throw error;
+  }
+}
+
+
+export type TenantSettingsAuditEvent = {
+  id: string;
+  actorRole: string;
+  action: string;
+  summary: string;
+  createdAt: string;
+};
+
+export async function getTenantSettingsAuditEvents(): Promise<TenantSettingsAuditEvent[]> {
+  if (!isTenantConfigEnabled() || !DATABASE_ID || !AUDIT_LOG_COLLECTION_ID) return [];
+
+  try {
+    const result = await tablesDB.listRows({
+      databaseId: DATABASE_ID,
+      tableId: AUDIT_LOG_COLLECTION_ID,
+      queries: [
+        Query.equal("resourceType", ["tenant_settings"]),
+        Query.orderDesc("$createdAt"),
+        Query.limit(20),
+        Query.select(["$id", "$createdAt", "actorRole", "action", "summary"]),
+      ],
+    });
+
+    return result.rows.map((row) => ({
+      id: String(row.$id),
+      actorRole: String(row.actorRole || "unknown"),
+      action: String(row.action || "tenant.settings_changed"),
+      summary: String(row.summary || "Tenant settings changed."),
+      createdAt: String(row.$createdAt || ""),
+    }));
+  } catch (error: unknown) {
+    console.error("Tenant settings audit read failed; history is unavailable:", getAppwriteErrorMetadata(error));
+    return [];
   }
 }
