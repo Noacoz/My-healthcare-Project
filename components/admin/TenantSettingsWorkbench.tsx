@@ -15,14 +15,16 @@ export function TenantSettingsWorkbench({
   initialConfig,
   fixtureMode = false,
   initialAuditEvents = [],
+  initialPreviousConfig = null,
 }: {
   initialConfig: TenantConfig;
   fixtureMode?: boolean;
   initialAuditEvents?: Array<{ id: string; actorRole: string; action: string; summary: string; createdAt: string }>;
+  initialPreviousConfig?: TenantConfig | null;
 }) {
   const [draft, setDraft] = useState(() => copyConfig(initialConfig));
   const [published, setPublished] = useState(() => copyConfig(initialConfig));
-  const [previous, setPrevious] = useState<TenantConfig | null>(null);
+  const [previous, setPrevious] = useState<TenantConfig | null>(() => initialPreviousConfig ? copyConfig(initialPreviousConfig) : null);
   const [version, setVersion] = useState(1);
   const [audit, setAudit] = useState<AuditEntry[]>(() => initialAuditEvents.map((event) => ({
     id: event.id,
@@ -119,7 +121,7 @@ export function TenantSettingsWorkbench({
   }
 
   function previewDraft() {
-    record("preview", version, "fixture");
+    record("preview", version, fixtureMode ? "fixture" : "session");
     setMessage("Preview refreshed from the current draft. Nothing has been published.");
   }
 
