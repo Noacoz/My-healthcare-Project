@@ -256,6 +256,8 @@ export async function getPreviousTenantSettingsConfig(): Promise<TenantConfig | 
 
 export async function rollbackToPreviousTenantSettingsVersion(actorUserId: string) {
   if (!actorUserId) throw new Error("UNAUTHORIZED");
+  if (!isTenantConfigEnabled()) throw new Error("TENANT_CONFIG_DISABLED");
+  if (!DATABASE_ID || !getTenantId()) throw new Error("TENANT_SETTINGS_STORAGE_NOT_CONFIGURED");
   const previousConfig = await getPreviousTenantSettingsConfig();
   if (!previousConfig) throw new Error("TENANT_SETTINGS_NO_PREVIOUS_VERSION");
   return saveTenantSettingsVersion(previousConfig, actorUserId, "rollback");
