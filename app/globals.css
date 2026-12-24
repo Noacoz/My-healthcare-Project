@@ -626,3 +626,64 @@ body[data-tenant-theme="enabled"] .auth-v2 {
 .authv2-footer-links { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:14px; }
 .authv2-footer-links a { color:var(--auth-accent); text-underline-offset:3px; }
 .authv2-footer-links a:hover { text-decoration:underline; }
+
+
+/* Contrast-safe tenant settings workbench; scoped so existing clinical surfaces remain unchanged. */
+.tenant-settings-workbench {
+  color: #e8e9e9;
+}
+.tenant-settings-workbench .text-dark-600 {
+  color: #abb8c4 !important;
+}
+.tenant-settings-workbench .text-dark-700 {
+  color: #e8e9e9 !important;
+}
+.tenant-settings-workbench input {
+  color: #e8e9e9;
+}
+.tenant-settings-workbench[data-theme="light"] {
+  color: #0f172a;
+}
+.tenant-settings-workbench[data-theme="light"] .bg-dark-200 {
+  background-color: #ffffff !important;
+}
+.tenant-settings-workbench[data-theme="light"] .bg-dark-300 {
+  background-color: #f8fafc !important;
+}
+.tenant-settings-workbench[data-theme="light"] .bg-dark-400 {
+  background-color: #e2e8f0 !important;
+}
+.tenant-settings-workbench[data-theme="light"] .border-dark-400,
+.tenant-settings-workbench[data-theme="light"] .border-dark-500 {
+  border-color: #cbd5e1 !important;
+}
+.tenant-settings-workbench[data-theme="light"] .text-dark-600,
+.tenant-settings-workbench[data-theme="light"] .text-dark-700 {
+  color: #475569 !important;
+}
+.tenant-settings-workbench[data-theme="light"] .text-white {
+  color: #0f172a !important;
+}
+.tenant-settings-workbench[data-theme="light"] input {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+}
+.tenant-settings-workbench[data-theme="light"] .bg-emerald-950\/40 {
+  border-color: #047857 !important;
+  background-color: #d1fae5 !important;
+  color: #065f46 !important;
+}
+.tenant-settings-workbench[data-theme="light"] .text-emerald-400,
+.tenant-settings-workbench[data-theme="light"] .text-emerald-300 {
+  color: #047857 !important;
+}
+.tenant-settings-workbench[data-theme="light"] .border-amber-700\/70 {
+  border-color: #92400e !important;
+  background-color: #fef3c7 !important;
+  color: #78350f !important;
+}
+.tenant-settings-workbench[data-theme="light"] aside {
+  border-color: #b45309 !important;
+  background-color: #fffbeb !important;
+  color: #78350f !important;
+}
