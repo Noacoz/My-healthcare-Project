@@ -20,6 +20,7 @@ const page = await readFile(new URL("../app/ci-fixtures/tenant-settings/page.tsx
 const component = await readFile(new URL("../components/admin/TenantSettingsWorkbench.tsx", import.meta.url), "utf8");
 const adminPage = await readFile(new URL("../app/admin/settings/page.tsx", import.meta.url), "utf8");
 const server = await readFile(new URL("../lib/server/tenant-settings.ts", import.meta.url), "utf8");
+const auditActions = await readFile(new URL("../lib/actions/audit.actions.ts", import.meta.url), "utf8");
 const actions = await readFile(new URL("../lib/actions/tenant-settings.actions.ts", import.meta.url), "utf8");
 assert.match(page, /CAREPULSE_TENANT_SETTINGS_FIXTURE_ENABLED !== "true"/);
 assert.match(adminPage, /TENANT_CONFIG_ENABLED !== "true"/);
@@ -29,7 +30,9 @@ assert.match(component, /rollbackTenantSettings\(\)/);
 assert.match(component, /initialPreviousConfig/);
 assert.match(component, /data-testid="tenant-audit-list"/);
 assert.match(component, /initialAuditEvents/);
-assert.match(server, /Query\.equal\("resourceType", \["tenant_settings"\]\)/);
+assert.match(auditActions, /Query\.equal\("resourceType", \["tenant_settings"\]\)/);
+assert.match(auditActions, /requireAdminPermission\("audit:read"\)/);
+assert.match(auditActions, /requireAdminPermission\("settings:manage"\)/);
 assert.match(server, /getPreviousTenantSettingsConfig/);
 assert.match(server, /Query\.limit\(2\)/);
 assert.match(server, /tenant\.settings_rolled_back/);
