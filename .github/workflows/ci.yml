@@ -37,6 +37,9 @@ jobs:
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
 
+      - name: Install pinned property-test helper
+        run: npm install --no-save --package-lock=false --ignore-scripts fast-check@4.3.0
+
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
 
