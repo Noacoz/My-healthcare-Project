@@ -5,7 +5,7 @@ import { useState } from "react";
 import { saveTenantSettings } from "@/lib/actions/tenant-settings.actions";
 import type { TenantConfig } from "@/lib/tenant-config-schema.mjs";
 
-type AuditEntry = { id: number; action: "preview" | "publish" | "rollback"; version: number; at: string; source: "fixture" | "server" };
+type AuditEntry = { id: string; action: string; version?: number; at: string; summary?: string; source: "fixture" | "session" | "server" };
 
 function copyConfig(config: TenantConfig): TenantConfig {
   return structuredClone(config);
@@ -14,15 +14,23 @@ function copyConfig(config: TenantConfig): TenantConfig {
 export function TenantSettingsWorkbench({
   initialConfig,
   fixtureMode = false,
+  initialAuditEvents = [],
 }: {
   initialConfig: TenantConfig;
   fixtureMode?: boolean;
+  initialAuditEvents?: Array<{ id: string; actorRole: string; action: string; summary: string; createdAt: string }>;
 }) {
   const [draft, setDraft] = useState(() => copyConfig(initialConfig));
   const [published, setPublished] = useState(() => copyConfig(initialConfig));
   const [previous, setPrevious] = useState<TenantConfig | null>(null);
   const [version, setVersion] = useState(1);
-  const [audit, setAudit] = useState<AuditEntry[]>([]);
+  const [audit, setAudit] = useState<AuditEntry[]>(() => initialAuditEvents.map((event) => ({
+    id: event.id,
+    action: event.action,
+    at: event.createdAt,
+    summary: event.summary,
+    source: "server",
+  })));
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
 
@@ -30,7 +38,7 @@ export function TenantSettingsWorkbench({
 
   function record(action: AuditEntry["action"], nextVersion: number, source: AuditEntry["source"]) {
     setAudit((entries) => [{
-      id: entries.length + 1,
+      id: source + "-" + (entries.length + 1),
       action,
       version: nextVersion,
       at: new Date().toISOString(),
@@ -59,7 +67,7 @@ export function TenantSettingsWorkbench({
     try {
       let nextVersion = version + 1;
       if (!fixtureMode) {
-        const result = await saveTenantSettings(draft);
+        const result = await saveTenantSettings(draft, "publish");
         if (!result.success) {
           setMessage(result.error);
           return;
@@ -87,7 +95,7 @@ export function TenantSettingsWorkbench({
     try {
       let nextVersion = version + 1;
       if (!fixtureMode) {
-        const result = await saveTenantSettings(previous);
+        const result = await saveTenantSettings(previous, "rollback");
         if (!result.success) {
           setMessage(result.error);
           return;
@@ -230,14 +238,18 @@ export function TenantSettingsWorkbench({
           </article>
 
           <div className="space-y-3">
-            <div className="flex items-center justify-between"><h3 className="font-semibold">Audit activity</h3><span className="text-xs text-dark-600">Current session</span></div>
-            <p className="text-xs leading-5 text-dark-600">The server records durable audit events for each successful publish or rollback. This panel shows actions performed in this open workbench session.</p>
+            <div className="flex items-center justify-between"><h3 className="font-semibold">Audit trail</h3><span className="text-xs text-dark-600">Latest 20 persisted + session</span></div>
+            <p className="text-xs leading-5 text-dark-600">Persisted events are read from the existing audit_logs table and are written in the same transaction as each successful publish or rollback. Preview activity is local to this session.</p>
             <ol data-testid="tenant-audit-list" aria-label="Tenant settings audit activity" className="space-y-2">
               {audit.length === 0 && <li className="rounded-xl border border-dashed border-dark-500 p-3 text-sm text-dark-600">No changes recorded in this session.</li>}
               {audit.map((entry) => (
                 <li key={entry.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dark-500 p-3 text-sm">
-                  <span className="font-medium capitalize">{entry.action} · v{entry.version}</span>
-                  <time className="text-xs text-dark-600" dateTime={entry.at}>{new Date(entry.at).toLocaleTimeString()}</time>
+                  <span className="min-w-0">
+                    <span className="block font-medium">{entry.action.replace("tenant.settings_", "").replaceAll("_", " ")}{entry.version ? " · v" + entry.version : ""}</span>
+                    {entry.summary && <span className="mt-1 block text-xs text-dark-600">{entry.summary}</span>}
+                    <span className="mt-1 block text-[11px] text-dark-600">{entry.source === "server" ? "Persisted audit event" : entry.source === "fixture" ? "Fixture event" : "Session preview"}</span>
+                  </span>
+                  <time className="text-xs text-dark-600" dateTime={entry.at}>{entry.at ? new Date(entry.at).toLocaleString() : "Time unavailable"}</time>
                 </li>
               ))}
             </ol>
