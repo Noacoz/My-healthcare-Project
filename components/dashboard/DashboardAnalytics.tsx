@@ -6,8 +6,9 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 export type DashboardChartDatum = {
   label: string;
-  value: number;
+  value: number | null;
   color: string;
+  suppressed?: boolean;
 };
 
 type DashboardAnalyticsProps = {
@@ -36,7 +37,7 @@ const PANEL_BORDER = "rgba(148, 163, 160, 0.16)";
 function safeData(data: DashboardChartDatum[]) {
   return data.map((item) => ({
     ...item,
-    value: Number.isFinite(item.value) ? Math.max(0, Math.floor(item.value)) : 0,
+    value: item.value === null ? null : Number.isFinite(item.value) ? Math.max(0, Math.floor(item.value)) : 0,
   }));
 }
 
@@ -88,7 +89,7 @@ function ChartPanel({
 
 function StatusDonut({ data }: { data: DashboardChartDatum[] }) {
   const normalized = useMemo(() => safeData(data), [data]);
-  const total = normalized.reduce((sum, item) => sum + item.value, 0);
+  const total = normalized.reduce((sum, item) => sum + (item.value ?? 0), 0);
   const centerTextPlugin = useMemo<Plugin<"doughnut">>(() => ({
     id: "carepulse-doughnut-center",
     afterDraw(chart) {
@@ -105,7 +106,7 @@ function StatusDonut({ data }: { data: DashboardChartDatum[] }) {
       ctx.fillText(total.toLocaleString(), x, y - 7);
       ctx.fillStyle = "#87948f";
       ctx.font = "600 9px Inter, ui-sans-serif, system-ui, sans-serif";
-      ctx.fillText("APPOINTMENTS", x, y + 17);
+      ctx.fillText("VISIBLE", x, y + 17);
       ctx.restore();
     },
   }), [total]);
@@ -141,9 +142,9 @@ function StatusDonut({ data }: { data: DashboardChartDatum[] }) {
           usePointStyle: true,
           callbacks: {
             label(context) {
-              const value = Number(context.parsed || 0);
-              const percentage = total ? Math.round((value / total) * 100) : 0;
-              return " " + value.toLocaleString() + " · " + percentage + "%";
+              const datum = normalized[context.dataIndex];
+              if (datum?.suppressed || datum?.value === null) return " " + (datum?.label || "Category") + ": Hidden";
+              return " " + Number(context.parsed || 0).toLocaleString();
             },
           },
         },
@@ -156,7 +157,7 @@ function StatusDonut({ data }: { data: DashboardChartDatum[] }) {
     <div className="space-y-4">
       <ChartCanvas
         config={config}
-        label={"Appointment status distribution. Total appointments: " + total}
+        label={"Appointment status distribution. Visible count: " + total + ". " + normalized.filter((item) => item.suppressed).length + " categories hidden."}
         heightClass="h-[178px]"
       />
       <ul className="grid grid-cols-2 gap-x-3 gap-y-2.5">
@@ -166,7 +167,7 @@ function StatusDonut({ data }: { data: DashboardChartDatum[] }) {
               <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: item.color }} />
               <span className="truncate">{item.label}</span>
             </span>
-            <span className="shrink-0 font-semibold tabular-nums text-white">{item.value.toLocaleString()}</span>
+            <span className="shrink-0 font-semibold tabular-nums text-white">{item.suppressed || item.value === null ? "Hidden" : item.value.toLocaleString()}</span>
           </li>
         ))}
       </ul>
@@ -220,6 +221,8 @@ function TrendAreaChart({
           displayColors: false,
           callbacks: {
             label(context) {
+              const datum = normalized[context.dataIndex];
+              if (datum?.suppressed || datum?.value === null) return " Hidden";
               return " " + Number(context.parsed.y || 0).toLocaleString() + " " + (title.toLowerCase().includes("registration") ? "registrations" : "appointments");
             },
           },
@@ -255,7 +258,7 @@ function TrendAreaChart({
   return (
     <ChartCanvas
       config={config}
-      label={title + ": " + normalized.map((item) => item.label + " " + item.value).join(", ")}
+      label={title + ": " + normalized.map((item) => item.label + " " + (item.suppressed || item.value === null ? "Hidden" : item.value)).join(", ")}
       heightClass="h-[252px]"
     />
   );
@@ -269,7 +272,7 @@ function DepartmentBarChart({ data }: { data: DashboardChartDatum[] }) {
       labels: normalized.map((item) => item.label),
       datasets: [{
         label: "Active services",
-        data: normalized.map((item) => item.value),
+        data: normalized.map((item) => item.value ?? 0),
         backgroundColor: normalized.map((item) => item.color),
         borderRadius: 7,
         borderSkipped: false,
@@ -332,7 +335,7 @@ function DepartmentBarChart({ data }: { data: DashboardChartDatum[] }) {
   return (
     <ChartCanvas
       config={config}
-      label={"Active services by department: " + normalized.map((item) => item.label + " " + item.value).join(", ")}
+      label={"Active services by department: " + normalized.map((item) => item.label + " " + (item.value ?? 0)).join(", ")}
       heightClass="h-[252px]"
     />
   );
