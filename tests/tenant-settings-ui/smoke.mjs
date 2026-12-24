@@ -26,7 +26,7 @@ try {
       const nameInput = page.getByTestId("tenant-display-name");
       await nameInput.fill("Northstar Preview Updated");
       await page.getByTestId("preview-draft").click();
-      await page.getByTestId("preview-name").getByText("Northstar Preview Updated").waitFor();
+      assert.equal(await page.getByTestId("preview-name").innerText(), "Northstar Preview Updated");
       await page.getByTestId("publish-draft").click();
       await page.getByText("Version published.", { exact: false }).waitFor();
       assert.match(await page.getByTestId("tenant-audit-list").innerText(), /publish/i);
