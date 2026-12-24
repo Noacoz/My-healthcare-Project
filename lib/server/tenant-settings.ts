@@ -252,3 +252,11 @@ export async function getPreviousTenantSettingsConfig(): Promise<TenantConfig | 
     return null;
   }
 }
+
+
+export async function rollbackToPreviousTenantSettingsVersion(actorUserId: string) {
+  if (!actorUserId) throw new Error("UNAUTHORIZED");
+  const previousConfig = await getPreviousTenantSettingsConfig();
+  if (!previousConfig) throw new Error("TENANT_SETTINGS_NO_PREVIOUS_VERSION");
+  return saveTenantSettingsVersion(previousConfig, actorUserId, "rollback");
+}
