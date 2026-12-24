@@ -14,11 +14,13 @@ function copyConfig(config: TenantConfig): TenantConfig {
 export function TenantSettingsWorkbench({
   initialConfig,
   fixtureMode = false,
+  theme = "dark",
   initialAuditEvents = [],
   initialPreviousConfig = null,
 }: {
   initialConfig: TenantConfig;
   fixtureMode?: boolean;
+  theme?: "light" | "dark";
   initialAuditEvents?: Array<{ id: string; actorRole: string; action: string; summary: string; createdAt: string }>;
   initialPreviousConfig?: TenantConfig | null;
 }) {
@@ -127,7 +129,7 @@ export function TenantSettingsWorkbench({
   }
 
   return (
-    <main className="mx-auto w-full max-w-7xl space-y-8 px-5 py-8 md:px-8">
+    <main data-theme={theme} className="tenant-settings-workbench mx-auto w-full max-w-7xl space-y-8 px-5 py-8 md:px-8">
       <header className="space-y-2">
         <p className="text-sm font-semibold uppercase tracking-[0.18em] text-emerald-400">Tenant governance · Phase 4</p>
         <div className="flex flex-wrap items-center gap-3">
