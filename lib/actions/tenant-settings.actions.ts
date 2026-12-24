@@ -3,7 +3,10 @@
 import { revalidatePath } from "next/cache";
 
 import { requireAdminPermission } from "@/lib/auth";
-import { saveTenantSettingsVersion } from "@/lib/server/tenant-settings";
+import {
+  rollbackToPreviousTenantSettingsVersion,
+  saveTenantSettingsVersion,
+} from "@/lib/server/tenant-settings";
 
 export async function saveTenantSettings(input: unknown) {
   try {
@@ -44,7 +47,6 @@ export async function saveTenantSettings(input: unknown) {
 export async function rollbackTenantSettings() {
   try {
     const administrator = await requireAdminPermission("settings:manage");
-    const { rollbackToPreviousTenantSettingsVersion } = await import("@/lib/server/tenant-settings");
     const saved = await rollbackToPreviousTenantSettingsVersion(administrator.$id);
     revalidatePath("/admin");
     revalidatePath("/admin/settings");
