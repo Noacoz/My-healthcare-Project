@@ -1,11 +1,11 @@
 # CarePulse program status
 
-**Current phase:** Phase 4 — tenant settings workbench (flag-off, fixture-only code scope)  
+**Current phase:** Phase 5 — provider contracts (code-only, no-op defaults, fixture-only)  
 **Last updated:** 25 December 2026  
 **Owner decision:** proceed without staging; fixture-only work may proceed; no production schema/data/permissions/secrets/environment changes  
-**Current main commit before Phase 4 PR:** d3522f6ca93b911557013b6455e7ed4a88583d85 (PR #81 documentation merge)  
-**Current production deployment:** `dpl_2rEiW2q4nRBZGcmAgPHng6V9vE97` — READY  
-**Current rollback reference:** `dpl_2rEiW2q4nRBZGcmAgPHng6V9vE97`, commit `d3522f6ca93b911557013b6455e7ed4a88583d85` (READY; Vercel reports `isRollbackCandidate: true`)
+**Current main commit after PR #82:** 6babe4c3c1cea807b0974f6cc13333d0deb27484  
+**Current production deployment:** `dpl_7csMx8etfUD79G688MAHQjWBSjyX` — READY  
+**Current rollback reference:** `dpl_7csMx8etfUD79G688MAHQjWBSjyX`, commit `6babe4c3c1cea807b0974f6cc13333d0deb27484` (READY; Vercel reports `isRollbackCandidate: true`)
 
 ## Current verified snapshot — 25 December 2026
 
@@ -14,8 +14,12 @@
 - CarePulse quality #797 / `51671568977` — SUCCESS; Security Scans #242 / `51671568940` — SUCCESS.
 - Merge commit: `d3522f6ca93b911557013b6455e7ed4a88583d85` (documentation-only status/rollback update).
 
-### Phase 4 — implementation in progress; flag-off and fixture-only
-- PR #82: [flag-gated tenant settings workbench](https://github.com/Noacoz/My-healthcare-Project/pull/82), branch `feat/phase-4-tenant-settings-workbench`. Verified implementation head: `7d286e43a1bd073963456013ab74a7202703a75d`. PR is OPEN, mergeable, and NOT MERGED.
+### Phase 4 — complete; merged and deployed flag-off
+- PR #82 exact final head: `913597b9fbad23d58cdf2617b990e767a1dd234c`; merge commit: `6babe4c3c1cea807b0974f6cc13333d0deb27484`.
+- Exact-head quality #820 / `51674692526`, Security #265 / `51674692562`, tenant fixture #22 / `51674692547`, clinical fixture #16 / `51674692540`, Auth UI #87 / `51674692535` — all SUCCESS.
+- Production deployment `dpl_7csMx8etfUD79G688MAHQjWBSjyX` is READY for the merge commit. Main push quality run `51731428199` and Security Scans run `51731427995` — SUCCESS. Post-READY 24-hour runtime error query: no runtime errors.
+- New Vercel rollback candidate: `dpl_7csMx8etfUD79G688MAHQjWBSjyX`, source `6babe4c3c1cea807b0974f6cc13333d0deb27484`; previous candidate `dpl_2rEiW2q4nRBZGcmAgPHng6V9vE97` remains READY as prior deployment.
+- PR #82: [flag-gated tenant settings workbench](https://github.com/Noacoz/My-healthcare-Project/pull/82), branch `feat/phase-4-tenant-settings-workbench`. Final exact head: `913597b9fbad23d58cdf2617b990e767a1dd234c`; merged as `6babe4c3c1cea807b0974f6cc13333d0deb27484`.
 - PR #82 adds a `settings:manage`-protected `/admin/settings` route, hidden unless `TENANT_CONFIG_ENABLED` is exactly `true`; the fixture route `/ci-fixtures/tenant-settings` is hidden unless `CAREPULSE_TENANT_SETTINGS_FIXTURE_ENABLED` is exactly `true`. Both flags remain unset/off in production.
 - Workbench scope: editable draft, local preview, publish via the existing versioned tenant-settings service, server-resolved previous-snapshot rollback as a new version, and persisted audit history from the existing `audit_logs` table. Audit reads require both `settings:manage` and `audit:read`; successful publish/rollback writes use the existing server-side audit transaction. Fixture mode simulates all mutations locally and never accesses Appwrite or patient data.
 - Added unit guard checks, dedicated Playwright + axe UI workflow, six viewport/theme combinations (375/768/1440 × light/dark), interaction coverage for preview/publish/rollback/audit, overflow/accessibility checks, and default-build HTTP 404 checks for both routes.
@@ -23,7 +27,7 @@
 - Tenant settings fixture evidence (six screenshots, responsive checks and axe results): [GitHub Actions artifact](https://github.com/Noacoz/My-healthcare-Project/actions/runs/51673990600/artifacts/17804516898).
 - The default production build without either tenant flag returns HTTP 404 for both `/admin/settings` and `/ci-fixtures/tenant-settings`. The flag-enabled synthetic fixture build passes preview, publish, rollback, audit, responsive and accessibility checks.
 - Read-only Vercel environment inventory confirms `TENANT_CONFIG_ENABLED` and `CAREPULSE_TENANT_SETTINGS_FIXTURE_ENABLED` are absent from Production. No Appwrite schema/data/permissions/indexes, migration, Vercel setting/environment variable, secret, deployment, or staging resource is changed. No live tenant settings write has been exercised.
-- Phase 4 code-only implementation and fixture verification are **COMPLETE**. PR #82 remains OPEN and NOT MERGED; no production deployment was triggered. Authenticated and production acceptance remain **BLOCKED / NOT RUN**. Stop at Phase 4; do not begin Phase 5.
+- Phase 4 code-only implementation and fixture verification are **COMPLETE**, merged and deployed with both flags off. Authenticated acceptance remains **BLOCKED / NOT RUN**.
 
 ### Authenticated acceptance register — every item BLOCKED
 The owner chose proceed without staging. The following authenticated acceptance items are explicitly **BLOCKED — isolated staging required; NOT RUN**. Do not replace these with unauthenticated fixture tests, do not test against production, and do not create staging:
@@ -54,13 +58,12 @@ The above items remain blocked even if fixture UI workflows pass. Phase 4 code-o
 - No live patient/doctor dashboard integration is enabled by these PRs. No real patient/doctor accounts or PHI are used by the fixture tests. No external AI/LLM is used.
 
 ### Production baseline and rollback reference
-- Current production deployment: `dpl_2rEiW2q4nRBZGcmAgPHng6V9vE97`, URL `my-healthcare-project-e7bfz0gv1-noacozs-projects.vercel.app`; aliases include `my-healthcare-project-five.vercel.app`.
-- Deployment state: READY; source commit: `d3522f6ca93b911557013b6455e7ed4a88583d85` (PR #81 documentation-only merge); production target.
-- Vercel deployment listing reports `isRollbackCandidate: true` for `dpl_2rEiW2q4nRBZGcmAgPHng6V9vE97`. This is the current platform-designated rollback candidate.
-- Runtime error aggregation over the latest 1-hour window: no runtime errors found.
-- Deployment-scoped warning/error/fatal log query over the latest 50-minute window: no matching entries.
-- Previous production deployment `dpl_8RFRsoe1HdzwQCqDSqcRBUpgzLEQ` at `9d4f0d9595a64c05aa8e1884e6675319e4c9ce1a` remains READY but is superseded as the current rollback reference.
-- The Phase 4 PR branch is not deployed; no manual deployment was created.
+- Current production deployment: `dpl_7csMx8etfUD79G688MAHQjWBSjyX`, URL `my-healthcare-project-69wx7jyvm-noacozs-projects.vercel.app`; production alias `my-healthcare-project-five.vercel.app`.
+- Deployment state: READY; source commit: `6babe4c3c1cea807b0974f6cc13333d0deb27484` (PR #82 merge); production target.
+- Vercel deployment listing reports `isRollbackCandidate: true` for `dpl_7csMx8etfUD79G688MAHQjWBSjyX`. This is the current platform-designated rollback candidate.
+- Post-READY runtime error aggregation over the latest 24-hour window: no runtime errors found.
+- Previous production deployment `dpl_2rEiW2q4nRBZGcmAgPHng6V9vE97` at `d3522f6ca93b911557013b6455e7ed4a88583d85` remains READY as the prior production deployment.
+- No manual deployment was created.
 
 ### Phase 3 stop conditions and remaining blockers (historical; superseded by the Phase 4 code-only authorization)
 - Fixture-only helper, preview, responsive, privacy, accessibility and audit-gate CI evidence is implemented and green.
@@ -149,4 +152,4 @@ The above items remain blocked even if fixture UI workflows pass. Phase 4 code-o
 - PR #70 was closed unmerged because PR #69 already covered auth-brand substitution; no PR #70 changes reached main or Production.
 - No PHI may leave the system. No external LLM use or activation is authorised. No Vercel environment/settings/key/permission changes are authorised.
 
-**Next step:** Stop at the end of Phase 4. PR #82 is ready for owner review but intentionally unmerged because merging triggers a production deployment. Await explicit owner approval before merging. Keep both flags off; authenticated acceptance remains BLOCKED without staging; do not provision storage or change production resources.
+**Next step:** Complete Phase 5 code-only provider contracts and fixture verification. Do not activate SMS/email/payment providers or enable flags. Keep every authenticated acceptance item BLOCKED without staging; do not provision staging or change Appwrite production resources.
