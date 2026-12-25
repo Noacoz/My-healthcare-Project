@@ -1,0 +1,114 @@
+name: CarePulse tenant settings fixture UI
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "app/admin/settings/**"
+      - "app/ci-fixtures/tenant-settings/**"
+      - "components/admin/AdminNavigation.tsx"
+      - "components/admin/TenantSettingsWorkbench.tsx"
+      - "lib/actions/audit.actions.ts"
+      - "lib/actions/tenant-settings.actions.ts"
+      - "lib/server/tenant-settings.ts"
+      - "scripts/test-tenant-settings-workbench.mjs"
+      - "tests/tenant-settings-ui/**"
+      - "proxy.ts"
+      - "app/globals.css"
+      - "package.json"
+      - "docs/CAREPULSE_PROGRAM_STATUS.md"
+      - ".github/workflows/tenant-settings-ui.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tenant-settings-ui-${{ github.event.pull_request.number || github.ref }}-${{ github.event.pull_request.head.sha || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  verify-tenant-settings-ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      TENANT_SETTINGS_BASE_URL: "http://127.0.0.1:3000"
+      NEXT_PUBLIC_ENDPOINT: https://fra.cloud.appwrite.io/v1
+      PROJECT_ID: build-placeholder
+      API_KEY: build-placeholder
+      CAREPULSE_SCHEDULE_LOCK_SECRET: build-placeholder-build-placeholder
+      DATABASE_ID: carepulse
+      PATIENT_COLLECTION_ID: patients
+      DOCTOR_COLLECTION_ID: doctors
+      APPOINTMENT_COLLECTION_ID: appointments
+      NEXT_PUBLIC_BUCKET_ID: patient-documents
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Install temporary fixture UI tools
+        run: npm install --no-save --no-package-lock playwright@1.66.1 axe-core@4.11.0
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Type-check and lint
+        run: |
+          npx tsc --noEmit
+          npm run lint
+
+      - name: Build synthetic tenant settings preview with CI-only flag
+        env:
+          CAREPULSE_TENANT_SETTINGS_FIXTURE_ENABLED: "true"
+        run: npm run build
+
+      - name: Start synthetic fixture preview
+        env:
+          CAREPULSE_TENANT_SETTINGS_FIXTURE_ENABLED: "true"
+        run: |
+          npm run start -- --hostname 127.0.0.1 > /tmp/carepulse-tenant-settings.log 2>&1 &
+          for attempt in $(seq 1 45); do
+            if curl --silent --fail http://127.0.0.1:3000/ci-fixtures/tenant-settings?theme=light > /dev/null; then exit 0; fi
+            sleep 2
+          done
+          cat /tmp/carepulse-tenant-settings.log
+          exit 1
+
+      - name: Run responsive, interaction and accessibility checks
+        run: node tests/tenant-settings-ui/smoke.mjs
+
+      - name: Build default production output without tenant flags
+        run: env -u CAREPULSE_TENANT_SETTINGS_FIXTURE_ENABLED -u TENANT_CONFIG_ENABLED npm run build
+
+      - name: Verify fixture and admin settings routes remain hidden by default
+        run: |
+          npm run start -- --hostname 127.0.0.1 --port 3001 > /tmp/carepulse-tenant-settings-disabled.log 2>&1 &
+          for attempt in $(seq 1 45); do
+            if curl --silent http://127.0.0.1:3001/ > /dev/null; then break; fi
+            sleep 2
+          done
+          fixture_status="$(curl --silent --output /dev/null --write-out "%{http_code}" http://127.0.0.1:3001/ci-fixtures/tenant-settings)"
+          admin_status="$(curl --silent --output /dev/null --write-out "%{http_code}" http://127.0.0.1:3001/admin/settings)"
+          if [ "$fixture_status" != "404" ] || [ "$admin_status" != "404" ]; then
+            cat /tmp/carepulse-tenant-settings-disabled.log
+            echo "Default build must return 404 for both settings routes (fixture=$fixture_status admin=$admin_status)."
+            exit 1
+          fi
+
+      - name: Upload tenant settings fixture evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: carepulse-tenant-settings-fixture-evidence
+          path: artifacts/tenant-settings/
+          if-no-files-found: warn
+          retention-days: 14

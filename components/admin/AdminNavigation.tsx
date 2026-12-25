@@ -10,9 +10,13 @@ const links = [
 ];
 
 export function AdminNavigation() {
+  const visibleLinks = process.env.TENANT_CONFIG_ENABLED === "true"
+    ? [...links, { href: "/admin/settings", label: "Tenant settings" }]
+    : links;
+
   return (
     <nav aria-label="Administration" className="flex flex-wrap items-center gap-2">
-      {links.map((link) => (
+      {visibleLinks.map((link) => (
         <Link
           key={link.href}
           href={link.href}

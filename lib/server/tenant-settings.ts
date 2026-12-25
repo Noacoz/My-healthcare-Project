@@ -90,7 +90,11 @@ export async function getTenantConfig(): Promise<TenantConfig> {
  * Saves a new immutable version and its audit event in one Appwrite transaction.
  * This function is server-only and is called only after settings:manage authorization.
  */
-export async function saveTenantSettingsVersion(input: unknown, actorUserId: string) {
+export async function saveTenantSettingsVersion(
+  input: unknown,
+  actorUserId: string,
+  operation: "publish" | "rollback" = "publish",
+) {
   if (!isTenantConfigEnabled()) throw new Error("TENANT_CONFIG_DISABLED");
   if (!DATABASE_ID || !getTenantId() || !actorUserId) {
     throw new Error("TENANT_SETTINGS_STORAGE_NOT_CONFIGURED");
@@ -156,10 +160,12 @@ export async function saveTenantSettingsVersion(input: unknown, actorUserId: str
     const auditWritten = await createCarePulseAuditEvent({
       actorUserId,
       actorRole: "admin",
-      action: "tenant.settings_saved",
+      action: operation === "rollback" ? "tenant.settings_rolled_back" : "tenant.settings_published",
       resourceType: "tenant_settings",
       resourceId: String(savedRow.$id),
-      summary: "Administrator saved a tenant settings version.",
+      summary: operation === "rollback"
+        ? "Administrator restored a previous tenant settings snapshot as a new version."
+        : "Administrator published a tenant settings version.",
       transactionId: transaction.$id,
     });
     if (!auditWritten) throw new Error("TENANT_SETTINGS_AUDIT_WRITE_FAILED");
@@ -184,4 +190,38 @@ export async function saveTenantSettingsVersion(input: unknown, actorUserId: str
     }
     throw error;
   }
+}
+
+
+
+export async function getPreviousTenantSettingsConfig(): Promise<TenantConfig | null> {
+  if (!isTenantConfigEnabled() || !DATABASE_ID || !getTenantId()) return null;
+
+  try {
+    const result = await tablesDB.listRows({
+      databaseId: DATABASE_ID,
+      tableId: TENANT_SETTINGS_TABLE_ID,
+      queries: [
+        Query.equal("tenantId", [getTenantId()]),
+        Query.orderDesc("version"),
+        Query.limit(2),
+        Query.select(["$id", "version", "config", "isActive"]),
+      ],
+    });
+    if (result.rows.length < 2) return null;
+    return parseTenantSettingsRow(result.rows[1]);
+  } catch (error: unknown) {
+    console.error("Previous tenant settings snapshot unavailable:", getAppwriteErrorMetadata(error));
+    return null;
+  }
+}
+
+
+export async function rollbackToPreviousTenantSettingsVersion(actorUserId: string) {
+  if (!actorUserId) throw new Error("UNAUTHORIZED");
+  if (!isTenantConfigEnabled()) throw new Error("TENANT_CONFIG_DISABLED");
+  if (!DATABASE_ID || !getTenantId()) throw new Error("TENANT_SETTINGS_STORAGE_NOT_CONFIGURED");
+  const previousConfig = await getPreviousTenantSettingsConfig();
+  if (!previousConfig) throw new Error("TENANT_SETTINGS_NO_PREVIOUS_VERSION");
+  return saveTenantSettingsVersion(previousConfig, actorUserId, "rollback");
 }
