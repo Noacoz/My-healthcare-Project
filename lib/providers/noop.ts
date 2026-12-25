@@ -14,7 +14,7 @@ const DISABLED: ProviderOperationResult = {
 
 /** Safe default: no network calls, credentials, queue writes, or message delivery. */
 export const noopSmsProvider: SmsProvider = {
-  async send(_message: TemplateMessage) {
+  async send() {
     return DISABLED;
   },
 };
@@ -28,10 +28,10 @@ export const noopEmailProvider: EmailProvider = {
 
 /** Safe default: no checkout session, charge, refund, or webhook trust. */
 export const noopPaymentProvider: PaymentProvider = {
-  async createPayment(_input) {
+  async createPayment() {
     return DISABLED;
   },
-  async verifyWebhook(_input) {
+  async verifyWebhook() {
     return { valid: false, reason: "provider_not_configured" };
   },
 };
