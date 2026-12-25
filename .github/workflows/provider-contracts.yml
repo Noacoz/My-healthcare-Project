@@ -1,0 +1,45 @@
+name: CarePulse provider contract fixtures
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "lib/providers/**"
+      - "scripts/test-provider-contracts.mjs"
+      - "package.json"
+      - "package-lock.json"
+      - "docs/CAREPULSE_PROGRAM_STATUS.md"
+      - ".github/workflows/provider-contracts.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: provider-contracts-${{ github.event.pull_request.number || github.ref }}-${{ github.event.pull_request.head.sha || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  provider-contract-fixtures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Type-check
+        run: npx tsc --noEmit
+
+      - name: Run provider contract fixtures
+        run: node scripts/test-provider-contracts.mjs
+
+      - name: Run complete unit suite
+        run: npm run test:unit
